@@ -1,7 +1,8 @@
 name: ci
 
-# Quick check on Linux x64. The other platforms (Windows and macOS), the NativeAOT and trim smoke and the browser-wasm smoke run on
-# self-hosted test machines and report as commit statuses (`matrix/*`).
+# Quick check on Linux x64, plus the same check on Linux arm64 (no self-hosted arm64 machine exists). The other platforms (Windows
+# and macOS), the NativeAOT and trim smoke and the browser-wasm smoke run on self-hosted test machines and report as commit statuses
+# (`matrix/*`).
 on:
   push:
     branches: [main, 'ci-check/**']
@@ -16,6 +17,19 @@ jobs:
     name: build and test (linux-x64)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build and test
+        shell: bash
+        run: build/ci.sh build test
+
+  build-test-linux-arm64:
+    name: build and test (linux-arm64)
+    # No self-hosted arm64 machine exists, so this platform stays on GitHub Actions.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
