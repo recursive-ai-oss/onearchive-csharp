@@ -8,6 +8,8 @@ themselves are not reproduced.
 Every codec has the same three tiers (`conventions.md`): static one-liners, encoder/decoder structs with
 `OperationStatus` over spans plus a stream, and the raw parts underneath.
 
+Start with the [guide](guide.md): the API tiers, examples, the safety defaults, determinism and stability. Building from source: [building](building.md).
+
 ## Codecs (`RecursiveAI.OneCompress`)
 
 | Family | Specification | Decoder | Encoder | Notes |
@@ -47,6 +49,7 @@ Also: [message mode](message-mode.md) (compressing many small messages with a tr
 
 ## Measurement and determinism
 
+- [performance](performance.md): the speed tables against the fastest managed .NET libraries, on x64 and arm64.
 - [bench-method](bench-method.md): how speed, size and memory are measured, against the native tools and against the fastest
   managed .NET libraries, including the size-matched rows.
 - [hash-matrix](hash-matrix.md): how byte-identical output is checked across operating systems, CPUs, runtimes, thread counts

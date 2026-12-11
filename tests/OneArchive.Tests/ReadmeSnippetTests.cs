@@ -14,7 +14,7 @@ using RecursiveAI.OneCompress.Zstd;
 namespace RecursiveAI.OneArchive.Tests;
 
 /// <summary>
-/// The code in README.md and PACKAGE.md, compiled and run. A snippet that stops compiling or stops
+/// The code in docs/guide.md and the format pages, compiled and run. A snippet that stops compiling or stops
 /// round-tripping fails here, so the documentation cannot drift from the API. Each test is named
 /// after the "readme:" marker of the snippet it holds.
 /// </summary>
@@ -94,7 +94,7 @@ public sealed class ReadmeSnippetTests : IDisposable
     {
         byte[] data = SampleText();
 
-        // readme: tier1
+        // docs: guide.md
         byte[] packed = Zstd.Compress(data, new ZstdCompressionOptions { Level = 19 });
         byte[] again = Zstd.Decompress(packed);
         // end
@@ -108,7 +108,7 @@ public sealed class ReadmeSnippetTests : IDisposable
         byte[] data = SampleText();
         var output = new MemoryStream();
 
-        // readme: tier2
+        // docs: guide.md
         var encoder = new ZstdEncoder(new ZstdCompressionOptions { Level = 5 });
         byte[] buffer = new byte[ZstdEncoder.GetMaxCompressedLength(data.Length)];
         OperationStatus status = encoder.Compress(data, buffer, out int consumed, out int written, isFinalBlock: true);
@@ -131,7 +131,7 @@ public sealed class ReadmeSnippetTests : IDisposable
     {
         byte[] data = SampleText(1000);
 
-        // readme: tier3
+        // docs: guide.md
         // Optimal length-limited Huffman code lengths, the part deflate's block writer uses.
         uint[] frequencies = new uint[286];
         foreach (byte b in data)
@@ -152,7 +152,7 @@ public sealed class ReadmeSnippetTests : IDisposable
     [Fact]
     public void Zstd_Dictionary_And_Training()
     {
-        // readme: zstd-dictionary
+        // docs: guide.md
         var samples = new List<ReadOnlyMemory<byte>>();
         for (int i = 0; i < 400; i++)
         {
@@ -175,7 +175,7 @@ public sealed class ReadmeSnippetTests : IDisposable
     {
         byte[] data = SampleText();
 
-        // readme: lz4-gzip-xz
+        // docs: guide.md
         byte[] lz4 = Lz4.Compress(data, new Lz4CompressionOptions { Level = 9 });
         byte[] fromLz4 = Lz4.Decompress(lz4);
 
@@ -225,7 +225,7 @@ public sealed class ReadmeSnippetTests : IDisposable
         string archivePath = Path.Combine(_dir, "backup.tar.zst");
         string outDir = Path.Combine(_dir, "out");
 
-        // readme: archive
+        // docs: guide.md
         Archive.Create(archivePath).Add(source, "assets").Save();    // format and compression come from the extension
 
         using (Archive archive = Archive.Open(archivePath))           // entries; random access when the source can seek
@@ -252,7 +252,7 @@ public sealed class ReadmeSnippetTests : IDisposable
         string zipPath = Path.Combine(_dir, "secret.zip");
         string outDir = Path.Combine(_dir, "unzipped");
 
-        // readme: zip-aes
+        // docs: guide.md
         Archive.Create(zipPath, new ArchiveCreateOptions
         {
             Zip = new ZipWriterOptions { Password = "correct horse", AesStrength = ZipAesStrength.Aes256 },
@@ -275,7 +275,7 @@ public sealed class ReadmeSnippetTests : IDisposable
         byte[] bytes = File.ReadAllBytes(zipPath);
         File.WriteAllBytes(zipPath, bytes.AsSpan(0, bytes.Length - 30).ToArray());   // lose the end of the directory
 
-        // readme: zip-recovery
+        // docs: guide.md
         using FileStream file = File.OpenRead(zipPath);
         using var reader = new ZipReader(file, new ZipReaderOptions { Recovery = true });
         while (reader.GetNextEntry() is { } entry)
@@ -304,7 +304,7 @@ public sealed class ReadmeSnippetTests : IDisposable
 
         string safeDir = Path.Combine(_dir, "safe");
 
-        // readme: safety
+        // docs: guide.md
         var options = new ArchiveExtractOptions
         {
             Limits = new ArchiveLimits { MaxTotalSize = 100L << 20, MaxEntryCount = 1000 },

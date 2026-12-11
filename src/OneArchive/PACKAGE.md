@@ -1,21 +1,33 @@
 # RecursiveAI.OneArchive
 
-Archives and containers for .NET in managed code, with safe extraction by default and one `Archive` API over all of them. It builds on [`RecursiveAI.OneCompress`](https://www.nuget.org/packages/RecursiveAI.OneCompress) and has no other dependency than the .NET base class library.
+**Archives for .NET in pure managed code: zip, tar, 7z, ISO, cab and more behind one `Archive` API that extracts safely by default.** Built on [`RecursiveAI.OneCompress`](https://www.nuget.org/packages/RecursiveAI.OneCompress) (Zstandard, LZ4, Deflate, Brotli, xz, bzip2 and more), with no native libraries: it runs in browser WebAssembly and NativeAOT and writes the same bytes on every platform. Targets .NET 10.
 
-**Stable from 1.0:** semantic versioning, and compressed bytes per codec and level stay the same within 1.x (see the [README](https://github.com/recursive-ai-oss/onearchive-csharp#stability)).
-
-- **Formats:** tar (ustar, pax, GNU, sparse files), zip (zip64, data descriptors, WinZip AES, ZipCrypto for reading, recovery of damaged files), 7z (solid blocks, encoded headers, AES-256), cpio, ar, ISO 9660 with Joliet and Rock Ridge, cab (stored, MSZIP, LZX), the RAR 5 container (listing and stored entries), Microsoft compound files, and single compressed files and `.tar.*` combinations (gz, zst, lz4, xz, lzip, bz2, br).
-- **Happy path:** `Archive.Extract("data.tar.zst", "out")`, `Archive.Open(path)` (entries, random access when the source can seek), `Archive.Create("backup.tar.zst").Add("assets/").Save()`. The format comes from the magic bytes, then the extension.
-- **Per-format readers and writers** (`ZipReader`, `TarWriter`, `SevenZipReader`, ...) expose every header field.
-- **Safe by default:** no write outside the target directory (absolute paths, `..`, drive letters, backslashes, symbolic and hard link tricks, devices), and limits on total size, expansion ratio, entry count, path length and nesting. A limit hit is a typed exception, never a truncated result.
-- **Not supported:** compressed RAR entries, Quantum folders in cab, BCJ2 in 7z, spanned zip; AES in browser WebAssembly.
-
-```csharp
-Archive.Extract("data.tar.zst", "out");                       // nothing is written outside "out"
-Archive.Create("backup.tar.zst").Add("assets/").Save();        // format and compression from the extension
-using var archive = Archive.Open("data.tar");                 // entries; random access when the source can seek
+```
+dotnet add package RecursiveAI.OneArchive
 ```
 
-See the [README](https://github.com/recursive-ai-oss/onearchive-csharp#readme) and the [docs](https://github.com/recursive-ai-oss/onearchive-csharp/blob/main/docs/README.md). Trimmed apps register only the codecs they need through `ArchiveCodecs` ([docs](https://github.com/recursive-ai-oss/onearchive-csharp/blob/main/docs/archive-codecs.md)).
+```csharp
+using RecursiveAI.OneArchive;
+
+// Pack a folder: format and compression come from the file name.
+Archive.Create("backup.tar.zst").Add("assets").Save();
+
+// List it, then extract it. Nothing is ever written outside "restored".
+using (Archive archive = Archive.Open("backup.tar.zst"))
+{
+    foreach (ArchiveEntry entry in archive.Entries)
+    {
+        Console.WriteLine($"{entry.Name} {entry.Size}");
+    }
+}
+
+Archive.Extract("backup.tar.zst", "restored");
+```
+
+- **Formats:** zip (zip64, WinZip AES, recovery of damaged files), tar (pax, GNU, sparse), 7z (solid, AES-256), cpio, ar, ISO 9660 with Joliet and Rock Ridge, cab, RAR 5 listing and stored entries, the compound files inside `.doc` and `.msi`, and single compressed files and `.tar.gz`, `.tar.zst` and the like. The format is found from the bytes, then the extension.
+- **Safe on hostile input:** extraction refuses absolute paths, `..`, link tricks and device entries, and limits on total size, expansion ratio and entry count are on by default. Errors are one exception hierarchy under `CompressionException` and name the format, the byte offset and what was expected. Every parser is fuzzed.
+- **Not supported:** compressed RAR entries, spanned zip, and AES in the browser; the guide lists the rest.
+
+See the [README](https://github.com/recursive-ai-oss/onearchive-csharp#readme) for the speed comparison and the [guide](https://github.com/recursive-ai-oss/onearchive-csharp/blob/main/docs/guide.md) for the full tour.
 
 Licensed under MIT OR Apache-2.0. Third-party material is listed in `THIRD-PARTY-NOTICES.md`, included in the package.
