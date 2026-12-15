@@ -1,5 +1,7 @@
 # onearchive
 
+[Website](https://recursiveai.org/onearchive/) · [Docs](https://recursiveai.org/onearchive/docs/) · [Cookbook](https://recursiveai.org/onearchive/cookbook/)
+
 **Every common compression codec and archive format for .NET 10, in pure managed code.** Zstandard, LZ4, Deflate/gzip, Brotli, xz, bzip2 and more, plus zip, tar, 7z, ISO and cab behind one `Archive` API that extracts safely by default. No native libraries, so it runs anywhere .NET does, browser WebAssembly and NativeAOT included, and it writes the same compressed bytes on every operating system, CPU and thread count. Against the fastest managed library for each codec it is on par on Zstandard and Brotli (0.82 to 1.18 times its speed) and up to 3.9 times faster on Deflate, bzip2 and PPMd.
 
 [![NuGet OneCompress](https://img.shields.io/nuget/v/RecursiveAI.OneCompress.svg?label=OneCompress)](https://www.nuget.org/packages/RecursiveAI.OneCompress)
