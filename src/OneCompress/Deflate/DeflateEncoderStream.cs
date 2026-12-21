@@ -44,6 +44,17 @@ public sealed class DeflateEncoderStream : Stream
         _output = ArrayPool<byte>.Shared.Rent(OutputBufferSize);
     }
 
+    // Writes through an encoder the caller owns and reuses: it is reset here, and left alone (not finished again) when the stream is
+    // disposed. Resetting restores the state a new encoder has, so the output is the same as with a fresh one.
+    internal DeflateEncoderStream(Stream stream, DeflateEncoder encoder, bool leaveOpen)
+    {
+        encoder.Reset();
+        _encoder = encoder;
+        _inner = stream;
+        _leaveOpen = leaveOpen;
+        _output = ArrayPool<byte>.Shared.Rent(OutputBufferSize);
+    }
+
     /// <inheritdoc />
     public override bool CanRead => false;
 

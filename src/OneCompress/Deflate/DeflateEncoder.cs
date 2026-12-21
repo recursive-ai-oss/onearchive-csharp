@@ -30,7 +30,7 @@ public sealed partial class DeflateEncoder
     private byte[] _window;
     private readonly DeflateSequenceBuffer _sequences;
     private readonly DeflateBlockSplitter _splitter = new();
-    private readonly DeflateBlockWriter _writer = new(WindowCapacity + 2048);
+    private readonly DeflateBlockWriter _writer;
     private readonly DeflateHashChainMatchFinder? _chain;
     private readonly ReadOnlyMemory<byte> _dictionary;
 
@@ -83,6 +83,8 @@ public sealed partial class DeflateEncoder
         // The greedy and lazy parsers (and the two strategies that bypass the match finder) store matches only; the optimal parser stores every entry.
         bool runMode = _parameters.Mode is ParseMode.Greedy or ParseMode.Lazy
             || options.Strategy is DeflateStrategy.HuffmanOnly or DeflateStrategy.RunLength;
+        // The block writer's buffer grows on demand; a block of N input bytes writes about N bytes, so the hint sizes it too.
+        _writer = new DeflateBlockWriter((int)Math.Min(WindowCapacity, Math.Max(sizeHint, 0)) + 2048);
         _sequences = new DeflateSequenceBuffer((int)Math.Min(SequenceCapacity, Math.Min(Math.Max(sizeHint, 0), SequenceCapacity) + 1), runMode);
         _dictionary = options.Dictionary.Length > DeflateTables.WindowSize
             ? options.Dictionary.Slice(options.Dictionary.Length - DeflateTables.WindowSize)
@@ -216,6 +218,15 @@ public sealed partial class DeflateEncoder
         {
             WriteHeader();
             _headerWritten = true;
+        }
+
+        // A size hint shrinks the sequence buffer, which is safe while every entry has an input byte behind it and the buffer is
+        // never full. When more input than that arrives (the hint was low, or the encoder was reset and reused), the buffer grows
+        // first, to at least one entry more than the input, so a block closes where it would have without the hint.
+        long needed = _totalIn + source.Length + 1;
+        if (_sequences.Capacity < SequenceCapacity && needed > _sequences.Capacity)
+        {
+            _sequences.EnsureCapacity((int)Math.Min(SequenceCapacity, Math.Max(needed, (long)_sequences.Capacity * 2)));
         }
 
         while (true)

@@ -71,6 +71,9 @@ internal abstract class ArchiveCodec
     /// <summary>A zip entry encoder that takes the writer's method options (the object the writer's options hold for this method, or null).</summary>
     public virtual Stream OpenZipCompress(Stream sink, int? level, long size, object? methodOptions) => OpenZipCompress(sink, level, size);
 
+    /// <summary>A zip entry encoder that may keep its buffers in <paramref name="cache"/> so the writer's next entry reuses them; the default ignores the cache.</summary>
+    public virtual Stream OpenZipCompress(Stream sink, int? level, long size, object? methodOptions, ZipEncoderCache cache) => OpenZipCompress(sink, level, size, methodOptions);
+
     /// <summary>A 7z coder's decoder (<paramref name="coder"/> names the method and holds its properties).</summary>
     public virtual Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset) =>
         throw NoRole("reading 7z coders");
@@ -134,4 +137,11 @@ internal static class CodecRegistry
         CodecId.Ppmd => nameof(ArchiveCodecs.AddPpmd),
         _ => nameof(ArchiveCodecs.AddFilters),
     };
+}
+
+/// <summary>Encoder state a zip writer keeps between entries, so small entries do not each allocate a window, match tables and block buffers.</summary>
+internal sealed class ZipEncoderCache
+{
+    public RecursiveAI.OneCompress.Deflate.DeflateEncoder? Deflate;
+    public int DeflateLevel;
 }
