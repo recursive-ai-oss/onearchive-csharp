@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.2.1]
+
+Patch over 1.2.0: no public API change, and compressed bytes are unchanged for every codec and level.
+
+### Fixed
+
+- Writing deflated zip entries no longer allocates about 1.3 MB per entry (fixes #1). A `ZipWriter` now keeps one deflate encoder for all its entries and sizes its buffers from the first entry's size, so a small entry costs a few KB and a spreadsheet-sized archive of six small entries allocates about 0.5 MB instead of about 8 MB. The first entry of each writer still allocates the encoder's match tables (about 0.3 MB at the default level). A declared size that turns out too small never changes the output: the encoder's buffers grow, and the bytes are the same as without the hint.
+
 ## [1.2.0] - 2026-11-06
 
 Additive over 1.1.1: no public API was removed or changed, and compressed bytes are unchanged for every codec and level. Zip archives change only in the local headers of zip64 entries whose sizes follow in a data descriptor, and in raw-copied entries written without a "version needed to extract" (see Fixed).

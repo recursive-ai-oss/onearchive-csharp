@@ -266,10 +266,12 @@ public sealed partial class ZipWriter : ArchiveWriter
         return true;
     }
 
+    private readonly ZipEncoderCache _encoderCache = new();
+
     private Stream OpenCompress(ZipMethod method, Stream sink, int? level, long size)
     {
         CodecId id = method switch { ZipMethod.Deflate64 => CodecId.Deflate64, ZipMethod.BZip2 => CodecId.BZip2, ZipMethod.Zstd => CodecId.Zstd, ZipMethod.Ppmd => CodecId.Ppmd, _ => CodecId.Deflate };
-        return CodecRegistry.Require(id, ZipFormat.Name, $"writing the {method} method").OpenZipCompress(sink, level, size, method == ZipMethod.Ppmd ? _options.Ppmd : null);
+        return CodecRegistry.Require(id, ZipFormat.Name, $"writing the {method} method").OpenZipCompress(sink, level, size, method == ZipMethod.Ppmd ? _options.Ppmd : null, _encoderCache);
     }
 
     private async ValueTask WriteBytesAsync(ReadOnlyMemory<byte> data, bool async, CancellationToken ct)

@@ -396,6 +396,23 @@ public class ZipLazyTests
         }
     }
 
+    // The live heap after a full collection, as the median of five readings. The heap is process-wide, so garbage that other
+    // threads drop or allocate between readings moves a single reading either way (it once made the retained size negative); the
+    // median ignores a reading that a burst on another thread moved.
+    private static long LiveHeap()
+    {
+        var readings = new long[5];
+        for (int i = 0; i < readings.Length; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            readings[i] = GC.GetTotalMemory(true);
+        }
+
+        Array.Sort(readings);
+        return readings[readings.Length / 2];
+    }
+
     // What a full enumeration holds, in the lazy and the default mode.
     private static (long Retained, long PeakLive, long Allocated, double Seconds) Measure(string path, int count, bool lazy, ITestOutputHelper? log)
     {
@@ -403,7 +420,7 @@ public class ZipLazyTests
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        long before = GC.GetTotalMemory(true);
+        long before = LiveHeap();
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         long peak = before;
         var sw = Stopwatch.StartNew();
@@ -422,13 +439,13 @@ public class ZipLazyTests
             if (++seen % 20_000 == 0)
             {
                 // The live heap at this point (after a full collection), not the garbage the allocator has not yet returned.
-                peak = Math.Max(peak, GC.GetTotalMemory(true));
+                peak = Math.Max(peak, LiveHeap());
             }
         }
 
         sw.Stop();
         Assert.Equal(count, seen);
-        peak = Math.Max(peak, GC.GetTotalMemory(true));
+        peak = Math.Max(peak, LiveHeap());
         long allocated = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
         foreach (ZipEntry e in sample)
         {
@@ -436,7 +453,7 @@ public class ZipLazyTests
             Assert.Equal(ZipManyEntriesFixture.ContentOf(i), Drain(reader.OpenEntryStream(e)));
         }
 
-        long retained = GC.GetTotalMemory(true) - before;
+        long retained = LiveHeap() - before;
         log?.WriteLine($"{(lazy ? "lazy" : "default"),-8} n={count,9:N0}  retained={retained / 1024.0 / 1024,8:F2} MiB  peak(live)={(peak - before) / 1024.0 / 1024,8:F2} MiB  allocated={allocated / 1024.0 / 1024,9:F1} MiB  enumerate={sw.Elapsed.TotalSeconds:F2} s");
         GC.KeepAlive(reader);
         return (retained, peak - before, allocated, sw.Elapsed.TotalSeconds);

@@ -94,6 +94,20 @@ internal sealed class DeflateArchiveCodec : ArchiveCodec
     public override Stream OpenZipCompress(Stream sink, int? level, long size) =>
         new DeflateEncoderStream(sink, DeflateFormat.Raw, new DeflateOptions { Level = level ?? DeflateOptions.DefaultLevel }, leaveOpen: true);
 
+    // The entry's size only sizes the first encoder's buffers; they grow if more data arrives, and the output never depends on it.
+    // The encoder is kept for the writer's next entry (reset first), so a run of small entries allocates its tables once.
+    public override Stream OpenZipCompress(Stream sink, int? level, long size, object? methodOptions, ZipEncoderCache cache)
+    {
+        int lvl = level ?? DeflateOptions.DefaultLevel;
+        if (cache.Deflate is null || cache.DeflateLevel != lvl)
+        {
+            cache.Deflate = new DeflateEncoder(DeflateFormat.Raw, new DeflateOptions { Level = lvl }, size >= 0 ? size : long.MaxValue);
+            cache.DeflateLevel = lvl;
+        }
+
+        return new DeflateEncoderStream(sink, cache.Deflate, leaveOpen: true);
+    }
+
     public override Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset) =>
         new DeflateCodecStream(input, DeflateFormat.Raw, new DeflateDecompressionOptions { MaxOutputSize = long.MaxValue });
 

@@ -19,12 +19,12 @@ public sealed class DeflateSequenceBuffer
     /// <summary>The number of distance symbols a block can use.</summary>
     public const int DistanceSymbolCount = 30;
 
-    private readonly uint[] _sequences;
+    private uint[] _sequences;
 
     // The encoder's parsers use the buffer in run mode: only matches are stored (in _sequences, in the same layout), each with the
     // window position it starts at in _starts, and the literals between matches are not stored at all because the writer reads
     // them back from the input. _count still counts literals and matches together, so block sizes mean the same in both modes.
-    private readonly uint[]? _starts;
+    private uint[]? _starts;
     private int _matchCount;
     private readonly uint[] _literalLengthFrequencies = new uint[LiteralLengthSymbolCount + 2];
     private readonly uint[] _distanceFrequencies = new uint[32];
@@ -48,6 +48,21 @@ public sealed class DeflateSequenceBuffer
         }
 
         Clear();
+    }
+
+    // Grows the entry arrays, keeping what they hold. Only called between parser runs, which read the arrays into locals.
+    internal void EnsureCapacity(int capacity)
+    {
+        if (capacity <= _sequences.Length)
+        {
+            return;
+        }
+
+        Array.Resize(ref _sequences, capacity);
+        if (_starts is not null)
+        {
+            Array.Resize(ref _starts, capacity);
+        }
     }
 
     /// <summary>Gets the number of entries.</summary>
