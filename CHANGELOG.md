@@ -4,7 +4,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [1.2.1]
+## [1.2.1] - 2026-12-21
 
 Patch over 1.2.0: no public API change, and compressed bytes are unchanged for every codec and level.
 
@@ -217,7 +217,8 @@ First preview. Both codecs are preview and their public types carry `[Experiment
 - Input is treated as untrusted: the Zstandard decoder caps the window it will allocate (8 MiB by default), malformed input is a typed error, and every decoder has a fuzz target.
 - NativeAOT, trimming and browser WebAssembly are supported; output is byte-identical on every platform.
 
-[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.0
 [1.1.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.1.1
 [1.1.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.1.0
