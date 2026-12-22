@@ -24,7 +24,7 @@ internal sealed class ZstdArchiveCodec : ArchiveCodec
 {
     // MaxOutputSize is unbounded in the decoders below: the archive reader bounds what it takes (total size, expansion ratio).
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new ZstdStream(source, new ZstdDecompressionOptions { MaxWindowSize = limits.MaxWindowSize, MaxOutputSize = long.MaxValue });
+        new ZstdStream(source, new ZstdDecompressionOptions { MaxWindowSize = limits.MaxWindowSize, MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new ZstdStream(sink, new ZstdCompressionOptions { Level = level ?? 3, Checksum = true }, leaveOpen);
@@ -51,7 +51,7 @@ internal sealed class ZstdArchiveCodec : ArchiveCodec
 internal sealed class Lz4ArchiveCodec : ArchiveCodec
 {
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new Lz4Stream(source, new Lz4DecompressionOptions { MaxOutputSize = long.MaxValue });
+        new Lz4Stream(source, new Lz4DecompressionOptions { MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new Lz4Stream(sink, new Lz4CompressionOptions { Level = level ?? Lz4CompressionOptions.DefaultLevel }, leaveOpen);
@@ -60,7 +60,7 @@ internal sealed class Lz4ArchiveCodec : ArchiveCodec
 internal sealed class DeflateArchiveCodec : ArchiveCodec
 {
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new DeflateCodecStream(source, DeflateFormat.GZip, new DeflateDecompressionOptions { MaxOutputSize = long.MaxValue });
+        new DeflateCodecStream(source, DeflateFormat.GZip, new DeflateDecompressionOptions { MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new DeflateEncoderStream(sink, DeflateFormat.GZip, new DeflateOptions { Level = level ?? DeflateOptions.DefaultLevel }, leaveOpen);
@@ -135,7 +135,7 @@ internal sealed class Deflate64ArchiveCodec : ArchiveCodec
 internal sealed class BZip2ArchiveCodec : ArchiveCodec
 {
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new BZip2Stream(source, new BZip2DecompressionOptions { MaxOutputSize = long.MaxValue });
+        new BZip2Stream(source, new BZip2DecompressionOptions { MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new BZip2Stream(sink, new BZip2Options { Level = Math.Clamp(level ?? BZip2Options.DefaultLevel, 1, 9) }, leaveOpen);
@@ -165,7 +165,7 @@ internal sealed class XzArchiveCodec : ArchiveCodec
 internal sealed class LzipArchiveCodec : ArchiveCodec
 {
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new LzipStream(source, new LzipDecompressionOptions { MaxDictionarySize = limits.MaxWindowSize, MaxOutputSize = long.MaxValue });
+        new LzipStream(source, new LzipDecompressionOptions { MaxDictionarySize = limits.MaxWindowSize, MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new LzipEncoderStream(sink, new LzipOptions { Level = level ?? LzipOptions.DefaultLevel }, leaveOpen);

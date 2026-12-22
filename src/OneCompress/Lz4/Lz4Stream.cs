@@ -31,6 +31,7 @@ public sealed class Lz4Stream : Stream
     private int _inputStart;
     private int _inputEnd;
     private bool _innerEnded;
+    private long _padding;
     private bool _sawFrame;
 
     /// <summary>Creates a stream that decompresses <paramref name="stream"/>.</summary>
@@ -75,6 +76,9 @@ public sealed class Lz4Stream : Stream
         _encoder = new Lz4Encoder(options);
         _output = ArrayPool<byte>.Shared.Rent(OutputBufferSize);
     }
+
+    /// <summary>Set by the archive readers: zero bytes after the last frame are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get; init; }
 
     /// <inheritdoc />
     public override bool CanRead => _decoder is not null && _input is not null;
@@ -283,6 +287,13 @@ public sealed class Lz4Stream : Stream
         written = 0;
         while (true)
         {
+            if (_padding > 0 || (AllowZeroPadding && _sawFrame && _inputStart < _inputEnd && input[_inputStart] == 0 && decoder.IsAtFrameBoundary))
+            {
+                _padding = ZeroPadding.Skip(input.AsSpan(_inputStart, _inputEnd - _inputStart), _padding, "lz4", decoder.TotalConsumed);
+                _inputStart = _inputEnd;
+                return written > 0 || _innerEnded;
+            }
+
             if (_innerEnded && _inputStart == _inputEnd && decoder.IsAtFrameBoundary)
             {
                 if (!_sawFrame && decoder.TotalConsumed == 0)

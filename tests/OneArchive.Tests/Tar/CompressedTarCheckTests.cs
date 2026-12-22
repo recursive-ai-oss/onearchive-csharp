@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using RecursiveAI.OneCompress;
 using RecursiveAI.OneCompress.Brotli;
 using RecursiveAI.OneCompress.BZip2;
@@ -110,10 +111,21 @@ public class CompressedTarCheckTests
         return names;
     }
 
-    private static Exception? ExtractError(byte[] packed)
+    private static async Task<Exception?> ExtractError(byte[] packed, bool async = false, bool seekable = true)
     {
         using var temp = new TempDir();
-        return Record.Exception(() => Archive.Extract(new MemoryStream(packed), temp.Combine("o")));
+        using Archive archive = Open(packed, seekable);
+        return await Record.ExceptionAsync(async () =>
+        {
+            if (async)
+            {
+                await archive.ExtractAsync(temp.Combine("o"));
+            }
+            else
+            {
+                archive.Extract(temp.Combine("o"));
+            }
+        });
     }
 
     [Theory]
@@ -127,7 +139,7 @@ public class CompressedTarCheckTests
             foreach (bool readContent in new[] { true, false })
             {
                 var error = await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(bad, async, seekable, readContent));
-                Assert.Equal(ExtractError(bad)!.GetType(), error.GetType());
+                Assert.Equal((await ExtractError(bad))!.GetType(), error.GetType());
             }
         }
     }
@@ -157,7 +169,7 @@ public class CompressedTarCheckTests
         // One tar cut across several members, frames or streams, inside an entry and inside the trailing padding.
         byte[] several = [.. Compress(compression, tar.AsSpan(0, 3000)), .. Compress(compression, tar.AsSpan(3000, 6000)), .. Compress(compression, tar.AsSpan(9000))];
         Assert.Equal(expected, await ReadAll(several, async));
-        Assert.Null(ExtractError(several));
+        Assert.Null(await ExtractError(several));
 
         // Two whole archives concatenated: the first end marker ends the entries.
         Assert.Equal(expected, await ReadAll([.. one, .. one], async));
@@ -166,20 +178,182 @@ public class CompressedTarCheckTests
         Assert.Equal(expected, await ReadAll(Compress(compression, [.. tar, .. new byte[4 << 20]]), async));
     }
 
-    // Zero bytes after the compressed stream are accepted or refused as the format's decoder has it; reading entry by
-    // entry agrees with extraction.
+    // Zero bytes after the data are padding (bsdtar pads piped output to 10240 bytes). xz keeps its own rule, stream
+    // padding in multiples of four.
     [Theory]
     [MemberData(nameof(Formats))]
-    public async Task PaddingAfterTheCompressedStreamMatchesExtraction(ArchiveCompression compression, bool async)
+    public async Task ZeroPaddingAfterTheDataIsAccepted(ArchiveCompression compression, bool async)
+    {
+        byte[] tar = MakeTar();
+        byte[] packed = Compress(compression, tar);
+        byte[] two = [.. Compress(compression, tar.AsSpan(0, 3000)), .. Compress(compression, tar.AsSpan(3000))];
+        byte[] file = Compress(compression, ContainerVectors.Big(60_000));
+        foreach (int zeros in new[] { 1, 4, 511, 512, 10240, 1 << 20 })
+        {
+            bool refused = compression == ArchiveCompression.Xz && zeros % 4 != 0;
+            foreach (byte[] data in new[] { packed, two, file })
+            {
+                byte[] padded = [.. data, .. new byte[zeros]];
+                foreach (bool seekable in new[] { true, false })
+                {
+                    Exception? read = await Record.ExceptionAsync(() => ReadAll(padded, async, seekable));
+                    Exception? extract = await ExtractError(padded, async, seekable);
+                    if (refused)
+                    {
+                        Assert.IsType<CompressionFormatException>(read);
+                        Assert.IsType<CompressionFormatException>(extract);
+                    }
+                    else
+                    {
+                        Assert.Null(read);
+                        Assert.Null(extract);
+                    }
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Formats))]
+    public async Task OtherBytesAfterTheDataAreRefused(ArchiveCompression compression, bool async)
     {
         byte[] packed = Compress(compression, MakeTar());
-        foreach (int zeros in new[] { 1, 4, 512, 10240 })
+        byte[][] tails =
+        [
+            [0x55],
+            [.. "junk after the end"u8],
+            [.. new byte[512], 0x55],
+            [.. new byte[100_000], 0x55, .. new byte[16]],
+        ];
+        if (compression != ArchiveCompression.Xz)
         {
-            byte[] padded = [.. packed, .. new byte[zeros]];
-            Exception? extract = ExtractError(padded);
-            Exception? read = await Record.ExceptionAsync(() => ReadAll(padded, async));
-            Assert.Equal(extract?.GetType(), read?.GetType());
-            TestContext.Current.TestOutputHelper?.WriteLine($"{compression} +{zeros} zeros: {extract?.Message ?? "accepted"}");
+            // A member after the padding is refused; xz alone allows another stream after its stream padding.
+            tails = [.. tails, [.. new byte[512], .. packed]];
+        }
+
+        foreach (byte[] tail in tails)
+        {
+            byte[] bad = [.. packed, .. tail];
+            foreach (bool seekable in new[] { true, false })
+            {
+                await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(bad, async, seekable));
+                Assert.IsAssignableFrom<CompressionFormatException>(await ExtractError(bad, async, seekable));
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Formats))]
+    public async Task WrongCheckValueFollowedByPaddingIsRefused(ArchiveCompression compression, bool async)
+    {
+        byte[] tar = MakeTar();
+        byte[] bad = [.. WrongCheck(compression, Compress(compression, tar)), .. new byte[10240]];
+        byte[] badFirstMember = [.. WrongCheck(compression, Compress(compression, tar.AsSpan(0, 3000))), .. Compress(compression, tar.AsSpan(3000)), .. new byte[10240]];
+        foreach (byte[] data in new[] { bad, badFirstMember })
+        {
+            await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(data, async));
+            Assert.IsAssignableFrom<CompressionFormatException>(await ExtractError(data, async, seekable: true));
+        }
+    }
+
+    // The LZ4 legacy frame has no end mark; four zero bytes end it, so longer padding is padding here too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ZeroPaddingAfterALegacyLz4FrameIsAccepted(bool async)
+    {
+        byte[] tar = MakeTar();
+        var block = new List<byte> { 0xF0 };
+        int rest = tar.Length - 15;
+        for (; rest >= 255; rest -= 255)
+        {
+            block.Add(255);
+        }
+
+        block.Add((byte)rest);
+        block.AddRange(tar);
+        byte[] packed = [0x02, 0x21, 0x4C, 0x18, .. BitConverter.GetBytes(block.Count), .. block, .. new byte[10240]];
+        // The legacy magic number is not detected, so the compression is named.
+        var options = new ArchiveOpenOptions { Compression = ArchiveCompression.Lz4 };
+
+        async Task<List<string>> Read(byte[] data)
+        {
+            using Archive archive = Archive.Open(new MemoryStream(data), options);
+            using ArchiveReader reader = archive.OpenReader();
+            var names = new List<string>();
+            while ((async ? await reader.GetNextEntryAsync() : reader.GetNextEntry()) is { } entry)
+            {
+                names.Add(entry.Name);
+            }
+
+            return names;
+        }
+
+        Assert.Equal(["a.bin", "b.bin"], await Read(packed));
+        await Assert.ThrowsAnyAsync<CompressionFormatException>(() => Read([.. packed, 0x55]));
+
+        using var temp = new TempDir();
+        using Archive whole = Archive.Open(new MemoryStream(packed), options);
+        Assert.Equal(2, whole.Extract(temp.Combine("o")).EntriesExtracted);
+    }
+
+    // The codecs' own entry points still refuse the padding.
+    [Fact]
+    public void PublicCodecStreamsKeepRefusingPadding()
+    {
+        byte[] data = ContainerVectors.Big(1000);
+        byte[] Padded(ArchiveCompression c) => [.. Compress(c, data), .. new byte[512]];
+        Assert.Throws<CompressionFormatException>(() => GZip.Decompress(Padded(ArchiveCompression.Gzip)));
+        Assert.Throws<CompressionFormatException>(() => Zstd.Decompress(Padded(ArchiveCompression.Zstd)));
+        Stream[] streams =
+        [
+            new DeflateCodecStream(new MemoryStream(Padded(ArchiveCompression.Gzip)), DeflateFormat.GZip),
+            new ZstdStream(new MemoryStream(Padded(ArchiveCompression.Zstd))),
+            new Lz4Stream(new MemoryStream(Padded(ArchiveCompression.Lz4))),
+            new BZip2Stream(new MemoryStream(Padded(ArchiveCompression.Bzip2))),
+            new LzipStream(new MemoryStream(Padded(ArchiveCompression.Lzip))),
+        ];
+        foreach (Stream stream in streams)
+        {
+            using (stream)
+            {
+                Assert.ThrowsAny<CompressionException>(() => stream.CopyTo(Stream.Null));
+            }
+        }
+    }
+
+    // Piped output of the real tool, padded as it writes it.
+    [Theory]
+    [Trait("Category", "Interop")]
+    [InlineData("-z")]
+    [InlineData("--zstd")]
+    [InlineData("--lz4")]
+    [InlineData("-J")]
+    [InlineData("-j")]
+    [InlineData("--lzip")]
+    public async Task BsdTarPipedOutputReadsAndExtracts(string flag)
+    {
+        Assert.SkipUnless(Tools.InteropEnabled, "set ONEARCHIVE_INTEROP=1 to run interop tests");
+        using var temp = new TempDir();
+        Directory.CreateDirectory(temp.Combine("d"));
+        File.WriteAllBytes(temp.Combine("d/a.bin"), ContainerVectors.Big(100_000));
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("ONEARCHIVE_BSDTAR") ?? "bsdtar", [flag, "-cf", "-", "d"])
+        {
+            WorkingDirectory = temp.Combine("."),
+            RedirectStandardOutput = true,
+        };
+        using Process tool = Process.Start(start)!;
+        var piped = new MemoryStream();
+        await tool.StandardOutput.BaseStream.CopyToAsync(piped);
+        await tool.WaitForExitAsync();
+        Assert.Equal(0, tool.ExitCode);
+        byte[] packed = piped.ToArray();
+        TestContext.Current.TestOutputHelper?.WriteLine($"{flag}: {packed.Length} bytes, last {packed[^1]}");
+
+        foreach (bool async in new[] { false, true })
+        {
+            Assert.Contains("d/a.bin", await ReadAll(packed, async));
+            Assert.Null(await ExtractError(packed, async, seekable: true));
         }
     }
 

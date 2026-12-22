@@ -146,6 +146,12 @@ check values and reports a truncated stream; a failure throws a `CompressionExce
 stopping early skips the check. `Archive.Extract` always reads to the end. A `TarReader` constructed directly over your own
 decompression stream stops at the tar end marker; read that stream to its end to run its checks.
 
+Some archivers pad piped output with zero bytes to a whole record (`bsdtar -czf - ... > a.tar.gz` pads to 10240 bytes).
+A compressed archive opened by `Archive` may therefore be followed by any number of zero bytes after its last gzip member,
+Zstandard or LZ4 frame, bzip2 stream or lzip member; any non-zero byte after the data is an error. xz keeps the rule of its
+format: stream padding is zero bytes in multiples of four. The check values of every member are verified. The codecs' own
+one-shot methods and streams do not skip padding.
+
 ### Large archives
 
 The defaults suit archives of up to about 100,000 entries and 1 GiB of content. A mail or backup export can hold a million entries
