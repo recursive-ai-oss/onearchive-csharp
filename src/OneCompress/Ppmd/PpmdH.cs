@@ -136,6 +136,7 @@ public sealed class PpmdHDecoder
     public PpmdHDecoder(PpmdHDecompressionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
         if (options.Order is < PpmdHModel.MinOrder or > PpmdHModel.MaxOrder)
         {
             throw new CompressionFormatException("ppmd7", 0, $"a model order from {PpmdHModel.MinOrder} to {PpmdHModel.MaxOrder}, not {options.Order}");

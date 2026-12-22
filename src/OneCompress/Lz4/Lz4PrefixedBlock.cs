@@ -52,6 +52,7 @@ public static class Lz4PrefixedBlock
     public static byte[] Decompress(ReadOnlySpan<byte> source, Lz4BlockOptions? options = null)
     {
         options ??= Lz4BlockOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
         int size = ReadLength(source, out int prefix);
         if (size > options.MaxOutputSize)
         {

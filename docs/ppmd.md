@@ -56,6 +56,7 @@ a byte array with bounds-checked access; no unchecked accessors are used.
 
 - `PpmdHDecompressionOptions.MaxMemorySize` / `PpmdIDecompressionOptions.MaxMemorySize` (default 256 MiB) is checked before the model is
   allocated; a larger stated size raises `CompressionLimitException`. Archives use `ArchiveLimits.MaxPpmdMemorySize` (default 256 MiB).
+- Without an output size, output of exactly `MaxOutputSize` is accepted when the end marker follows it.
 - `MaxOutputSize` (default 1 GiB) bounds the output of the one-shot calls. The archive layer applies its own total-size and
   expansion-ratio limits.
 - An order or restore method outside the ranges above, or a model memory below the minimum, is a `CompressionFormatException`

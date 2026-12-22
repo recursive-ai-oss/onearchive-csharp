@@ -177,6 +177,36 @@ internal sealed class PpmdDecoderCore
                 break;
             }
 
+            // At the limit, with no size to stop at, the end marker may still follow: the output is then complete, not too large.
+            if (_outputSize < 0 && _produced >= _maxOutputSize)
+            {
+                int next = _model.DecodeSymbol(source, ref pos);
+                if (next == -3)
+                {
+                    if (isFinalBlock)
+                    {
+                        throw new CompressionFormatException(_format, _inputOffset + source.Length, "more compressed data", isTruncated: true);
+                    }
+
+                    status = OperationStatus.NeedMoreData;
+                    break;
+                }
+
+                if (next == -2)
+                {
+                    throw new CompressionFormatException(_format, _inputOffset + pos, "a symbol that fits the model's frequency table");
+                }
+
+                if (next != -1)
+                {
+                    throw new CompressionLimitException(_format, "MaxOutputSize", _maxOutputSize, _produced + 1);
+                }
+
+                _done = true;
+                status = OperationStatus.Done;
+                break;
+            }
+
             if (written == destination.Length)
             {
                 status = OperationStatus.DestinationTooSmall;

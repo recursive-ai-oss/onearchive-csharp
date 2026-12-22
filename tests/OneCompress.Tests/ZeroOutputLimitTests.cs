@@ -1,3 +1,6 @@
+using RecursiveAI.OneCompress.Lzx;
+using RecursiveAI.OneCompress.BZip2;
+using RecursiveAI.OneCompress.Brotli;
 using RecursiveAI.OneCompress.Deflate;
 using RecursiveAI.OneCompress.Lz4;
 using RecursiveAI.OneCompress.Lzma;
@@ -150,5 +153,20 @@ public class ZeroOutputLimitTests
             default:
                 return (PpmdI.Compress(data), c => PpmdI.Decompress(c, new() { MaxOutputSize = 0, OutputSize = Stated(data) }));
         }
+    }
+
+    [Fact]
+    public void ANegativeOutputLimitIsAnArgumentError()
+    {
+        static void Refused(Action action) => Assert.Throws<ArgumentOutOfRangeException>(action);
+
+        byte[] data = [1, 2, 3, 4, 5];
+        Refused(() => _ = new BrotliDecoder(new BrotliDecompressionOptions { MaxOutputSize = -1 }));
+        Refused(() => _ = new BZip2Decoder(new BZip2DecompressionOptions { MaxOutputSize = -1 }));
+        Refused(() => _ = new PpmdHDecoder(new PpmdHDecompressionOptions { MaxOutputSize = -1 }));
+        Refused(() => _ = new PpmdIDecoder(new PpmdIDecompressionOptions { MaxOutputSize = -1 }));
+        Refused(() => Lz4Block.Decompress(Lz4Block.Compress(data), new Lz4BlockOptions { MaxOutputSize = -1 }));
+        Refused(() => Lz4PrefixedBlock.Decompress([5, .. Lz4Block.Compress(data)], new Lz4BlockOptions { MaxOutputSize = -1 }));
+        Refused(() => global::RecursiveAI.OneCompress.Lzx.Lzx.Decompress(data, 15, 5, new LzxDecompressionOptions { MaxOutputSize = -1 }));
     }
 }
