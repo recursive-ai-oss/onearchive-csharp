@@ -519,6 +519,10 @@ public class LinkPlacementTests
         {
             // Some systems refuse to create a link with a target this long.
         }
+        catch (CompressionLimitException)
+        {
+            // Every component counts, so this many long targets can use up the budget.
+        }
 
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
     }
@@ -597,6 +601,23 @@ public class LinkPlacementTests
         Assert.Null(Run(box, tar.End(), s_through));
         Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), clock.Elapsed.ToString());
         Assert.Equal(3000, Directory.GetFiles(box.In("end")).Length);
+    }
+
+    [Fact]
+    public void ADirectoryGetsItsModeEvenWhenALinkIsRemovedAtTheEnd()
+    {
+        NeedsLinks();
+        using var box = new Sandbox();
+        Directory.CreateDirectory(box.In("sub"));
+        Directory.CreateSymbolicLink(box.In(Path.Combine("sub", "ext")), box.Outside);
+        var tar = new RawTar().Entry("d/", '5', mode: Convert.ToInt32("700", 8));
+        Link(tar, "x", "y/ext");
+        Link(tar, "y", "sub");
+        Assert.Equal("link-escape", Run(box, tar.End()));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal((UnixFileMode)Convert.ToInt32("700", 8), File.GetUnixFileMode(box.In("d")));
+        }
     }
 
     [Fact]

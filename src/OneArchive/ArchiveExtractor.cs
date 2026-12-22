@@ -44,6 +44,7 @@ internal sealed class ArchiveExtractor
     private readonly string _format;
     private readonly string _root;
     private readonly bool _followsOut;
+    private readonly int _maxResolvedLength;
 
     // Directories already checked to be real directories (not links), so a million files in a thousand folders cost a thousand
     // checks. Only a cache: when it grows past the cap it is emptied and the checks run again, which is slower but just as safe.
@@ -84,11 +85,15 @@ internal sealed class ArchiveExtractor
         Directory.CreateDirectory(full);
 
         // Work from where the target really is, so that paths reached through links can be compared with it.
-        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, Internal.PathRules.MaxLinkSteps, null, out _, out _);
+        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, Internal.PathRules.MaxLinkSteps, Internal.PathRules.MaxResolvedLength, null, out _, out _);
         _root = real is not null && Directory.Exists(real) ? Path.TrimEndingDirectorySeparator(real) : full;
 
         // Links that lead out of the target are only followed when both options that ask for it are set.
         _followsOut = options.AllowWriteThroughSymlinks && options.Symlinks == LinkPolicy.Unsafe;
+
+        // A link leading further than the longest name allowed below the target is refused rather than followed.
+        long longest = (long)_root.Length + Math.Max(options.Limits.MaxPathLength, ArchiveLimits.DefaultMaxPathLength);
+        _maxResolvedLength = (int)Math.Min(longest, Internal.PathRules.MaxResolvedLength);
     }
 
     public async ValueTask<ArchiveExtractResult> RunAsync(ArchiveReader reader, bool async, CancellationToken ct)
@@ -113,6 +118,16 @@ internal sealed class ArchiveExtractor
 
             linksChecked = true;
             var (removed, overBudget) = RemoveStrayLinks();
+
+            // Directory permissions and times go last: a read-only directory must not stop its own contents, and
+            // writing files changes a directory's time. Every entry is out by now, so they are applied even when a
+            // removed link is about to be reported.
+            for (int i = _directories.Count - 1; i >= 0; i--)
+            {
+                var (path, mode, time) = _directories[i];
+                ApplyMetadata(path, mode, time, isDirectory: true);
+            }
+
             if (overBudget)
             {
                 throw LinkStepsExceeded();
@@ -120,24 +135,17 @@ internal sealed class ArchiveExtractor
 
             if (removed is not null)
             {
-                throw new ArchiveSafetyException(_format, "link-escape", removed, "the symbolic link leads outside the target directory through links made after it, and was removed");
+                throw new ArchiveSafetyException(_format, "link-escape", removed, "the symbolic link leads outside the target directory through links made after it, or too far to check, and was removed");
             }
         }
         finally
         {
             // An extraction that stops early must not leave such a link either. Its own error is the one reported.
+            // A link that cannot be checked within the budget is removed as well.
             if (!linksChecked)
             {
                 RemoveStrayLinks();
             }
-        }
-
-        // Directory permissions and times go last: a read-only directory must not stop its own contents, and
-        // writing files changes a directory's time.
-        for (int i = _directories.Count - 1; i >= 0; i--)
-        {
-            var (path, mode, time) = _directories[i];
-            ApplyMetadata(path, mode, time, isDirectory: true);
         }
 
         return new ArchiveExtractResult(_extracted, _skipped, _bytes, _damaged, _damagedNames);
@@ -271,7 +279,7 @@ internal sealed class ArchiveExtractor
     private bool TryFollow(string start, string path, out string? real, out bool loop)
     {
         long left = Math.Max(0, LinkStepsAllowed - _linkSteps);
-        real = Internal.PathRules.FollowLinks(start, path, (int)Math.Min(left, Internal.PathRules.MaxLinkSteps), _linkLeadsTo, out int steps, out loop);
+        real = Internal.PathRules.FollowLinks(start, path, (int)Math.Min(left, Internal.PathRules.MaxLinkSteps), _maxResolvedLength, _linkLeadsTo, out int steps, out loop);
         _linkSteps += steps;
         return steps <= left;
     }
@@ -646,7 +654,7 @@ internal sealed class ArchiveExtractor
 
         if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
         {
-            throw Unsafe(entry, "link-escape", $"the symbolic link points to '{Printable(target)}', which leads outside the target directory through a link already there");
+            throw Unsafe(entry, "link-escape", $"the symbolic link points to '{Printable(target)}', which leads outside the target directory through a link already there, or too far to check");
         }
     }
 
