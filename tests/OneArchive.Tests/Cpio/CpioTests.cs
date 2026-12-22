@@ -469,4 +469,74 @@ public class CpioTests
             Assert.Equal("x contents", File.ReadAllText(Path.Combine(t.Combine("x-" + name), "d", "x.txt")));
         }
     }
+
+    private static byte[] Entries(CpioFormat format, params ArchiveEntry[] entries)
+    {
+        using var output = new MemoryStream();
+        using (var writer = new CpioWriter(output, new CpioWriterOptions { Format = format }, leaveOpen: true))
+        {
+            foreach (ArchiveEntry e in entries)
+            {
+                writer.WriteEntry(e, new MemoryStream(new byte[e.Size]));
+            }
+        }
+
+        return output.ToArray();
+    }
+
+    [Theory]
+    [InlineData(CpioFormat.Newc)]
+    [InlineData(CpioFormat.Crc)]
+    [InlineData(CpioFormat.Odc)]
+    public void TheTrailerNameIsRefused(CpioFormat format)
+    {
+        using var output = new MemoryStream();
+        using var writer = new CpioWriter(output, new CpioWriterOptions { Format = format });
+        Assert.Throws<ArgumentException>(() => writer.WriteEntry(new ArchiveEntry { Name = "TRAILER!!!", Size = 1 }, new MemoryStream([1])));
+        Assert.Throws<ArgumentException>(() => writer.WriteEntry(new ArchiveEntry { Name = "TRAILER!!!/", Kind = ArchiveEntryKind.Directory }));
+        Assert.Equal(0, output.Length);
+    }
+
+    [Theory]
+    [InlineData(CpioFormat.Newc)]
+    [InlineData(CpioFormat.Odc)]
+    public void NameAndTargetBytesThatAreNotUtf8SurviveARewrite(CpioFormat format)
+    {
+        byte[] archive = Entries(
+            format,
+            new ArchiveEntry { Name = "d_r", Kind = ArchiveEntryKind.Directory },
+            new ArchiveEntry { Name = "d_r/caf_", Size = 3 },
+            new ArchiveEntry { Name = "link", Kind = ArchiveEntryKind.Symlink, LinkTarget = "caf_" });
+        for (int i = 0; i < archive.Length; i++)
+        {
+            if (archive[i] == (byte)'_')
+            {
+                archive[i] = 0xE9;
+            }
+        }
+
+        using var output = new MemoryStream();
+        using (var reader = new CpioReader(new MemoryStream(archive)))
+        using (var writer = new CpioWriter(output, new CpioWriterOptions { Format = format }, leaveOpen: true))
+        {
+            while (reader.GetNextEntry() is { } e)
+            {
+                Assert.DoesNotContain('\uFFFD', e.Name + e.LinkTarget);
+                writer.WriteEntry(e, reader.OpenEntryStream());
+            }
+        }
+
+        Assert.Equal(archive, output.ToArray());
+    }
+
+    [Fact]
+    public void TheInodeCounterCountsEveryEntry()
+    {
+        byte[] archive = Entries(
+            CpioFormat.Newc,
+            new ArchiveEntry { Name = "a" },
+            new CpioEntry { Name = "b", Inode = 500 },
+            new ArchiveEntry { Name = "c" });
+        Assert.Equal([1L, 500L, 3L], ReadAll(new MemoryStream(archive)).Select(i => i.Entry.Inode));
+    }
 }

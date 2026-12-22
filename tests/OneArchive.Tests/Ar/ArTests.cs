@@ -383,4 +383,101 @@ public class ArTests
             Assert.Equal(["d/x.txt", "y.txt"], a.Entries.Select(e => e.Name).Order(StringComparer.Ordinal).ToArray());
         }
     }
+
+    [Fact]
+    public void ASynchronousGnuWritePastTheMemoryBufferCompletes()
+    {
+        byte[] data = ContainerVectors.Big(1 << 20);
+        using var output = new MemoryStream();
+        using (var writer = new ArWriter(output, leaveOpen: true))
+        {
+            for (int i = 0; i < 17; i++)
+            {
+                writer.WriteEntry(new ArchiveEntry { Name = "m" + i, Size = data.Length }, new MemoryStream(data));
+            }
+        }
+
+        output.Position = 0;
+        List<(ArEntry Entry, byte[] Data)> items = ReadAll(output);
+        Assert.Equal(17, items.Count);
+        Assert.All(items, i => Assert.Equal(data, i.Data));
+    }
+
+    private static byte[] Members(ArFormat format, params string[] names)
+    {
+        using var output = new MemoryStream();
+        using (var writer = new ArWriter(output, new ArWriterOptions { Format = format }, leaveOpen: true))
+        {
+            foreach (string name in names)
+            {
+                writer.WriteEntry(new ArchiveEntry { Name = name, Size = 1 }, new MemoryStream([7]));
+            }
+        }
+
+        return output.ToArray();
+    }
+
+    [Theory]
+    [InlineData(ArFormat.Gnu, "caf_")]
+    [InlineData(ArFormat.Bsd, "caf_")]
+    [InlineData(ArFormat.Common, "caf_")]
+    [InlineData(ArFormat.Gnu, "a long name that is caf_")]
+    [InlineData(ArFormat.Bsd, "a long name that is caf_")]
+    public void NameBytesThatAreNotUtf8SurviveARewrite(ArFormat format, string name)
+    {
+        byte[] archive = Members(format, name);
+        archive[archive.AsSpan().IndexOf("caf_"u8) + 3] = 0xE9;
+        using var output = new MemoryStream();
+        using (var reader = new ArReader(new MemoryStream(archive)))
+        using (var writer = new ArWriter(output, new ArWriterOptions { Format = format }, leaveOpen: true))
+        {
+            ArEntry entry = reader.GetNextEntry()!;
+            Assert.Equal(name.Replace('_', '\u00e9'), entry.Name);
+            writer.WriteEntry(entry, reader.OpenEntryStream());
+        }
+
+        Assert.Equal(archive, output.ToArray());
+    }
+
+    [Theory]
+    [InlineData("__.SYMDEF")]
+    [InlineData("__.SYMDEF SORTED")]
+    [InlineData("__.SYMDEF_64")]
+    public void ABareBsdSymbolTableNameIsNotAFile(string name)
+    {
+        byte[] archive = Members(ArFormat.Common, "m.o");
+        byte[] header = archive.AsSpan(8, 60).ToArray();
+        header.AsSpan(0, 16).Fill((byte)' ');
+        Encoding.ASCII.GetBytes(name, header);
+        byte[] bare = [.. archive.AsSpan(0, 8), .. header, 1, (byte)'\n', .. archive.AsSpan(8)];
+        Assert.Equal("m.o", Assert.Single(ReadAll(new MemoryStream(bare))).Entry.Name);
+        ArEntry table = ReadAll(new MemoryStream(bare), new ArReaderOptions { IncludeSpecialMembers = true })[0].Entry;
+        Assert.Equal(ArMemberKind.SymbolTable, table.MemberKind);
+    }
+
+    [Fact]
+    public void LeftOutMembersCountTowardTheEntryLimit()
+    {
+        // A long name gives the archive a "//" table besides its two members.
+        byte[] archive = Members(ArFormat.Gnu, "a", LongName);
+        var exact = new ArReaderOptions { Limits = new ArchiveLimits { MaxEntryCount = 3 } };
+        Assert.Equal(2, ReadAll(new MemoryStream(archive), exact).Count);
+        var under = new ArReaderOptions { Limits = new ArchiveLimits { MaxEntryCount = 2 } };
+        Assert.Equal("MaxEntryCount", Assert.Throws<CompressionLimitException>(() => ReadAll(new MemoryStream(archive), under)).LimitName);
+    }
+
+    [Theory]
+    [InlineData(ArFormat.Bsd, "/12")]
+    [InlineData(ArFormat.Gnu, "/12")]
+    [InlineData(ArFormat.Gnu, "d/f")]
+    public void NamesThatLookLikeSomethingElseReadBack(ArFormat format, string name)
+    {
+        byte[] archive = Members(format, name);
+        Assert.Equal(name, Assert.Single(ReadAll(new MemoryStream(archive))).Entry.Name);
+        if (name == "d/f")
+        {
+            // Stored in the long-name table: GNU ar ends an inline name at its first '/'.
+            Assert.True(archive.AsSpan().IndexOf("d/f/\n"u8) > 0);
+        }
+    }
 }

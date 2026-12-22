@@ -69,6 +69,13 @@ public sealed class ArEntry : ArchiveEntry
 
     /// <summary>Gets the whole mode field (octal), including file type bits as most tools write them (100644).</summary>
     public uint RawMode { get; init; }
+
+    /// <summary>
+    /// Gets the stored bytes of the whole name when they are not valid UTF-8 (<see cref="ArchiveEntry.Name"/> is then their
+    /// ISO 8859-1 reading); empty otherwise. A writer given the entry stores these bytes as long as they still read as
+    /// <see cref="ArchiveEntry.Name"/>.
+    /// </summary>
+    public ReadOnlyMemory<byte> NameBytes { get; init; }
 }
 
 /// <summary>Options for <see cref="ArReader"/>.</summary>

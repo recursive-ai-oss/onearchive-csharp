@@ -96,15 +96,20 @@ public abstract class ArchiveReader : IDisposable, IAsyncDisposable
         return entry;
     }
 
+    // Every member counts toward the entry limit, including one a format reader reads but does not return.
+    private protected void CountMember()
+    {
+        if (++_count > _limits.MaxEntryCount)
+        {
+            throw new CompressionLimitException(FormatName, nameof(ArchiveLimits.MaxEntryCount), _limits.MaxEntryCount, _count);
+        }
+    }
+
     // Limits that apply to every format. The declared size is added before any content is read.
     private void Admit(ArchiveEntry entry)
     {
         string format = FormatName;
-        if (++_count > _limits.MaxEntryCount)
-        {
-            throw new CompressionLimitException(format, nameof(ArchiveLimits.MaxEntryCount), _limits.MaxEntryCount, _count);
-        }
-
+        CountMember();
         if (entry.Name.Length > _limits.MaxPathLength)
         {
             throw new CompressionLimitException(format, nameof(ArchiveLimits.MaxPathLength), _limits.MaxPathLength, entry.Name.Length);
