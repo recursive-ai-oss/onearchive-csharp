@@ -65,7 +65,8 @@ come from outside the data; `Lz4` decodes frames.
 - **Legacy frames** (magic `0x184C2102`): blocks of at most 8 MiB decoded, each preceded by its 4-byte compressed size
   (at most 8 MiB + 8 MiB / 255 + 16). The frame ends at the next frame's magic number (standard, skippable or legacy), at a
   zero size (the Linux kernel's end marker, accepted), or where the input ends. A size above the bound is an error.
-  Dictionaries and checksums do not apply to legacy frames.
+  Dictionaries and checksums do not apply to legacy frames. Where an archive reader accepts zero padding, one to three zero
+  bytes after the last block are padding too.
 - **Empty input is an error** (a truncated frame at offset 0), unlike the lz4 tool, which accepts it: a network payload that
   is empty is not an LZ4 frame.
 - Trailing bytes after the last frame that are not a frame are an error at their offset.

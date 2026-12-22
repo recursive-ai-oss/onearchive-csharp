@@ -386,4 +386,41 @@ public class Lz4HostileInputTests
         Assert.Equal(frame.Length, consumed);
         Assert.Equal(100, written);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void ZeroPaddingAfterALegacyFrameIsAcceptedWhenPaddingIs(int zeros)
+    {
+        // Magic, a 6-byte block, and in it five literals.
+        byte[] frame = [0x02, 0x21, 0x4C, 0x18, 6, 0, 0, 0, 0x50, (byte)'h', (byte)'e', (byte)'l', (byte)'l', (byte)'o'];
+        byte[] padded = [.. frame, .. new byte[zeros]];
+        using var stream = new Lz4Stream(new MemoryStream(padded)) { AllowZeroPadding = true };
+        var output = new MemoryStream();
+        stream.CopyTo(output);
+        Assert.Equal("hello"u8.ToArray(), output.ToArray());
+    }
+
+    [Fact]
+    public void ALegacyBlockSizeStartingWithZeroIsNotPadding()
+    {
+        // A block of 256 bytes (size bytes 00 01 00 00): 254 literals and their token and length byte.
+        byte[] literals = new byte[254];
+        literals.AsSpan().Fill((byte)'a');
+        byte[] legacy = [0x02, 0x21, 0x4C, 0x18, 0, 1, 0, 0, 0xF0, 239, .. literals];
+        byte[] data = [.. legacy, .. legacy];
+        using var stream = new Lz4Stream(new SplitReads(data, legacy.Length + 4)) { AllowZeroPadding = true };
+        var output = new MemoryStream();
+        stream.CopyTo(output);
+        Assert.Equal(508, output.Length);
+    }
+
+    // Ends one read at the split, so that the block size after it starts the decoder's next input.
+    private sealed class SplitReads(byte[] data, int split) : MemoryStream(data)
+    {
+        public override int Read(byte[] buffer, int offset, int count) =>
+            base.Read(buffer, offset, Position < split ? (int)Math.Min(count, split - Position) : count);
+    }
 }

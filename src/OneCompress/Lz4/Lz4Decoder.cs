@@ -128,6 +128,13 @@ public sealed class Lz4Decoder
         _contiguous = false;
     }
 
+    // Between frames proper. A legacy frame's block boundary is not: a block size there may start with a zero byte.
+    internal bool IsBetweenFrames => _state == State.FrameStart && IsAtFrameBoundary;
+
+    // One to three zero bytes where a legacy frame's next block size would start: padding, if the input ends here.
+    internal bool HoldsOnlyLegacyPadding =>
+        _state == State.LegacyBlockHeader && _smallLen > 0 && _flushed == _windowPosition && !_small.AsSpan(0, _smallLen).ContainsAnyExcept((byte)0);
+
     /// <summary>Throws if the input ended inside a frame; call it when no more input will arrive.</summary>
     /// <exception cref="CompressionFormatException">The decoder is in the middle of a frame (<see cref="CompressionFormatException.IsTruncated"/> is true).</exception>
     public void ThrowIfIncomplete()

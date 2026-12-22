@@ -287,14 +287,14 @@ public sealed class Lz4Stream : Stream
         written = 0;
         while (true)
         {
-            if (_padding > 0 || (AllowZeroPadding && _sawFrame && _inputStart < _inputEnd && input[_inputStart] == 0 && decoder.IsAtFrameBoundary))
+            if (_padding > 0 || (AllowZeroPadding && _sawFrame && _inputStart < _inputEnd && input[_inputStart] == 0 && decoder.IsBetweenFrames))
             {
                 _padding = ZeroPadding.Skip(input.AsSpan(_inputStart, _inputEnd - _inputStart), _padding, "lz4", decoder.TotalConsumed);
                 _inputStart = _inputEnd;
                 return written > 0 || _innerEnded;
             }
 
-            if (_innerEnded && _inputStart == _inputEnd && decoder.IsAtFrameBoundary)
+            if (_innerEnded && _inputStart == _inputEnd && (decoder.IsAtFrameBoundary || (AllowZeroPadding && decoder.HoldsOnlyLegacyPadding)))
             {
                 if (!_sawFrame && decoder.TotalConsumed == 0)
                 {
