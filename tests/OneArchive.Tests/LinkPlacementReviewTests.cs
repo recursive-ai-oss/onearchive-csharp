@@ -128,23 +128,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         }
     }
 
-    private static readonly bool s_canLink = Probe();
-
-    private static bool Probe()
-    {
-        using var t = new TempDir();
-        try
-        {
-            File.CreateSymbolicLink(t.Combine("l"), "x");
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private static void NeedsUnixLinks() => Assert.SkipUnless(s_canLink && !OperatingSystem.IsWindows(), "symbolic links to directories");
+    private static void NeedsLinks() => TestLinks.Require();
 
     private static void Junction(string link, string target) => Assert.True(TryJunction(link, target));
 
@@ -275,7 +259,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     // ---- every container that carries links ----
 
     [Fact]
-    public void ReportWhatThisMachineCanCreate() => output.WriteLine($"symbolic links: {s_canLink}");
+    public void ReportWhatThisMachineCanCreate() => output.WriteLine($"symbolic links: {TestLinks.CanCreate}");
 
     private sealed record E(string Name, char Kind, string Value = "");
 
@@ -374,7 +358,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [MemberData(nameof(Containers))]
     public void EveryContainerAppliesThePlacementRules(string format, bool async)
     {
-        Assert.SkipUnless(s_canLink, "symbolic links");
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
 
         // Long targets take the long-name records of each tar flavour.
         string up = string.Concat(Enumerable.Repeat("./", format is "pax" or "gnu" ? 80 : 0)) + "..";
@@ -419,7 +403,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [MemberData(nameof(Containers))]
     public void EveryContainerJudgesLinksAlreadyInTheTarget(string format, bool async)
     {
-        Assert.SkipUnless(s_canLink, "symbolic links");
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
         (E[] Entries, string Rule)[] cases =
         [
             ([File_("l/f", "x")], "link-write-through"),
@@ -443,7 +427,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [InlineData(true)]
     public void AVersionedTreeExtractsAndExtractsAgain(bool through)
     {
-        NeedsUnixLinks();
+        NeedsLinks();
         using var box = new Box();
         E[] tree =
         [
@@ -480,7 +464,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [InlineData("junction")]
     public void EntriesAtAndBelowALinkAlreadyInTheTargetStayInside(string kind)
     {
-        Assert.SkipUnless(kind == "junction" ? OperatingSystem.IsWindows() : s_canLink, "this kind of link");
+        Assert.SkipUnless(kind == "junction" ? OperatingSystem.IsWindows() : TestLinks.CanCreate, "this kind of link");
         E[][] archives =
         [
             [File_("l", "new")],
@@ -549,7 +533,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [Fact]
     public void ALinkIsNotLeftLeadingOutByALaterLinkAlongItsPath()
     {
-        NeedsUnixLinks();
+        NeedsLinks();
         using var box = new Box();
         Directory.CreateDirectory(box.In("sub"));
         Directory.CreateSymbolicLink(box.In("sub/ext"), box.Outside);
@@ -584,7 +568,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [InlineData(3, true)]
     public void RandomLinkGraphsStayInside(int seed, bool linksAlreadyThere)
     {
-        Assert.SkipUnless(s_canLink, "symbolic links");
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
         int rounds = int.TryParse(Environment.GetEnvironmentVariable("ONEARCHIVE_PLACEMENT_ROUNDS"), CultureInfo.InvariantCulture, out int n) ? n : 1500;
         var outcomes = new SortedDictionary<string, int>();
         for (int round = 0; round < rounds; round++)
@@ -707,7 +691,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [Fact]
     public void LongChainsOfLinksDoNotHang()
     {
-        NeedsUnixLinks();
+        NeedsLinks();
         const int Depth = 60;
         const int Hops = 120;
         string down = string.Concat(Enumerable.Repeat("d/", Depth));
@@ -782,7 +766,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     [InlineData(" ..")]
     public void ATargetWithOddDotsDoesNotReachTheParent(string dots)
     {
-        Assert.SkipUnless(s_canLink, "symbolic links");
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
         using var box = new Box();
         string outcome = Extract(box.Target, Build("tar", Sym("l", dots + Path.DirectorySeparatorChar + "sib")), null);
         string? content = null;

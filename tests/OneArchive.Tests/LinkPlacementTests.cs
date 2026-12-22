@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using RecursiveAI.OneCompress;
 using RecursiveAI.OneArchive.Cpio;
 using RecursiveAI.OneArchive.Zip;
 
@@ -101,25 +102,7 @@ public class LinkPlacementTests
     private static ArchiveExtractOptions Options(bool through, LinkPolicy symlinks = LinkPolicy.Safe, ExistingFilePolicy existing = ExistingFilePolicy.Fail) =>
         new() { AllowWriteThroughSymlinks = through, Symlinks = symlinks, Existing = existing };
 
-    private static bool s_canLink = Probe();
-
-    private static bool Probe()
-    {
-        using var t = new TempDir();
-        try
-        {
-            File.CreateSymbolicLink(t.Combine("l"), "x");
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    // Skipped on Windows like the other symbolic-link tests: links to directories made by the extractor are file links
-    // there. The junction tests below cover what Windows does pass through.
-    private static void NeedsLinks() => Assert.SkipUnless(s_canLink && !OperatingSystem.IsWindows(), "symbolic links to directories");
+    private static void NeedsLinks() => TestLinks.Require();
 
     private static bool CaseInsensitive()
     {
@@ -453,6 +436,20 @@ public class LinkPlacementTests
     }
 
     [Fact]
+    public void ARedirectedLinkInTheMiddleOfAChainIsFollowedAfresh()
+    {
+        NeedsLinks();
+        var tar = new RawTar().Entry("a/", '5').Entry("b/", '5');
+        Link(tar, "l1", "a");
+        Link(tar, "l2", "l1").Entry("l2/one", data: Text("1"));
+        Link(tar, "l1", "b").Entry("l2/two", data: Text("2"));
+        using var box = new Sandbox();
+        Assert.Null(Run(box, tar.End(), Options(true, existing: ExistingFilePolicy.Overwrite)));
+        Assert.Equal("1", box.Read(Path.Combine("a", "one")));
+        Assert.Equal("2", box.Read(Path.Combine("b", "two")));
+    }
+
+    [Fact]
     public void DirectoryMetadataStaysWithTheDirectoryWhenItsPathIsRedirected()
     {
         NeedsLinks();
@@ -524,6 +521,98 @@ public class LinkPlacementTests
         }
 
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
+    }
+
+    // ---- links made after a link that goes through their name ----
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkThatLaterLeadsOutIsRemovedEvenWhenExtractionStopsEarly(bool stopsEarly)
+    {
+        NeedsLinks();
+        using var box = new Sandbox();
+        Directory.CreateDirectory(box.In("sub"));
+        Directory.CreateSymbolicLink(box.In(Path.Combine("sub", "ext")), box.Outside);
+        var tar = new RawTar();
+        Link(tar, "x", "y/ext");
+        Link(tar, "y", "sub");
+        if (stopsEarly)
+        {
+            tar.Entry("../bad", data: Text("x"));
+        }
+
+        Assert.Equal(stopsEarly ? "path-traversal" : "link-escape", Run(box, tar.End()));
+        Assert.Null(new FileInfo(box.In("x")).LinkTarget);
+        Assert.Equal("sub", new FileInfo(box.In("y")).LinkTarget);
+    }
+
+    // ---- cost ----
+
+    // A chain of links deep in the tree, so that following its head costs thousands of file-system calls.
+    private static RawTar Chain()
+    {
+        string down = string.Concat(Enumerable.Repeat("d/", 60));
+        string up = string.Concat(Enumerable.Repeat("../", 60));
+        var tar = new RawTar().Pax(("path", down)).Entry("n", '5').Entry("end/", '5');
+        for (int i = 0; i < 120; i++)
+        {
+            tar.Pax(("path", $"{down}l{i}"), ("linkpath", i == 119 ? up + "end" : $"{up}{down}l{i + 1}")).Entry("n", '2', link: "n");
+        }
+        return tar;
+    }
+
+    private static readonly string s_head = string.Concat(Enumerable.Repeat("d/", 60)) + "l0";
+
+    [Fact]
+    public void FollowingLinksIsBoundedForTheWholeExtraction()
+    {
+        NeedsLinks();
+        using var box = new Sandbox();
+        RawTar tar = Chain();
+        for (int i = 0; i < 3000; i++)
+        {
+            tar.Pax(("linkpath", s_head)).Entry("m" + i, '2', link: "m");
+        }
+
+        var clock = Stopwatch.StartNew();
+        var e = Assert.Throws<CompressionLimitException>(() => Archive.Extract(new MemoryStream(tar.End()), box.Target));
+        Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), clock.Elapsed.ToString());
+        Assert.Equal("LinkResolutionSteps", e.LimitName);
+    }
+
+    [Fact]
+    public void ALongChainIsFollowedOnceForTheFilesWrittenThroughIt()
+    {
+        NeedsLinks();
+        using var box = new Sandbox();
+        RawTar tar = Chain();
+        tar.Pax(("linkpath", s_head)).Entry("head", '2', link: "h");
+        for (int i = 0; i < 3000; i++)
+        {
+            tar.Entry("head/f" + i, data: Text("x"));
+        }
+
+        var clock = Stopwatch.StartNew();
+        Assert.Null(Run(box, tar.End(), s_through));
+        Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), clock.Elapsed.ToString());
+        Assert.Equal(3000, Directory.GetFiles(box.In("end")).Length);
+    }
+
+    [Fact]
+    public void ArchivesFullOfOrdinaryLinksStayUnderTheBound()
+    {
+        NeedsLinks();
+        using var box = new Sandbox();
+        var tar = new RawTar().Entry("versions/1.2.3/lib/", '5');
+        Link(tar, "current", "versions/1.2.3");
+        for (int i = 0; i < 3000; i++)
+        {
+            tar.Entry($"current/lib/f{i}", data: Text("x"));
+            Link(tar, $"current/lib/s{i}", $"f{i}");
+        }
+
+        Assert.Null(Run(box, tar.End(), s_through));
     }
 
     // ---- the target itself reached through a link ----

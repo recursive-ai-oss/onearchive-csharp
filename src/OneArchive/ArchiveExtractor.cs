@@ -51,6 +51,20 @@ internal sealed class ArchiveExtractor
 
     private readonly HashSet<string> _safeDirs = new(StringComparer.Ordinal);
 
+    // Following links on disk costs a file-system call per component, and links can chain, so the total is bounded: a fixed
+    // amount plus a share for every entry, far more than archives with ordinary links use.
+    private const string LinkStepsLimit = "LinkResolutionSteps";
+    private const long LinkStepsBase = 1 << 18;
+    private const long LinkStepsPerEntry = 16;
+    private long _linkSteps;
+    private long _entries;
+
+    // Where links already followed lead, so that they are not followed again. Emptied whenever a link is made or removed.
+    private readonly Dictionary<string, string> _linkLeadsTo = new(StringComparer.Ordinal);
+
+    // Links made under the Safe policy, looked at again once nothing else will be created.
+    private readonly List<(string Path, string Entry)> _safeLinks = [];
+
     // Files extracted so far, by archive path, so that a hard link can name one. Null for formats that have no hard links
     // (zip, 7z, cab, ar, ISO, single streams): holding a path per entry would cost memory that grows with the entry count for nothing.
     private readonly Dictionary<string, string>? _files;
@@ -70,7 +84,7 @@ internal sealed class ArchiveExtractor
         Directory.CreateDirectory(full);
 
         // Work from where the target really is, so that paths reached through links can be compared with it.
-        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, out _);
+        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, Internal.PathRules.MaxLinkSteps, null, out _, out _);
         _root = real is not null && Directory.Exists(real) ? Path.TrimEndingDirectorySeparator(real) : full;
 
         // Links that lead out of the target are only followed when both options that ask for it are set.
@@ -79,18 +93,43 @@ internal sealed class ArchiveExtractor
 
     public async ValueTask<ArchiveExtractResult> RunAsync(ArchiveReader reader, bool async, CancellationToken ct)
     {
-        while (true)
+        bool linksChecked = false;
+        try
         {
-            ArchiveEntry? entry = async
-                ? await reader.GetNextEntryAsync(ct).ConfigureAwait(false)
-                : reader.GetNextEntry();
-            if (entry is null)
+            while (true)
             {
-                break;
+                ArchiveEntry? entry = async
+                    ? await reader.GetNextEntryAsync(ct).ConfigureAwait(false)
+                    : reader.GetNextEntry();
+                if (entry is null)
+                {
+                    break;
+                }
+
+                ct.ThrowIfCancellationRequested();
+                _entries++;
+                await ExtractEntryAsync(reader, entry, async, ct).ConfigureAwait(false);
             }
 
-            ct.ThrowIfCancellationRequested();
-            await ExtractEntryAsync(reader, entry, async, ct).ConfigureAwait(false);
+            linksChecked = true;
+            var (removed, overBudget) = RemoveStrayLinks();
+            if (overBudget)
+            {
+                throw LinkStepsExceeded();
+            }
+
+            if (removed is not null)
+            {
+                throw new ArchiveSafetyException(_format, "link-escape", removed, "the symbolic link leads outside the target directory through links made after it, and was removed");
+            }
+        }
+        finally
+        {
+            // An extraction that stops early must not leave such a link either. Its own error is the one reported.
+            if (!linksChecked)
+            {
+                RemoveStrayLinks();
+            }
         }
 
         // Directory permissions and times go last: a read-only directory must not stop its own contents, and
@@ -224,11 +263,70 @@ internal sealed class ArchiveExtractor
         return child;
     }
 
+    private long LinkStepsAllowed => LinkStepsBase + (LinkStepsPerEntry * _entries);
+
+    private CompressionLimitException LinkStepsExceeded() => new(_format, LinkStepsLimit, LinkStepsAllowed, _linkSteps, runningTotal: true);
+
+    // Follows a path within what is left of the budget. False when that ran out before there was an answer.
+    private bool TryFollow(string start, string path, out string? real, out bool loop)
+    {
+        long left = Math.Max(0, LinkStepsAllowed - _linkSteps);
+        real = Internal.PathRules.FollowLinks(start, path, (int)Math.Min(left, Internal.PathRules.MaxLinkSteps), _linkLeadsTo, out int steps, out loop);
+        _linkSteps += steps;
+        return steps <= left;
+    }
+
+    // A link is judged when it is made, but a name along its path may only become a link later, and lead through one
+    // that was already on disk. Removes every link made under the Safe policy that now leads outside, or that cannot
+    // be checked. Returns the first entry removed for leading outside, and whether the budget ran out.
+    private (string? Removed, bool OverBudget) RemoveStrayLinks()
+    {
+        string? removed = null;
+        bool overBudget = false;
+        _linkSteps = 0;
+        foreach (var (path, name) in _safeLinks)
+        {
+            // Something else may have replaced the link since.
+            if (Internal.PathRules.ReadLink(path) is not { } target)
+            {
+                continue;
+            }
+
+            if (!TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out bool loop))
+            {
+                overBudget = true;
+                RemoveLink(path);
+            }
+            else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
+            {
+                removed ??= name;
+                RemoveLink(path);
+            }
+        }
+
+        _safeLinks.Clear();
+        return (removed, overBudget);
+    }
+
+    private void RemoveLink(string path)
+    {
+        TryDelete(path);
+        _linkLeadsTo.Clear();
+    }
+
     // Where the link at <paramref name="link"/>, in a directory without links, really leads.
     private string FollowParentLink(ArchiveEntry entry, string directory, string link, string key)
     {
-        string? real = Internal.PathRules.FollowLinks(directory, Path.GetFileName(link), out _)
-            ?? throw Unsafe(entry, "link-write-through", $"'{key}' is a symbolic link that leads nowhere");
+        if (!TryFollow(directory, Path.GetFileName(link), out string? real, out _))
+        {
+            throw LinkStepsExceeded();
+        }
+
+        if (real is null)
+        {
+            throw Unsafe(entry, "link-write-through", $"'{key}' is a symbolic link that leads nowhere");
+        }
+
         if (!_followsOut && !Internal.PathRules.IsWithin(real, _root))
         {
             throw Unsafe(entry, "link-write-through", $"'{key}' is a symbolic link that leads outside the target directory");
@@ -369,6 +467,11 @@ internal sealed class ArchiveExtractor
             case ExistingFilePolicy.Overwrite:
                 // Replace the link or file itself; never write through a link.
                 File.Delete(dest);
+                if (link)
+                {
+                    _linkLeadsTo.Clear();
+                }
+
                 _files?.Remove(relKey);
                 return true;
             default:
@@ -510,6 +613,12 @@ internal sealed class ArchiveExtractor
             throw new ArchiveUnsupportedException("archive", "symbolic links on this platform", e);
         }
 
+        _linkLeadsTo.Clear();
+        if (_options.Symlinks == LinkPolicy.Safe)
+        {
+            _safeLinks.Add((dest, entry.Name));
+        }
+
         _extracted++;
     }
 
@@ -530,7 +639,11 @@ internal sealed class ArchiveExtractor
         }
 
         // The names in the target may be links that were already on disk.
-        string? real = Internal.PathRules.FollowLinks(parent, target, out bool loop);
+        if (!TryFollow(parent, target, out string? real, out bool loop))
+        {
+            throw LinkStepsExceeded();
+        }
+
         if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
         {
             throw Unsafe(entry, "link-escape", $"the symbolic link points to '{Printable(target)}', which leads outside the target directory through a link already there");

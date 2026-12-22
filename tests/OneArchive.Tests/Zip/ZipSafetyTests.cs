@@ -57,7 +57,7 @@ public class ZipSafetyTests
     [Fact]
     public void SymlinkEscapesAreRefusedUnlessAllowed()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         foreach (string target in new[] { "../../etc/passwd", "/etc/passwd" })
         {
             using var temp = new TempDir();
@@ -76,7 +76,7 @@ public class ZipSafetyTests
     [Fact]
     public void WritingThroughASymlinkFromTheSameArchiveIsRefused()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         using var temp = new TempDir();
         string outside = temp.Combine("outside");
         Directory.CreateDirectory(outside);

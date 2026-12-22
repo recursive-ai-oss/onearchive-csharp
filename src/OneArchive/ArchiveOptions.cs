@@ -83,7 +83,9 @@ public enum LinkPolicy
 {
     /// <summary>
     /// Create links whose target stays inside the target directory and throw <see cref="ArchiveSafetyException"/> for
-    /// the others. The default.
+    /// the others. The default. A link that, once every entry is out, leads outside through links that were already in
+    /// the target is removed and refused too. Following links on disk is bounded for the whole extraction; going over
+    /// throws <see cref="RecursiveAI.OneCompress.CompressionLimitException"/> (limit <c>LinkResolutionSteps</c>).
     /// </summary>
     Safe = 0,
 
