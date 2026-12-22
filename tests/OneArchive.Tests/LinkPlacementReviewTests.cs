@@ -445,8 +445,14 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             // Under Skip a hard link cannot name a file that was skipped, so that round goes without it.
             byte[] archive = Build("tar", existing == ExistingFilePolicy.Skip ? tree : withHardLink);
             Assert.Equal("ok", Extract(box.Target, archive, new() { AllowWriteThroughSymlinks = through, Existing = existing }));
-            Assert.Equal("body", File.ReadAllText(box.In("F/bin/tool")));
-            Assert.Equal("body", File.ReadAllText(box.In("F/Lib")));
+            Assert.Equal("body", File.ReadAllText(box.In("F/Versions/A/Lib")));
+
+            // Windows cannot open a link whose stored target is written with '/'.
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal("body", File.ReadAllText(box.In("F/bin/tool")));
+                Assert.Equal("body", File.ReadAllText(box.In("F/Lib")));
+            }
         }
     }
 
@@ -542,7 +548,11 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         string outcome = Extract(box.Target, Build("tar", Sym("x", "y/ext"), Sym("y", "sub")), null);
 
         output.WriteLine(outcome);
-        Assert.DoesNotContain(LinksLeadingOut(box.Target), l => !l.StartsWith("sub/", StringComparison.Ordinal));
+        Assert.Null(new FileInfo(box.In("x")).LinkTarget);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.DoesNotContain(LinksLeadingOut(box.Target), l => !l.StartsWith("sub/", StringComparison.Ordinal));
+        }
     }
 
     // ---- random link graphs ----
