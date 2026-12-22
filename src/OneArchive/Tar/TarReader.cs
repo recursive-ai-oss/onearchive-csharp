@@ -69,7 +69,7 @@ public sealed class TarReader : ArchiveReader
     /// <inheritdoc />
     public override bool SupportsRandomAccess => _seekable;
 
-    /// <summary>Gets the global pax records seen so far, in order. Each applies to the entries after the header that carried it.</summary>
+    /// <summary>Gets the global pax records in force, in order. Each applies to the entries after the header that carried it, until a later global header gives its keyword an empty value, which removes it.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> GlobalPaxRecords => _global;
 
     /// <summary>Advances to the next entry, skipping the rest of the current one.</summary>
@@ -265,13 +265,16 @@ public sealed class TarReader : ArchiveReader
         List<KeyValuePair<string, string>>? local = null;
         byte[]? longName = null;
         byte[]? longLink = null;
+
+        // A header that belongs to the next entry has been read; a global one does not.
+        bool attached = false;
         while (true)
         {
             long at = _pos;
             int got = await ReadFullAsync(async, _block, cancellationToken).ConfigureAwait(false);
             if (got == 0)
             {
-                if (firstHeader >= 0)
+                if (attached)
                 {
                     throw TarHeader.Bad(at, "the header of the entry that the extended header applies to", truncated: true);
                 }
@@ -296,7 +299,7 @@ public sealed class TarReader : ArchiveReader
                     continue;
                 }
 
-                if (firstHeader >= 0)
+                if (attached)
                 {
                     throw TarHeader.Bad(at, "the header of the entry that the extended header applies to");
                 }
@@ -316,6 +319,7 @@ public sealed class TarReader : ArchiveReader
                 type = (byte)'0';
             }
 
+            attached |= type != (byte)'g';
             switch (type)
             {
                 case (byte)'x':
@@ -329,7 +333,7 @@ public sealed class TarReader : ArchiveReader
                 case (byte)'g':
                 {
                     byte[] data = await ReadExtendedAsync(async, at, cancellationToken).ConfigureAwait(false);
-                    _global.AddRange(TarHeader.ParsePax(data, at + TarHeader.BlockSize));
+                    ApplyGlobal(TarHeader.ParsePax(data, at + TarHeader.BlockSize));
                     continue;
                 }
 
@@ -405,6 +409,32 @@ public sealed class TarReader : ArchiveReader
         }
 
         return data;
+    }
+
+    // POSIX pax: in a later global header an empty value deletes the keyword.
+    private void ApplyGlobal(List<KeyValuePair<string, string>> records)
+    {
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        var added = new List<KeyValuePair<string, string>>(records.Count);
+        for (int i = records.Count - 1; i >= 0; i--)
+        {
+            if (records[i].Value.Length == 0)
+            {
+                removed.Add(records[i].Key);
+            }
+            else if (!removed.Contains(records[i].Key))
+            {
+                added.Add(records[i]);
+            }
+        }
+
+        if (removed.Count > 0)
+        {
+            _global.RemoveAll(r => removed.Contains(r.Key));
+        }
+
+        added.Reverse();
+        _global.AddRange(added);
     }
 
     private static Dictionary<string, string> Merge(List<KeyValuePair<string, string>> global, List<KeyValuePair<string, string>>? local)
@@ -804,7 +834,7 @@ public sealed class TarReader : ArchiveReader
             HeaderOffset = firstHeader,
             DataOffset = dataOffset,
             StoredSize = stored,
-            HeaderSize = headerSize,
+            HeaderSize = f.HeaderSize,
             Checksum = checksum,
             StoredName = storedName,
             StoredLinkName = storedLink,
