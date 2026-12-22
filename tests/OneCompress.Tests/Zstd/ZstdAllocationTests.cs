@@ -35,12 +35,13 @@ public class ZstdAllocationTests
         }
 
         int clean = 0;
+        int batches = 0;
         var warmUp = System.Diagnostics.Stopwatch.StartNew();
         while (clean < 4 || warmUp.ElapsedMilliseconds < 1500)
         {
             clean = Batch() == 0 ? clean + 1 : 0;
             Thread.Sleep(30);
-            Assert.True(warmUp.ElapsedMilliseconds < 30_000, "allocations never settled");
+            Assert.True(++batches < 1000, "allocations never settled");
         }
 
         // Any allocation per frame would add at least 1000 bytes to every batch. The runtime itself occasionally
@@ -101,12 +102,13 @@ public class ZstdAllocationTests
         }
 
         int clean = 0;
+        int batches = 0;
         var warmUp = System.Diagnostics.Stopwatch.StartNew();
         while (clean < 4 || warmUp.ElapsedMilliseconds < 1500)
         {
             clean = Batch() == 0 ? clean + 1 : 0;
             Thread.Sleep(30);
-            Assert.True(warmUp.ElapsedMilliseconds < 30_000, "allocations never settled");
+            Assert.True(++batches < 1000, "allocations never settled");
         }
     }
 
@@ -137,12 +139,13 @@ public class ZstdAllocationTests
         }
 
         int clean = 0;
+        int batches = 0;
         var warmUp = System.Diagnostics.Stopwatch.StartNew();
         while (clean < 4 || warmUp.ElapsedMilliseconds < 1500)
         {
             clean = Batch() == 0 ? clean + 1 : 0;
             Thread.Sleep(30);
-            Assert.True(warmUp.ElapsedMilliseconds < 30_000, "allocations never settled");
+            Assert.True(++batches < 1000, "allocations never settled");
         }
 
         var per = new List<long>();

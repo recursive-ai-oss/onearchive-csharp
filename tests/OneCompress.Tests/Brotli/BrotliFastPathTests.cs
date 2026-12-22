@@ -214,8 +214,7 @@ public class BrotliFastPathTests
         // made by every call never gets there.
         var allocations = new List<long>();
         int clean = 0;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clean < 3 && clock.ElapsedMilliseconds < 20_000)
+        while (clean < 3 && allocations.Count < 10_000)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             decoder.Reset();

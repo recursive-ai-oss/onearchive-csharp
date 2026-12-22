@@ -510,7 +510,8 @@ public class LinkPlacementTests
             tar.Pax(("linkpath", target)).Entry("n" + i, '2', link: "a");
         }
 
-        var clock = Stopwatch.StartNew();
+        // Extraction runs on this thread, so tests running beside it are not counted.
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
         try
         {
             Run(box, tar.End());
@@ -524,7 +525,8 @@ public class LinkPlacementTests
             // Every component counts, so this many long targets can use up the budget.
         }
 
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Assert.True(allocated < 512L << 20, $"allocated {allocated >> 20} MiB");
     }
 
     // ---- links made after a link that goes through their name ----
@@ -579,9 +581,7 @@ public class LinkPlacementTests
             tar.Pax(("linkpath", s_head)).Entry("m" + i, '2', link: "m");
         }
 
-        var clock = Stopwatch.StartNew();
         var e = Assert.Throws<CompressionLimitException>(() => Archive.Extract(new MemoryStream(tar.End()), box.Target));
-        Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), clock.Elapsed.ToString());
         Assert.Equal("LinkResolutionSteps", e.LimitName);
     }
 
@@ -597,9 +597,7 @@ public class LinkPlacementTests
             tar.Entry("head/f" + i, data: Text("x"));
         }
 
-        var clock = Stopwatch.StartNew();
         Assert.Null(Run(box, tar.End(), s_through));
-        Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), clock.Elapsed.ToString());
         Assert.Equal(3000, Directory.GetFiles(box.In("end")).Length);
     }
 

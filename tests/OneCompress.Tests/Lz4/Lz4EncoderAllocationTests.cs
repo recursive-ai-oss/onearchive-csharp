@@ -22,12 +22,13 @@ public class Lz4EncoderAllocationTests
 
         // The runtime's own tiered compilation allocates a little while it warms up, so wait for clean batches first.
         int clean = 0;
+        int batches = 0;
         var warmUp = System.Diagnostics.Stopwatch.StartNew();
         while (clean < 4 || warmUp.ElapsedMilliseconds < 1500)
         {
             clean = Batch() == 0 ? clean + 1 : 0;
             Thread.Sleep(30);
-            Assert.True(warmUp.ElapsedMilliseconds < 30_000, "allocations never settled");
+            Assert.True(++batches < 1000, "allocations never settled");
         }
 
         var per = new List<long> { Batch(), Batch(), Batch(), Batch(), Batch() };

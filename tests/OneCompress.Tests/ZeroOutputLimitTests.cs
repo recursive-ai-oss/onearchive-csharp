@@ -101,10 +101,11 @@ public class ZeroOutputLimitTests
     // PPMd with an unknown size checks the limit before it reads the end marker, so an empty stream states its size.
     private static long Stated(byte[] data) => data.Length == 0 ? 0 : -1;
 
-    // Each call gets its own thread and a deadline, so a regression fails the test instead of stalling the run.
+    // Each call gets its own thread and a deadline, so a regression fails the test instead of stalling the run. The deadline
+    // only guards against a hang: it is far longer than any of these calls takes on a loaded machine.
     private static Task<T> Bounded<T>(Func<T> call) =>
         Task.Factory.StartNew(call, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
-            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            .WaitAsync(TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
 
     private static (byte[] Compressed, Func<byte[], byte[]> Decompress) Make(string codec, byte[] data)
     {
