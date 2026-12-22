@@ -41,8 +41,8 @@ public struct Crc64
     public static ulong Combine(ulong checksumA, ulong checksumB, long lengthB)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(lengthB);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(lengthB, long.MaxValue / 8);
-        return Multiply(checksumA, XPow(lengthB * 8)) ^ checksumB;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lengthB, 1L << 60);
+        return Multiply(checksumA, XPow((ulong)lengthB * 8)) ^ checksumB;
     }
 
     /// <summary>Adds <paramref name="data"/> to the running checksum.</summary>
@@ -142,9 +142,9 @@ public struct Crc64
         return r;
     }
 
-    private static Vector128<ulong> Pair(int bits) => Vector128.Create(XPow(bits + 63), XPow(bits - 1));
+    private static Vector128<ulong> Pair(int bits) => Vector128.Create(XPow((ulong)(bits + 63)), XPow((ulong)(bits - 1)));
 
-    private static ulong XPow(long n)
+    private static ulong XPow(ulong n)
     {
         ulong r = 0x8000000000000000;
         ulong b = 0x4000000000000000;
