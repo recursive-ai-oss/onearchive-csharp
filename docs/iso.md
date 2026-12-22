@@ -5,7 +5,7 @@ Normative notes for `RecursiveAI.OneArchive.Iso`. Clause numbers refer to ECMA-1
 ## Reading
 
 - Descriptors are scanned from sector 16 (clause 8): primary (type 1), supplementary/Joliet (type 2, escape sequences `%/@`, `%/C`, `%/E`), boot record (listed only), terminator (type 255, version 1, identifier `CD001`). At most 256 sectors are examined; a missing terminator is a format error.
-- The logical block size must be 2048; any other value raises `ArchiveUnsupportedException`. Both-endian fields whose halves disagree are a format error.
+- The logical block size must be 2048; any other value raises `ArchiveUnsupportedException`. Both-endian fields whose halves disagree are a format error, the block size included (ECMA-119 7.2.3).
 - Rock Ridge is active when the root directory's "." record carries `SP` and either a `PX` entry or an `ER` entry naming RRIP/IEEE. It applies to the primary hierarchy only. Entries read: `PX` (36- and 44-byte forms), `PN`, `SL`, `NM`, `TF` (short and long time forms), `CL`/`PL`/`RE` (relocated directories; the `RR_MOVED` placeholder at depth 1 is hidden), `CE`, `ZF` (listed; extracting raises `ArchiveUnsupportedException`), `SP`, `ER`, `ST`.
 - `Tree = Auto` lists the primary hierarchy when Rock Ridge is active, else Joliet when present, else the primary hierarchy. `IsoEntry.Name` is the name from the chosen source; `IsoEntry.IsoPath` is always the identifier path of the hierarchy read.
 - Multi-extent files (several directory records with the multi-extent flag, clause 9.1.6) are one entry whose `Extents` list the pieces.

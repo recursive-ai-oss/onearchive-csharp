@@ -282,7 +282,14 @@ public sealed class IsoReader : ArchiveReader
 
         ReadOnlySpan<byte> p = primary.Data;
         int blockSize = BinaryPrimitives.ReadUInt16LittleEndian(p[128..]);
-        if (blockSize != IsoFormat.SectorSize || BinaryPrimitives.ReadUInt16BigEndian(p[130..]) != blockSize)
+        // ECMA-119 7.2.3: the two halves of a both-endian field must agree; that is damage, not another block size.
+        int blockSizeBigEndian = BinaryPrimitives.ReadUInt16BigEndian(p[130..]);
+        if (blockSizeBigEndian != blockSize)
+        {
+            throw IsoFormat.Bad(primary.Offset + 128, $"the logical block size recorded the same in both byte orders (found {blockSize} and {blockSizeBigEndian})");
+        }
+
+        if (blockSize != IsoFormat.SectorSize)
         {
             throw new ArchiveUnsupportedException(Name, $"a logical block size of {blockSize} bytes (only 2048 is supported)");
         }
@@ -387,8 +394,10 @@ public sealed class IsoReader : ArchiveReader
         public long FirstLength;
     }
 
-    private sealed class Frame(List<Rec> recs, string namePrefix, string isoPrefix, int depth)
+    private sealed class Frame(List<Rec> recs, string namePrefix, string isoPrefix, int depth, byte[]? prefixBytes = null)
     {
+        // Set when some ancestor's name is not UTF-8, so the text of the prefix no longer gives its bytes.
+        public byte[]? PrefixBytes = prefixBytes;
         public List<Rec> Recs = recs;
         public int Next;
         public string NamePrefix = namePrefix;
@@ -522,9 +531,9 @@ public sealed class IsoReader : ArchiveReader
     private byte[] ReadContinuation(long block, long offset, long length, long recordOffset)
     {
         long start = (block * IsoFormat.SectorSize) + offset;
-        if (offset >= IsoFormat.SectorSize || start + length > _total)
+        if (offset >= IsoFormat.SectorSize || length > IsoFormat.SectorSize - offset || start + length > _total)
         {
-            throw IsoFormat.Bad(recordOffset, $"a continuation area inside the image (block {block}, offset {offset}, length {length})");
+            throw IsoFormat.Bad(recordOffset, $"a continuation area inside one sector of the image (block {block}, offset {offset}, length {length})");
         }
 
         _continuationBytes += length;
@@ -573,9 +582,11 @@ public sealed class IsoReader : ArchiveReader
 
             string isoComp = IsoFormat.StripVersion(identText, isDirectory);
             string nameComp = isoComp;
+            byte[]? raw = null;
             if (rr && sys?.Name is { Length: > 0 } nm)
             {
                 nameComp = PathRules.DecodeName(nm);
+                raw = System.Text.Unicode.Utf8.IsValid(nm) ? null : nm;
                 if (nameComp.Contains('/', StringComparison.Ordinal) || nameComp.Contains('\0', StringComparison.Ordinal))
                 {
                     throw IsoFormat.Bad(rec.Offset, "a Rock Ridge name (NM) without '/' or NUL");
@@ -584,6 +595,12 @@ public sealed class IsoReader : ArchiveReader
 
             string name = frame.NamePrefix + nameComp;
             string isoPath = frame.IsoPrefix + isoComp;
+            byte[]? nameBytes = null;
+            if (raw is not null || frame.PrefixBytes is not null)
+            {
+                nameBytes = [.. frame.PrefixBytes ?? Encoding.UTF8.GetBytes(frame.NamePrefix), .. raw ?? Encoding.UTF8.GetBytes(nameComp)];
+            }
+
             if (items.Count >= Limits.MaxEntryCount)
             {
                 throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxEntryCount), Limits.MaxEntryCount, items.Count + 1);
@@ -645,11 +662,11 @@ public sealed class IsoReader : ArchiveReader
                 CheckFileExtents(extents, rec.Offset);
             }
 
-            IsoEntry entry = BuildEntry(tree, rec, sys, name, isoPath, identText, isDirectory, extents, movedDirectory);
+            IsoEntry entry = BuildEntry(tree, rec, sys, name, nameBytes, isoPath, identText, isDirectory, extents, movedDirectory);
             items.Add(entry);
             if (isDirectory)
             {
-                stack.Push(new Frame(childRecs!, name + "/", isoPath + "/", frame.Depth + 1));
+                stack.Push(new Frame(childRecs!, name + "/", isoPath + "/", frame.Depth + 1, nameBytes is null ? null : [.. nameBytes, (byte)'/']));
             }
         }
 
@@ -677,7 +694,7 @@ public sealed class IsoReader : ArchiveReader
         }
     }
 
-    private static IsoEntry BuildEntry(IsoTree tree, Rec rec, SystemUseInfo? sys, string name, string isoPath, string identifier, bool isDirectory, IsoExtent[] extents, bool movedDirectory)
+    private static IsoEntry BuildEntry(IsoTree tree, Rec rec, SystemUseInfo? sys, string name, byte[]? nameBytes, string isoPath, string identifier, bool isDirectory, IsoExtent[] extents, bool movedDirectory)
     {
         ArchiveEntryKind kind = ArchiveEntryKind.File;
         UnixFileMode? mode = null;
@@ -755,6 +772,7 @@ public sealed class IsoReader : ArchiveReader
         return new IsoEntry
         {
             Name = name,
+            NameBytes = nameBytes,
             Kind = kind,
             Size = size,
             ModifiedTime = sys?.Modify ?? rec.Time,

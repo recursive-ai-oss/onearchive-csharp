@@ -452,4 +452,40 @@ public class IsoWriterTests
             _length += count;
         }
     }
+
+    [Fact]
+    public void RockRidgeNameBytesThatAreNotUtf8SurviveARewrite()
+    {
+        byte[] image = Write(w => w.WriteEntry(new ArchiveEntry { Name = "d_r/caf_", Size = 3 }, new MemoryStream([1, 2, 3])));
+        for (int i = 0; i + 2 < image.Length; i++)
+        {
+            ReadOnlySpan<byte> at = image.AsSpan(i, 3);
+            if (at.SequenceEqual("d_r"u8))
+            {
+                image[i + 1] = 0xFE;
+            }
+            else if (at.SequenceEqual("af_"u8))
+            {
+                image[i + 2] = 0xFF;
+            }
+        }
+
+        byte[] again = Write(w =>
+        {
+            using var reader = new IsoReader(new MemoryStream(image));
+            while (reader.GetNextEntry() is { } e)
+            {
+                w.WriteEntry(e, reader.OpenEntryStream());
+            }
+        });
+        Assert.True(again.AsSpan().IndexOf([(byte)'d', (byte)0xFE, (byte)'r']) > 0);
+        using var check = new IsoReader(new MemoryStream(again));
+        var names = new List<string>();
+        while (check.GetNextEntry() is { } e)
+        {
+            names.Add(e.Name);
+        }
+
+        Assert.Equal(["d\u00fer", "d\u00fer/caf\u00ff"], names);
+    }
 }
