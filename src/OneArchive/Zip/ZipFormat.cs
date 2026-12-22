@@ -34,6 +34,7 @@ internal static class ZipFormat
     public const ushort ExtraZip64 = 0x0001;
     public const ushort ExtraNtfs = 0x000a;
     public const ushort ExtraExtendedTime = 0x5455;
+    public const ushort ExtraUnicodeComment = 0x6375;
     public const ushort ExtraUnicodePath = 0x7075;
 
     public const uint Max32 = 0xFFFFFFFF;
@@ -60,6 +61,20 @@ internal static class ZipFormat
         98 => "ppmd",
         99 => "AES encryption",
         _ => "unknown",
+    };
+
+    // APPNOTE 4.4.3.2: the version needed to extract a method. zstd (20 and 93) and xz (95) are not in the table and take the
+    // highest value it gives for a method, as do the other late method numbers (96 and 97); the old methods it does not list
+    // keep the default, 1.0. WinZip AES does not change the value (its specification says so), so callers pass the method
+    // inside the encryption.
+    public static ushort VersionNeeded(ZipMethod method) => (int)method switch
+    {
+        8 => 20,
+        9 => 21,
+        10 => 25,
+        12 => 46,
+        14 or 20 or (>= 93 and <= 98) => 63,
+        _ => 10,
     };
 
     // ---- DOS date and time (APPNOTE 4.4.6). The fields carry no time zone: they are read and written as UTC. ----
@@ -147,8 +162,8 @@ internal static class ZipFormat
             return Encoding.UTF8.GetString(raw);
         }
 
-        // Info-ZIP Unicode Path Extra Field: version 1, CRC-32 of the header's name, then the UTF-8 name. The name is
-        // used only if the CRC shows the field belongs to this name.
+        // APPNOTE 4.6.8 and 4.6.9, the Info-ZIP Unicode Comment and Path fields: version 1, CRC-32 of the header's comment or
+        // name, then the same text in UTF-8. It is used only if the CRC shows the field belongs to these bytes.
         if (unicodeExtra.Length >= 5 && unicodeExtra[0] == 1
             && BinaryPrimitives.ReadUInt32LittleEndian(unicodeExtra[1..]) == RecursiveAI.OneCompress.Checksums.Crc32.Compute(raw)
             && Utf8.IsValid(unicodeExtra[5..]))

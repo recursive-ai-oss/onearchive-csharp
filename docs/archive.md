@@ -302,9 +302,16 @@ are those of PKWARE's APPNOTE 6.3.10; its text is not reproduced here.
 - **Finding the directory.** The end record (4.3.16) is searched in the last 22 + 65535 bytes, from the end; a candidate whose
   comment length ends exactly at the end of the data wins, else the nearest candidate whose comment fits. The zip64 locator
   (4.3.15) right before it and the zip64 end record (4.3.14) it points to (or the one just before the locator) replace the
-  end record's values; a `0xFFFF`/`0xFFFFFFFF` marker without them is an error. Disk numbers other than 0 are
+  end record's values; a `0xFFFF` disk number or `0xFFFFFFFF` size or offset without them is an error. Disk numbers other than 0 are
   `ArchiveUnsupportedException` (spanned archives). Data before the archive (a self-extractor stub) is allowed: when the
   directory is not at the stored offset but is at the offset shifted by the difference to the end record, every offset is shifted.
+  The data in front must not hold a local header whose entry reaches over the end record found (and, with bit 3 and no size in
+  the header, has no later signature before the archive): that end record is then the content of a zip stored inside an archive
+  that lost its own directory, and it is refused as truncated.
+- **Entry count.** Every record of the directory is read, whatever the end record counts. A record beyond the count is an error
+  when there is a zip64 end record or the record lies outside the stated directory size. Without zip64 the count has 16 bits, so
+  the number of records may exceed it by a multiple of 65536 (writers that wrap it); any other difference is an error. A count of
+  0xFFFF with no zip64 record is read as a count.
 - **Checks before any entry is handed out** (all `CompressionFormatException` unless noted): the entry count is at most
   `ArchiveLimits.MaxEntryCount` (`CompressionLimitException`) and at most directory size / 46; the directory is at most
   `ZipReaderOptions.MaxCentralDirectorySize` (default 128 MiB, `CompressionLimitException`); every entry's local header lies
@@ -330,9 +337,10 @@ are those of PKWARE's APPNOTE 6.3.10; its text is not reproduced here.
   (our writer does this); otherwise it is `ArchiveUnsupportedException` (open a seekable stream instead). An entry the reader
   cannot decode but whose compressed size is known is skipped.
 - **Names.** Bit 11 set: UTF-8. Otherwise the Info-ZIP Unicode Path field (0x7075, version 1) when its CRC-32 equals the CRC-32 of the
-  stored name, otherwise IBM code page 437 (4.4.17), or `ZipReaderOptions.LegacyNameEncoding`. Names are returned as stored apart
-  from a trailing `/` or `\`, which makes the entry a directory and is removed; `\` separates components for the extractor's safety
-  rules (zip written on Windows). The archive comment and entry comments follow the same rules (the archive comment takes UTF-8 when valid).
+  stored name, otherwise IBM code page 437 (4.4.17), or `ZipReaderOptions.LegacyNameEncoding`. Entry
+  comments likewise take the Info-ZIP Unicode Comment field (0x6375, 4.6.8) when its CRC-32 matches the stored comment.
+  Names are returned as stored apart from a trailing `/` or `\`, which makes the entry a directory and is removed; `\` separates components for the extractor's safety
+  rules (zip written on Windows). The archive comment takes UTF-8 when valid, else the legacy encoding.
 - **Kind and mode.** Host system 3 (Unix) or 19: the high 16 bits of the external attributes are `st_mode`; the type bits give symlink,
   directory, device or FIFO (a socket is reported as FIFO), the low 12 bits the mode. Other hosts: DOS directory bit 0x10, no mode.
   A symbolic link's target is its data (UTF-8 when valid, else Latin-1), read when the directory is loaded, at most `4 * MaxPathLength` bytes.
@@ -341,6 +349,8 @@ are those of PKWARE's APPNOTE 6.3.10; its text is not reproduced here.
 - **Methods.** 0 store, 8 deflate, 9 deflate64 (raw stream, `Deflate64Decoder`, see `deflate64-decoder.md`), 12 bzip2 (read and written), 93 zstd (4.4.5). Anything else, and PKWARE strong encryption (bit 6), are listed and raise
   `ArchiveUnsupportedException` naming the method when opened. Encrypted entries (bit 0 or method 99) are described in `zip-encryption.md`. Zip64 extra fields (0x0001) hold exactly the values whose header field is
   saturated, in the order size, compressed size, offset, disk; a short field is an error.
+- **Compressed layer.** For a zip inside a compressed stream (`Archive` over `.zip.gz` and the like), the reader reads the rest
+  of the stream when it reaches the end of the entries, so the compression format's check values are verified.
 
 ### Writing (byte-exact)
 
@@ -348,7 +358,7 @@ Everything not listed is as APPNOTE says. The same entries and options give the 
 
 - **Layout**: for each entry a local header, the data, and for descriptor entries the descriptor; then the central directory, the zip64
   end record and locator if needed, and the end record. "Version made by" is `0x033F` (Unix, 6.3); "version needed" is 10 (store), 20
-  (deflate, directories and descriptor entries), 21 (deflate64; at least 20 for directories and descriptor entries, as for deflate), 46 (bzip2), 63 (zstd), at least 45 with zip64. Compression method per entry: `ZipWriterOptions.Method`
+  (deflate, directories and descriptor entries), 21 (deflate64; at least 20 for directories and descriptor entries, as for deflate), 46 (bzip2), 63 (zstd and PPMd), at least 45 with zip64. An encrypted entry has the value of the method inside the encryption (WinZip AES document). Compression method per entry: `ZipWriterOptions.Method`
   (default deflate); directories, symbolic links and empty files are stored. Hard links, devices and FIFOs are
   `ArchiveUnsupportedException`. Deflate entries are raw Deflate at `Level` (default 6, 0-12, through `DeflateEncoderStream`); deflate64 entries are a raw Deflate64 stream at `Level` (default 6, 0-9; higher values mean 9; `Deflate64Stream`); bzip2 entries are one bzip2 stream at `Level` (default 9, values outside 1-9 are clamped; `BZip2Stream`); zstd entries are one frame at `Level` (default 3) with the content size and no frame checksum (the zip CRC-32
   covers the data).
@@ -361,7 +371,7 @@ Everything not listed is as APPNOTE says. The same entries and options give the 
   (those that exist and fit) in the local header, modification time alone in the central directory. The NTFS field (0x000a, tag 1: modified,
   accessed, changed, missing ones taking the modification time) is written in both places when any time has a fractional second or does not fit 32 bits.
 - **Extra field order**: zip64 (local header only when needed, see below), 0x5455, 0x000a, then the `ZipEntry.ExtraFields` the caller passed
-  (except 0x0001, 0x5455, 0x000a and 0x7075, which the writer owns). The central directory repeats them, with its own zip64 field first.
+  (except 0x0001, 0x5455, 0x000a, 0x6375, 0x7075 and 0x9901, which the writer owns). The central directory repeats them, with its own zip64 field first.
 - **Local headers and descriptors**: `DataDescriptors.Auto` patches the local header with CRC-32 and sizes when the output can seek and uses
   descriptors (bit 3, signature, 4-byte sizes, or 8-byte with a zip64 field) when it cannot; `Always` and `Never` force it. Entries whose data is
   known up front (directories, links, empty files) never have descriptors. A stored entry with a descriptor still states its sizes in the local

@@ -44,7 +44,8 @@ APPNOTE 6.3.10 section 6.1 (traditional encryption), 4.4.4 (flag bits) and 4.4.5
 ## Writing
 
 `ZipWriterOptions.Password` non-empty: every file and symbolic link entry, empty files included, is encrypted; directories are
-not (the WinZip document recommends both). Defaults: `AesStrength = Aes256`, `AesVersion = Ae2`. ZipCrypto is never written.
+not (the WinZip document recommends both). Defaults: `AesStrength = Aes256`, `AesVersion = Ae2`; a value outside either
+enumeration is an `ArgumentOutOfRangeException` from the `ZipWriter` constructor. ZipCrypto is never written.
 
 - Headers: method 99, bit 0 set, the AES extra field `0x9901` (7 data bytes: version, `AE`, strength, real method) in the local
   header and the central directory, before the caller's own fields. Version-needed and version-made-by are what they would be
