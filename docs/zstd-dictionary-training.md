@@ -109,7 +109,8 @@ length as the held-out content is kept as it is); if the final tables are bigger
   distributions are written.
 - **ID.** The given `DictionaryId`, or if 0 the xxHash64 (seed 0) of the whole dictionary written with ID 0, folded as
   `32768 + hash mod (2^31 - 32768)`. IDs 1 to 32767 and 2^31 and up are refused (RFC 8878 §5).
-- Passing a whole dictionary (magic first) as the content keeps its content and ID and replaces its tables: this is how
+- Passing a whole dictionary (magic first) as the content keeps its content and ID (also an ID in a reserved range) and
+  replaces its tables: this is how
   dictionaries made by another tool get tables measured on your samples.
 
 ## Limits and errors
