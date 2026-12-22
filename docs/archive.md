@@ -96,8 +96,8 @@ Everything below is on by default; each loosening is an option on `ArchiveExtrac
 | Name leaves the target (`..`, including after `\` is read as `/`) | `ArchiveSafetyException`, rule `path-traversal` | `UnsafePaths = Sanitize` removes `.`/`..` components |
 | Absolute name: leading `/` or `\` (UNC included) or a drive letter | rule `absolute-path` | `UnsafePaths = Sanitize` drops the root |
 | NUL in a name | rule `invalid-name` (always) | |
-| Symbolic link whose target is absolute, or has a `..` after a name, or climbs above the target directory | rule `link-escape` | `Symlinks = Unsafe` (create anyway) or `Skip` |
-| Entry written under a path component that is a symbolic link (from the archive or already on disk) | rule `link-write-through` | `AllowWriteThroughSymlinks = true` |
+| Symbolic link whose target is absolute, or has a `..` after a name, or climbs above the folder it is really created in, or leads outside through a link already in the target | rule `link-escape` | `Symlinks = Unsafe` (create anyway) or `Skip` |
+| Entry written under a path component that is a symbolic link (from the archive or already on disk) | rule `link-write-through` | `AllowWriteThroughSymlinks = true` follows a link only if it leads to a folder inside the target; links that lead out also need `Symlinks = Unsafe` |
 | Hard link whose target is not a safe relative name of a file extracted earlier from this archive | rule `hardlink-target` | `HardLinks = Skip` |
 | Device, FIFO | rule `special-file` | `SpecialFiles = Skip` (they are never created) |
 | Destination exists (including a second entry with the same name) | rule `existing-file` | `Existing = Overwrite` or `Skip` |
@@ -108,12 +108,18 @@ Other behaviour, fixed:
 - `\` and `/` both separate components on every platform; `.` and empty components are dropped; an entry named `.` or
   `./` that is a directory is the target itself, a file with that name is `invalid-name`. A first component of the form
   `X:` (a letter and a colon) is a drive.
-- Symbolic-link targets are checked lexically (relative, no `..` after a name, leading `..` count at most the depth of the
-  link's own directory). They are created with `File.CreateSymbolicLink`.
+- Symbolic-link targets must be relative, with no `..` after a name, and a leading `..` count at most the depth of the folder
+  the link is really created in (after following links on disk). A target that leads outside through a link already in the
+  target is refused. After the last entry, every `Safe` link the run created is checked again; one that now leads outside is
+  removed and the run fails with `link-escape`. Links are created with `File.CreateSymbolicLink`.
+- Parent folders are resolved on disk one component at a time; entries are created only at paths inside the target that pass
+  through no link. Following links is bounded for the whole extraction (`CompressionLimitException`, `LinkResolutionSteps`),
+  and a link that resolves to a path longer than the target plus the longest allowed name is refused.
+- On Windows a `:` in any name component is `invalid-name`, and junctions count as links.
 - A link replaced under `Existing = Overwrite` is deleted, never written through; files are created with
   `CreateNew`, which does not follow a link that appeared after the check.
 - Hard links are extracted as **copies** of the file already written (managed code cannot create hard links). The
-  target must be a regular file this run extracted.
+  target must be a regular file this run extracted. A hard link onto its own target keeps the file.
 - Parent directories that the archive does not list are created. Directory modes and times are applied after all
   entries (so a read-only directory does not block its contents).
 - Ownership is not restored (no `chown` from managed code). Permissions are applied where the platform has them

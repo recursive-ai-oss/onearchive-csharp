@@ -4,10 +4,27 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-22
+
+Patch over 1.2.1: no public API change, and compressed bytes are unchanged for every codec and level. Extraction is stricter about symbolic links (see Security and Changed); see the security advisories on GitHub.
+
+### Security
+
+- Extraction with `AllowWriteThroughSymlinks = true` could write outside the target folder. A symbolic link created through another link from the same archive was checked by its name in the archive instead of where it was created, so a chain of links could send a later entry outside the target. Every parent folder and link is now resolved on disk, entries are created only at paths inside the target that pass through no link, and a `Safe` link is checked from the folder it is really created in, after following the links already there. Write-through follows only links that lead to a folder inside the target, unless `Symlinks = LinkPolicy.Unsafe`. Extraction with the default options was not affected by this.
+- On Windows, extraction could create empty folders outside the target folder when a name component after the first held a drive (for example `a/C:/x/f`), with default options. A `:` in any name component is now refused on Windows (`invalid-name`), and in a symbolic link's target (`link-escape`).
+
+### Changed
+
+- With default options, a new symbolic link whose target leads outside the target folder through a link already in that folder is refused (`link-escape`). So is a `Safe` link that, after the last entry, leads outside through links: it is removed and the extraction fails.
+- Following links on disk is bounded for the whole extraction; an archive that needs more raises `CompressionLimitException` with `LimitName` `LinkResolutionSteps`. A link that resolves to a path too long to check is refused.
+- On Windows, names with a `:` (which 1.2.1 wrote as alternate data streams) are refused.
+
 ### Fixed
 
+- A hard link entry naming its own target (for example `f`, then a hard link `f` -> `f`) with `Existing = Overwrite` deleted the extracted file and then failed. It now keeps the file.
 - Reading a compressed tar or single compressed file entry by entry now verifies the compression format's check values at the end of the archive; before, a damaged .tar.gz/.tar.zst/... could read without an error.
 - Zero bytes after a compressed tar or single compressed file (gzip, zstd, lz4, bzip2, lzip) are now accepted as padding, by the readers and by `Archive.Extract`, which refused them in 1.2.1. `bsdtar` pads piped output this way. Any other trailing bytes are still refused.
+- `Deflate.Decompress`, `ZLib.Decompress` and `GZip.Decompress` never returned when `MaxOutputSize` was 0 and the input produced output. They now throw `CompressionLimitException`, as the streaming decoder does.
 
 ## [1.2.1] - 2026-12-21
 
@@ -222,7 +239,8 @@ First preview. Both codecs are preview and their public types carry `[Experiment
 - Input is treated as untrusted: the Zstandard decoder caps the window it will allocate (8 MiB by default), malformed input is a typed error, and every decoder has a fuzz target.
 - NativeAOT, trimming and browser WebAssembly are supported; output is byte-identical on every platform.
 
-[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.2
 [1.2.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.0
 [1.1.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.1.1
