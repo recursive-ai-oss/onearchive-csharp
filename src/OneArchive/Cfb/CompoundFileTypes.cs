@@ -175,6 +175,10 @@ public enum CfbDamageKind
 
     /// <summary>A stream's sector chain is shorter than its size, leaves the file, loops, or shares sectors with another chain; the stream was shortened.</summary>
     DamagedStream = 8,
+
+    /// <summary>A storage at <see cref="ArchiveLimits.MaxPathDepth"/> holds entries, which are not listed. Reported only when
+    /// <see cref="CompoundFileReaderOptions.CutAtMaxDepth"/> is set; the file is not otherwise damaged.</summary>
+    DepthCut = 9,
 }
 
 /// <summary>One thing recovery skipped, fixed or found damaged in a compound file. See <see cref="CompoundFileReaderOptions.Recovery"/>.</summary>
@@ -217,6 +221,14 @@ public sealed class CompoundFileReaderOptions
     /// All limits still apply.
     /// </summary>
     public bool Recovery { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether storages nested deeper than <see cref="ArchiveLimits.MaxPathDepth"/> are cut off instead of
+    /// failing the whole file. Default false. When true, a storage at that depth is listed but nothing below it is read, listed or
+    /// found, and <see cref="CompoundFileReader.Damage"/> holds one <see cref="CfbDamageKind.DepthCut"/> record for each storage cut.
+    /// Works with and without <see cref="Recovery"/>.
+    /// </summary>
+    public bool CutAtMaxDepth { get; init; }
 
     /// <summary>
     /// Gets the most bytes recovery may examine while searching for lost directory sectors, in total. Default 1 GiB. The search reads each sector at most once,

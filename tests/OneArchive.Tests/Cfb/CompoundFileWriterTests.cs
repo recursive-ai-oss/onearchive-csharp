@@ -270,8 +270,43 @@ public class CompoundFileWriterTests
         CfbEntry b = r.Find("a/b")!;
         Assert.Equal(new DateTimeOffset(2020, 5, 6, 7, 8, 9, TimeSpan.Zero), b.ModifiedTime);
         Assert.Equal(new DateTimeOffset(2019, 1, 2, 3, 4, 5, TimeSpan.Zero), b.CreationTime);
-        Assert.Equal(new DateTimeOffset(2021, 1, 1, 0, 0, 0, TimeSpan.Zero), r.Find("a/b/s")!.ModifiedTime);
+        Assert.Null(r.Find("a/b/s")!.ModifiedTime); // [MS-CFB] 2.6.1: a stream has no times
         Assert.Equal(0UL, r.Find("a")!.ModifiedFileTime); // an implied parent has no times: the clock is never read
+    }
+
+    [Fact]
+    public void FieldsThatMustBeZeroAreWrittenAsZero()
+    {
+        var time = new DateTimeOffset(2021, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clsid = new Guid("0b0d0200-0000-0000-c000-000000000046");
+        var output = new MemoryStream();
+        using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
+        {
+            w.WriteEntry(new CfbEntry { Name = string.Empty, RawName = string.Empty, Kind = ArchiveEntryKind.Directory, ClassId = clsid, CreationFileTime = 5, ModifiedFileTime = 6 });
+            w.WriteEntry(new CfbEntry { Name = "s", RawName = "s", ClassId = clsid, CreationFileTime = 7, ModifiedFileTime = 8, ChangeTime = time, ModifiedTime = time });
+        }
+
+        using var r = new CompoundFileReader(output.ToArray(), s_read);
+        Assert.Equal((clsid, 0UL, 6UL), (r.Root.ClassId, r.Root.CreationFileTime, r.Root.ModifiedFileTime));
+        CfbEntry s = r.Find("s")!;
+        Assert.Equal((Guid.Empty, 0UL, 0UL), (s.ClassId, s.CreationFileTime, s.ModifiedFileTime));
+    }
+
+    [Theory]
+    [InlineData(ArchiveEntryKind.File)]
+    [InlineData(ArchiveEntryKind.Directory)]
+    public void ContentThatWouldBeDroppedIsRefused(ArchiveEntryKind kind)
+    {
+        var output = new MemoryStream();
+        using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
+        {
+            var entry = new ArchiveEntry { Name = "e", Kind = kind };
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, new byte[] { 1, 2, 3 }));
+            w.WriteEntry(entry, Array.Empty<byte>());
+        }
+
+        using var r = new CompoundFileReader(output.ToArray(), s_read);
+        Assert.Equal("e", r.GetNextEntry()!.Name);
     }
 
     [Fact]

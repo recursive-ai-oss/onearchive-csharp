@@ -228,6 +228,54 @@ public class CompoundFileRecoveryTests
         }
     }
 
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(0)]
+    public void ANameWithoutItsNullIsReadWholeAndReported(int declaredBytes)
+    {
+        var output = new MemoryStream();
+        using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
+        {
+            w.WriteEntry(new ArchiveEntry { Name = "big", Size = 1 }, new byte[] { 1 });
+        }
+
+        byte[] file = output.ToArray();
+        int at = file.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes("big\0"));
+        file[at + 0x40] = (byte)declaredBytes;
+        using var r = new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = true });
+        Assert.Equal("big", r.GetNextEntry()!.Name);
+        Assert.Contains(r.Damage, d => d.Kind == CfbDamageKind.BadEntry && d.EntryName == "big");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CuttingAtTheDepthLimitKeepsTheRestOfTheFile(bool recovery)
+    {
+        byte[] file = CfbTestData.Read("v3-deep-70.cfb");
+        var refuse = Assert.Throws<CompressionLimitException>(() => new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = recovery }).GetNextEntry());
+        Assert.Equal("MaxPathDepth", refuse.LimitName);
+
+        using var r = new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = recovery, CutAtMaxDepth = true });
+        var entries = new List<CfbEntry>();
+        while (r.GetNextEntry() is { } e)
+        {
+            entries.Add(e);
+        }
+
+        Assert.Equal(64, entries.Max(e => e.Name.Split('/').Length));
+        CfbDamage cut = Assert.Single(r.Damage);
+        Assert.Equal(CfbDamageKind.DepthCut, cut.Kind);
+        CfbEntry last = entries.Single(e => e.StreamId == cut.StreamId);
+        Assert.Empty(r.GetChildren(last));
+        Assert.False(last.IsDamaged);
+        Assert.False(r.IsRecovered);
+
+        using Archive archive = Archive.Open(new MemoryStream(file), new ArchiveOpenOptions { CompoundFile = new CompoundFileReaderOptions { CutAtMaxDepth = true } });
+        Assert.Equal(entries.Count, archive.Entries.Count);
+    }
+
     [Fact]
     public void TheWorkBoundStopsTheDirectorySearch()
     {

@@ -256,6 +256,19 @@ public sealed class CompoundFileWriter : ArchiveWriter
             }
         }
 
+        // Content that would be dropped (a stream of declared size 0, or a storage) is refused, not ignored.
+        if ((!isStream || size == 0) && content is { CanRead: true })
+        {
+            byte[] probe = new byte[1];
+            int extra = async ? await content.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content.Read(probe, 0, 1);
+            if (extra > 0)
+            {
+                throw new ArgumentException(
+                    isStream ? $"The content of '{path}' is longer than the entry's size of 0; set Size to the content's length." : $"'{path}' is a storage, which has no content.",
+                    nameof(content));
+            }
+        }
+
         // Resolve and validate everything before touching the tree, so a rejected entry leaves the writer usable.
         var stored = new string[parts.Length];
         for (int i = 0; i < parts.Length; i++)
@@ -288,9 +301,12 @@ public sealed class CompoundFileWriter : ArchiveWriter
         }
 
         var cfb = entry as CfbEntry;
-        ulong created = cfb is { CreationFileTime: not 0 } ? cfb.CreationFileTime : ToFileTime(entry.ChangeTime, "change time", path);
-        ulong modified = cfb is { ModifiedFileTime: not 0 } ? cfb.ModifiedFileTime : ToFileTime(entry.ModifiedTime, "modified time", path);
-        Guid clsid = cfb?.ClassId ?? default;
+
+        // [MS-CFB] 2.6.1: a stream has no CLSID and no times; 2.6.2: the root has no creation time. These stay zero whatever
+        // the entry says, so that entries from other archives and storages copied into the root are still accepted.
+        ulong created = isStream || parts.Length == 0 ? 0 : cfb is { CreationFileTime: not 0 } ? cfb.CreationFileTime : ToFileTime(entry.ChangeTime, "change time", path);
+        ulong modified = isStream ? 0 : cfb is { ModifiedFileTime: not 0 } ? cfb.ModifiedFileTime : ToFileTime(entry.ModifiedTime, "modified time", path);
+        Guid clsid = isStream ? default : cfb?.ClassId ?? default;
         uint state = cfb?.StateBits ?? 0;
 
         Node parent = _root;
@@ -321,7 +337,7 @@ public sealed class CompoundFileWriter : ArchiveWriter
 
                 if (_count + 1 > CompoundFileReaderOptions.DefaultMaxDirectoryEntries)
                 {
-                    throw new CompressionLimitException(CompoundFileReader.Name, "directory entries", CompoundFileReaderOptions.DefaultMaxDirectoryEntries, _count + 1L);
+                    throw new CompressionLimitException(CompoundFileReader.Name, nameof(CompoundFileReaderOptions.MaxDirectoryEntries), CompoundFileReaderOptions.DefaultMaxDirectoryEntries, _count + 1L);
                 }
 
                 var node = new Node(stored[i], isStream && last);
