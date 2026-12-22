@@ -153,6 +153,8 @@ public sealed class ArchiveExtractOptions : ArchiveOpenOptions
     /// <summary>
     /// Gets a value indicating whether an entry may be written under a path component that is a symbolic link (one
     /// from the archive or one that was already there). Default false: such an entry throws <see cref="ArchiveSafetyException"/>.
+    /// When true, the link is followed only if it leads to somewhere inside the target directory; links that lead out are
+    /// followed only if <see cref="Symlinks"/> is also <see cref="LinkPolicy.Unsafe"/>.
     /// </summary>
     public bool AllowWriteThroughSymlinks { get; init; }
 
