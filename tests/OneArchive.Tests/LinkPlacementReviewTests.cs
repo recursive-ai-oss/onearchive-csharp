@@ -965,6 +965,12 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             depth += 62;
         }
 
+        // Entries that make nothing but count towards the bound.
+        for (int i = Setting("ONEARCHIVE_PLACEMENT_PADDING", 0); i > 0; i--)
+        {
+            entries.Add(Dir("."));
+        }
+
         int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", 150);
         for (int i = 0; i < total; i++)
         {
