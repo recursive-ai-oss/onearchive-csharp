@@ -9,6 +9,8 @@ namespace RecursiveAI.OneArchive;
 /// <remarks>
 /// <para>Call <see cref="GetNextEntry"/> until it returns <see langword="null"/>. After each entry, <see cref="OpenEntryStream()"/> gives the
 /// content; whatever is not read is skipped by the next call. A reader is not thread-safe.</para>
+/// <para>A reader that <see cref="Archive"/> opened over a compressed stream verifies the compression format's check values
+/// when it reaches the end of the entries; stopping early skips that.</para>
 /// <para>Errors: malformed data raises <see cref="CompressionFormatException"/> (format, byte offset, what was expected),
 /// a limit raises <see cref="CompressionLimitException"/>, and an unsupported feature raises <see cref="ArchiveUnsupportedException"/>.</para>
 /// </remarks>

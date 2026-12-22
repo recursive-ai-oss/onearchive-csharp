@@ -390,7 +390,7 @@ public sealed class Archive : IDisposable, IAsyncDisposable
 
                 return new IsoReader(stream, iso, leaveOpen: !ownsTop);
             case ArchiveFormat.SingleStream:
-                return new SingleStreamReader(stream, singleName ?? "data", singleTime, options.Limits, leaveOpen: !ownsTop);
+                return new SingleStreamReader(stream, singleName ?? "data", singleTime, options.Limits, leaveOpen: !ownsTop, drainAtEnd: meter is not null);
             case ArchiveFormat.Tar:
                 TarReaderOptions tar = options.Tar is { } t
                     ? new TarReaderOptions
@@ -466,6 +466,12 @@ public sealed class Archive : IDisposable, IAsyncDisposable
     /// Opens a sequential reader over the archive's entries. A seekable source can be read again after the previous
     /// reader is disposed; any other source gives its reader once.
     /// </summary>
+    /// <remarks>
+    /// For a compressed archive, the compression format's check values and truncation are verified when the reader reaches
+    /// the end of the entries: the call that would return <see langword="null"/> reads the rest of the compressed stream and
+    /// throws <see cref="CompressionException"/> if it is damaged. Content returned before then has not been verified, and
+    /// stopping early skips the check.
+    /// </remarks>
     /// <returns>A reader positioned before the first entry.</returns>
     /// <exception cref="InvalidOperationException">The source cannot seek and the archive was already read.</exception>
     public ArchiveReader OpenReader()
@@ -645,15 +651,8 @@ public sealed class Archive : IDisposable, IAsyncDisposable
         try
         {
             var extractor = new ArchiveExtractor(targetDirectory, options, reader.Format.ToString().ToLowerInvariant(), canHaveHardLinks: reader.Format is ArchiveFormat.Tar or ArchiveFormat.Rar or ArchiveFormat.Cpio);
-            ArchiveExtractResult result = await extractor.RunAsync(reader, async, ct).ConfigureAwait(false);
-
-            // Read the compressed stream to its end so that its own checks (frame checksum, truncation) run.
-            if (reader is TarReader tar)
-            {
-                await tar.CompleteAsync(async, ct).ConfigureAwait(false);
-            }
-
-            return result;
+            // The extractor reads to the end of the entries, where a compressed stream's own checks run.
+            return await extractor.RunAsync(reader, async, ct).ConfigureAwait(false);
         }
         finally
         {

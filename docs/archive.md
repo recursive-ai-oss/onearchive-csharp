@@ -139,8 +139,12 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 Tar adds (`TarReaderOptions`): `MaxExtendedHeaderSize` 1 MiB (one pax or long-name record block, checked before it is
 buffered) and `MaxSparseRegions` 100,000.
 
-For a compressed archive the whole decompressed stream is metered, and after the last entry the rest of the stream is read
-so that the codec's own checks (Zstandard content checksum, truncation) run.
+For a compressed archive the whole decompressed stream is metered. When a reader that `Archive` opened reaches the end of
+the entries (the next entry is null), it reads the rest of the compressed stream, so that the compression format verifies its
+check values and reports a truncated stream; a failure throws a `CompressionException` naming the format. This applies to
+`OpenReader`, `Entries` and `EnumerateEntries`, sync and async. Content returned before the end has not been verified yet, and
+stopping early skips the check. `Archive.Extract` always reads to the end. A `TarReader` constructed directly over your own
+decompression stream stops at the tar end marker; read that stream to its end to run its checks.
 
 ### Large archives
 

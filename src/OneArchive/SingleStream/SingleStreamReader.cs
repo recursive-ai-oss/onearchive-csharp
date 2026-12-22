@@ -9,7 +9,11 @@ internal sealed class SingleStreamReader : ArchiveReader
 {
     private sealed class Window(Stream inner) : Stream
     {
-        public override bool CanRead => true;
+        private bool _invalid;
+
+        public void Invalidate() => _invalid = true;
+
+        public override bool CanRead => !_invalid;
 
         public override bool CanSeek => false;
 
@@ -23,32 +27,38 @@ internal sealed class SingleStreamReader : ArchiveReader
         {
         }
 
-        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override int Read(byte[] buffer, int offset, int count) => Source.Read(buffer, offset, count);
 
-        public override int Read(Span<byte> buffer) => inner.Read(buffer);
+        public override int Read(Span<byte> buffer) => Source.Read(buffer);
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => Source.ReadAsync(buffer, cancellationToken);
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        private Stream Source => _invalid ? throw new InvalidOperationException("The reader has moved past this entry.") : inner;
     }
 
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly string _name;
     private readonly DateTimeOffset? _modified;
+    private readonly bool _drainAtEnd;
     private bool _returned;
+    private bool _verified;
+    private Window? _window;
 
-    public SingleStreamReader(Stream decompressed, string entryName, DateTimeOffset? modified, ArchiveLimits limits, bool leaveOpen)
+    public SingleStreamReader(Stream decompressed, string entryName, DateTimeOffset? modified, ArchiveLimits limits, bool leaveOpen, bool drainAtEnd)
         : base(ArchiveFormat.SingleStream, limits)
     {
         _stream = decompressed;
         _name = entryName;
         _modified = modified;
         _leaveOpen = leaveOpen;
+        _drainAtEnd = drainAtEnd;
     }
 
     protected override string FormatName => "single-stream";
@@ -57,7 +67,7 @@ internal sealed class SingleStreamReader : ArchiveReader
     {
         if (_returned)
         {
-            return new ValueTask<ArchiveEntry?>((ArchiveEntry?)null);
+            return EndAsync(async, cancellationToken);
         }
 
         _returned = true;
@@ -72,7 +82,25 @@ internal sealed class SingleStreamReader : ArchiveReader
             throw new InvalidOperationException("There is no current entry; call GetNextEntry first.");
         }
 
-        return new Window(_stream);
+        return _window ??= new Window(_stream);
+    }
+
+    // Content the caller did not read is still decompressed, so that the compression format's check values are verified.
+    private async ValueTask<ArchiveEntry?> EndAsync(bool async, CancellationToken ct)
+    {
+        _window?.Invalidate();
+        if (!_drainAtEnd || _verified)
+        {
+            return null;
+        }
+
+        byte[] scratch = new byte[8192];
+        while ((async ? await _stream.ReadAsync(scratch, ct).ConfigureAwait(false) : _stream.Read(scratch, 0, scratch.Length)) != 0)
+        {
+        }
+
+        _verified = true;
+        return null;
     }
 
     protected override void Dispose(bool disposing)

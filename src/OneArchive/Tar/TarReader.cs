@@ -28,6 +28,7 @@ public sealed class TarReader : ArchiveReader
     private long _pos;
     private long _nextHeader;
     private bool _ended;
+    private bool _verified;
     private TarEntryStream? _entryStream;
     private TarEntry? _current;
 
@@ -132,13 +133,15 @@ public sealed class TarReader : ArchiveReader
 
     internal void NoteConsumed(int n) => _pos += n;
 
-    // After the last entry of a compressed archive: read the stream to its end (the padding after the end marker), so
-    // that the decompressor's own checks run and a truncated stream is reported.
-    internal async ValueTask CompleteAsync(bool async, CancellationToken ct)
+    // At the end of the entries of a compressed archive: read the stream to its end (the padding after the end marker
+    // and the compression format's trailer), so that the decompressor verifies its check values and reports a truncated
+    // stream. A call that was cancelled part way resumes on the next one.
+    private async ValueTask<ArchiveEntry?> EndAsync(bool async, CancellationToken ct)
     {
-        if (_meter is null || !_ended)
+        _ended = true;
+        if (_meter is null || _verified)
         {
-            return;
+            return null;
         }
 
         _scratch ??= new byte[8192];
@@ -149,7 +152,8 @@ public sealed class TarReader : ArchiveReader
                 : _stream.Read(_scratch, 0, _scratch.Length);
             if (n == 0)
             {
-                return;
+                _verified = true;
+                return null;
             }
 
             _pos += n;
@@ -252,7 +256,7 @@ public sealed class TarReader : ArchiveReader
         _current = null;
         if (_ended)
         {
-            return null;
+            return await EndAsync(async, cancellationToken).ConfigureAwait(false);
         }
 
         await MoveToAsync(async, _nextHeader, cancellationToken).ConfigureAwait(false);
@@ -277,8 +281,7 @@ public sealed class TarReader : ArchiveReader
                     throw TarHeader.Bad(at, "a header block or the end-of-archive zero block", truncated: true);
                 }
 
-                _ended = true;
-                return null;
+                return await EndAsync(async, cancellationToken).ConfigureAwait(false);
             }
 
             if (got < TarHeader.BlockSize)
@@ -298,8 +301,7 @@ public sealed class TarReader : ArchiveReader
                     throw TarHeader.Bad(at, "the header of the entry that the extended header applies to");
                 }
 
-                _ended = true;
-                return null;
+                return await EndAsync(async, cancellationToken).ConfigureAwait(false);
             }
 
             VerifyChecksum(at);

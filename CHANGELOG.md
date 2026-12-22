@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading a compressed tar or single compressed file entry by entry now verifies the compression format's check values at the end of the archive; before, a damaged .tar.gz/.tar.zst/... could read without an error.
+
 ## [1.2.1] - 2026-12-21
 
 Patch over 1.2.0: no public API change, and compressed bytes are unchanged for every codec and level.
