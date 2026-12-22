@@ -1,4 +1,5 @@
 using RecursiveAI.OneCompress;
+using RecursiveAI.OneCompress.Brotli;
 using RecursiveAI.OneCompress.BZip2;
 using RecursiveAI.OneCompress.Deflate;
 using RecursiveAI.OneCompress.Lz4;
@@ -125,7 +126,7 @@ public class CompressedTarCheckTests
         {
             foreach (bool readContent in new[] { true, false })
             {
-                var error = await Assert.ThrowsAnyAsync<CompressionException>(() => ReadAll(bad, async, seekable, readContent));
+                var error = await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(bad, async, seekable, readContent));
                 Assert.Equal(ExtractError(bad)!.GetType(), error.GetType());
             }
         }
@@ -138,7 +139,7 @@ public class CompressedTarCheckTests
         byte[] packed = Compress(compression, MakeTar());
         foreach (int cut in new[] { 1, 4, 8 })
         {
-            await Assert.ThrowsAnyAsync<CompressionException>(() => ReadAll(packed[..^cut], async));
+            await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(packed[..^cut], async));
         }
     }
 
@@ -208,7 +209,7 @@ public class CompressedTarCheckTests
         Assert.Single(await ReadAll(packed, async, readContent: false));
         Assert.Single(await ReadAll(packed, async));
         byte[] bad = WrongCheck(compression, packed);
-        await Assert.ThrowsAnyAsync<CompressionException>(() => ReadAll(bad, async, readContent: false));
+        await Assert.ThrowsAnyAsync<CompressionFormatException>(() => ReadAll(bad, async, readContent: false));
     }
 
     [Theory]
@@ -229,7 +230,37 @@ public class CompressedTarCheckTests
         Assert.NotNull(await reader.GetNextEntryAsync());
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reader.GetNextEntryAsync(cancel.Token));
-        await Assert.ThrowsAnyAsync<CompressionException>(async () => await reader.GetNextEntryAsync());
+        await Assert.ThrowsAnyAsync<CompressionFormatException>(async () => await reader.GetNextEntryAsync());
+    }
+
+    // Brotli (RFC 7932) stores no check value; what the end of the entries can still report is a cut-off stream.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACutOffBrotliTarFailsAtTheEndOfTheEntries(bool async)
+    {
+        byte[] packed = Brotli.Compress(MakeTar());
+        string[] expected = ["a.bin", "b.bin"];
+        using (var archive = Archive.Open(new MemoryStream(packed), new ArchiveOpenOptions { Compression = ArchiveCompression.Brotli }))
+        {
+            using ArchiveReader reader = archive.OpenReader();
+            var names = new List<string>();
+            while ((async ? await reader.GetNextEntryAsync() : reader.GetNextEntry()) is { } entry)
+            {
+                names.Add(entry.Name);
+            }
+
+            Assert.Equal(expected, names);
+        }
+
+        await Assert.ThrowsAnyAsync<CompressionFormatException>(async () =>
+        {
+            using var archive = Archive.Open(new MemoryStream(packed[..^1]), new ArchiveOpenOptions { Compression = ArchiveCompression.Brotli });
+            using ArchiveReader reader = archive.OpenReader();
+            while ((async ? await reader.GetNextEntryAsync() : reader.GetNextEntry()) is not null)
+            {
+            }
+        });
     }
 
     private sealed class ForwardOnly(byte[] data) : MemoryStream(data)
