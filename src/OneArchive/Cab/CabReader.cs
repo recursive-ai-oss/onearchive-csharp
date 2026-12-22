@@ -124,7 +124,8 @@ public sealed class CabReader : ArchiveReader
 
     /// <inheritdoc />
     /// <exception cref="ArchiveUnsupportedException">The file continues in another cabinet, or its folder uses Quantum or an unknown method.</exception>
-    /// <exception cref="CompressionLimitException">The folder's LZX window is larger than <see cref="ArchiveLimits.MaxWindowSize"/>.</exception>
+    /// <exception cref="CompressionLimitException">The folder's LZX window is larger than <see cref="ArchiveLimits.MaxWindowSize"/>, or the files
+    /// up to this one are listed so far out of order that reading them would decode more than <see cref="ArchiveLimits.MaxTotalSize"/> a second time.</exception>
     public override Stream OpenEntryStream()
     {
         ThrowIfDisposed();
