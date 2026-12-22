@@ -29,6 +29,28 @@ internal sealed class TempDir : IDisposable
     }
 }
 
+/// <summary>Skips a test only where the system refuses to create a symbolic link, probed once.</summary>
+internal static class TestLinks
+{
+    public static bool CanCreate { get; } = Probe();
+
+    public static void Require() => Assert.SkipUnless(CanCreate, "symbolic links cannot be created here");
+
+    private static bool Probe()
+    {
+        using var t = new TempDir();
+        try
+        {
+            File.CreateSymbolicLink(t.Combine("l"), "x");
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+}
+
 /// <summary>
 /// Builds tar archives byte by byte, independently of the library's own writer, so tests can produce the unusual and the
 /// hostile ones: bad names, odd type flags, lying sizes, GNU and pax sparse maps.

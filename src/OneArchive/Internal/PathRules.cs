@@ -146,6 +146,203 @@ internal static class PathRules
         return climbs <= linkDirDepth;
     }
 
+    // Far above what any platform follows (Linux 40, macOS 32, Windows 63), so a chain given up on here also fails there.
+    private const int MaxLinkHops = 128;
+
+    /// <summary>The most components one path is followed through, so that links pointing at long chains of other links cost a bounded amount.</summary>
+    public const int MaxLinkSteps = 1 << 16;
+
+    /// <summary>The longest path, in characters, that any platform opens.</summary>
+    public const int MaxResolvedLength = 32_767;
+
+    // Longer results are followed again instead of remembered, so that the memory held stays small.
+    private const int MaxRememberedLength = 1024;
+
+    // Marks a queued entry that is not a component: no name can contain NUL.
+    private const char LinkEnd = '\0';
+
+    /// <summary>
+    /// Finds where <paramref name="path"/>, taken from the directory <paramref name="start"/>, really is: links on disk are
+    /// followed one component at a time, and <c>..</c> climbs from wherever the links before it led. <paramref name="start"/>
+    /// must be fully qualified and have no links in it. Components that do not exist are kept as written. Returns null when
+    /// there is no answer: <paramref name="loop"/> says the links go round (opening the path would fail too), and is false
+    /// when the path grew past <paramref name="maxLength"/> or was too much work to follow.
+    /// <paramref name="steps"/> counts every component taken from <paramref name="path"/> and from each link's target; no
+    /// more than <paramref name="maxSteps"/> are, and one over it reports that the path needed more. The work done is
+    /// proportional to that count, each step costing no more than <paramref name="maxLength"/>.
+    /// <paramref name="known"/>, if given, remembers where each link followed leads and is used instead of following it
+    /// again: the caller empties it whenever a link is made or removed.
+    /// </summary>
+    public static string? FollowLinks(string start, string path, int maxSteps, int maxLength, IDictionary<string, string>? known, out int steps, out bool loop)
+    {
+        loop = false;
+        steps = 0;
+        var pending = new Stack<string>();
+        string current = start;
+        if (!TryPush(pending, ref current, path, maxSteps, ref steps))
+        {
+            return null;
+        }
+
+        // The names below current that are not on disk. Nothing under them can be a link, so they are only listed
+        // until a ".." climbs back out.
+        var missing = new List<string>();
+        int length = current.Length;
+        int hops = 0;
+        while (pending.TryPop(out string? part))
+        {
+            // The end of a link's target: this is where that link leads.
+            if (part[0] == LinkEnd)
+            {
+                if (missing.Count == 0 && current.Length <= MaxRememberedLength)
+                {
+                    known![part[1..]] = current;
+                }
+
+                continue;
+            }
+
+            if (part == ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                if (missing.Count > 0)
+                {
+                    length -= missing[^1].Length + 1;
+                    missing.RemoveAt(missing.Count - 1);
+                }
+                else
+                {
+                    current = System.IO.Path.GetDirectoryName(current) ?? current;
+                    length = current.Length;
+                }
+
+                continue;
+            }
+
+            length += part.Length + 1;
+            if (length > maxLength)
+            {
+                return null;
+            }
+
+            if (missing.Count > 0)
+            {
+                missing.Add(part);
+                continue;
+            }
+
+            string next = System.IO.Path.Combine(current, part);
+            if (known is not null && known.TryGetValue(next, out string? leadsTo))
+            {
+                current = leadsTo;
+                length = current.Length;
+                continue;
+            }
+
+            if (ReadLink(next) is not { } target)
+            {
+                if (Directory.Exists(next))
+                {
+                    current = next;
+                }
+                else
+                {
+                    missing.Add(part);
+                }
+
+                continue;
+            }
+
+            if (++hops > MaxLinkHops)
+            {
+                loop = true;
+                return null;
+            }
+
+            if (known is not null && next.Length <= MaxRememberedLength)
+            {
+                pending.Push(LinkEnd + next);
+            }
+
+            if (!TryPush(pending, ref current, target, maxSteps, ref steps))
+            {
+                return null;
+            }
+
+            length = current.Length;
+        }
+
+        return missing.Count == 0 ? current : System.IO.Path.Combine(current, string.Join(System.IO.Path.DirectorySeparatorChar, missing));
+    }
+
+    // Queues the components of a path ahead of those still pending, moving current to the root the path names, if any.
+    // False, with nothing split, when there are more components than steps left.
+    private static bool TryPush(Stack<string> pending, ref string current, string path, int maxSteps, ref int steps)
+    {
+        // A junction to a volume is reported without its prefix, which would read as a relative path.
+        if (OperatingSystem.IsWindows() && path.StartsWith("Volume{", StringComparison.OrdinalIgnoreCase))
+        {
+            path = @"\\?\" + path;
+        }
+
+        char separator = System.IO.Path.DirectorySeparatorChar;
+        char other = System.IO.Path.AltDirectorySeparatorChar;
+        int count = 1 + path.AsSpan().Count(separator) + (other == separator ? 0 : path.AsSpan().Count(other));
+        if (count > maxSteps - steps)
+        {
+            steps = maxSteps + 1;
+            return false;
+        }
+
+        steps += count;
+        if (System.IO.Path.IsPathRooted(path))
+        {
+            string root = System.IO.Path.GetPathRoot(path)!;
+            current = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(root, current))!;
+            path = path[root.Length..];
+
+            // Drive letters are compared as text later.
+            if (current.Length >= 2 && current[1] == ':')
+            {
+                current = char.ToUpperInvariant(current[0]) + current[1..];
+            }
+        }
+
+        string[] parts = path.Split([separator, other], StringSplitOptions.RemoveEmptyEntries);
+        for (int i = parts.Length - 1; i >= 0; i--)
+        {
+            pending.Push(parts[i]);
+        }
+
+        return true;
+    }
+
+    /// <summary>The target of the link at <paramref name="path"/> (a symbolic link or a junction), or null if it is not a link or cannot be examined.</summary>
+    public static string? ReadLink(string path)
+    {
+        try
+        {
+            return new FileInfo(path).LinkTarget;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>True if <paramref name="path"/> is <paramref name="directory"/> or lies under it, comparing the text of two full paths.</summary>
+    public static bool IsWithin(string path, string directory) =>
+        path.StartsWith(directory, StringComparison.Ordinal)
+        && (path.Length == directory.Length || System.IO.Path.EndsInDirectorySeparator(directory) || path[directory.Length] == System.IO.Path.DirectorySeparatorChar);
+
     /// <summary>Decodes archive name bytes: UTF-8 when valid, otherwise Latin-1 (one char per byte).</summary>
     public static string DecodeName(ReadOnlySpan<byte> bytes)
     {

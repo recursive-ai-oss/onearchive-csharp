@@ -79,14 +79,14 @@ public class SafetyTests
     [InlineData("C:\\x")]
     public void SymlinksThatCouldEscapeAreRefused(string target)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         Refused(One("l", '2', target, []), "link-escape");
     }
 
     [Fact]
     public void EscapingSymlinksCanBeAllowedButNeverWrittenThrough()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         using var t = new TempDir();
         Directory.CreateDirectory(t.Combine("elsewhere"));
         byte[] tar = new RawTar()
@@ -103,7 +103,7 @@ public class SafetyTests
     [Fact]
     public void WritingThroughASafeSymlinkIsRefusedByDefault()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         byte[] tar = new RawTar()
             .Entry("real/", '5')
             .Entry("l", '2', link: "real")
@@ -119,7 +119,7 @@ public class SafetyTests
     [Fact]
     public void ADotDotAfterANameInASymlinkIsRefused()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         // "b" points at "." so "b/.." is the directory above the target, although it looks like "." lexically.
         byte[] tar = new RawTar().Entry("b", '2', link: ".").Entry("a", '2', link: "b/..").End();
         Refused(tar, "link-escape");
@@ -128,7 +128,7 @@ public class SafetyTests
     [Fact]
     public void PreexistingLinkInTheTargetIsNotWrittenThrough()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         byte[] tar = One("link/file.txt");
         var ex = Refused(tar, "link-write-through", prepare: root =>
         {
@@ -141,7 +141,7 @@ public class SafetyTests
     [Fact]
     public void ExistingFileLinkIsReplacedNotFollowed()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "symlinks");
+        TestLinks.Require();
         using var t = new TempDir();
         string victim = t.Combine("victim.txt");
         File.WriteAllText(victim, "original");

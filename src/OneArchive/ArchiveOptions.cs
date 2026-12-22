@@ -83,7 +83,9 @@ public enum LinkPolicy
 {
     /// <summary>
     /// Create links whose target stays inside the target directory and throw <see cref="ArchiveSafetyException"/> for
-    /// the others. The default.
+    /// the others. The default. A link that, once every entry is out, leads outside through links that were already in
+    /// the target, or too far to check, is removed and refused too. Following links on disk is bounded for the whole extraction; going over
+    /// throws <see cref="RecursiveAI.OneCompress.CompressionLimitException"/> (limit <c>LinkResolutionSteps</c>).
     /// </summary>
     Safe = 0,
 
@@ -153,6 +155,8 @@ public sealed class ArchiveExtractOptions : ArchiveOpenOptions
     /// <summary>
     /// Gets a value indicating whether an entry may be written under a path component that is a symbolic link (one
     /// from the archive or one that was already there). Default false: such an entry throws <see cref="ArchiveSafetyException"/>.
+    /// When true, the link is followed only if it leads to somewhere inside the target directory; links that lead out are
+    /// followed only if <see cref="Symlinks"/> is also <see cref="LinkPolicy.Unsafe"/>.
     /// </summary>
     public bool AllowWriteThroughSymlinks { get; init; }
 
