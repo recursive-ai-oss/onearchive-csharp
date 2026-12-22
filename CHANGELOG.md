@@ -6,7 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [1.2.2] - 2026-12-22
 
-Patch over 1.2.1: no public API change, and compressed bytes are unchanged for every codec and level. Extraction is stricter about symbolic links (see Security and Changed); see the security advisories on GitHub.
+Patch over 1.2.1: no public API change, and compressed bytes are unchanged for every codec and level. Extraction is stricter about symbolic links (see Security and Changed).
 
 ### Security
 
