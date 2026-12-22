@@ -28,7 +28,8 @@ An archive with no entries is just the 32-byte start header with next-header siz
   all but the last file and a CRC-32 for every file. Folders carry no folder CRC; the per-file CRCs are in the substreams.
 - `FilesInfo` in caller order: `EmptyStream` (directories, empty files and nothing else), `EmptyFile` (the empty-stream
   entries that are files), names (UTF-16LE, NUL-terminated, a trailing `/` removed, other characters kept as given),
-  creation, access and modification times (100 ns ticks since 1601-01-01, only the properties some entry has, an
+  creation, access and modification times (100 ns ticks since 1601-01-01; the creation time is
+  `SevenZipEntry.CreationTime`, or `ChangeTime` when that is not set; only the properties some entry has, an
   all-defined byte or a bit vector), and attributes. No padding (`kDummy`) entries are written.
 - Attributes: `0x20` (archive) for files and symbolic links, `0x10` for directories; when the entry has a `Mode`, or is a
   symbolic link, `0x8000` is added and the high 16 bits hold `st_mode` (type `0x8000`, `0x4000` or `0xA000` plus the low 12
@@ -53,7 +54,7 @@ Coder order in the header follows 7-Zip: the compression method first, then the 
 | LZMA | `03 01 01` | 5 bytes: `(pb*5+lp)*9+lc`, dictionary size LE32 |
 | Deflate | `04 01 08` | none; raw Deflate at the given level (0–9) |
 | Deflate64 | `04 01 09` | none; raw Deflate64 at the given level (0–9) |
-| Zstandard | `F7 11 01` (the external-codec ID in `Methods.txt`) | none; the frame is self-describing. Standard 7-Zip builds cannot read it. |
+| Zstandard | `04 F7 11 01` (the ID other 7z tools write, observed by running them) | 5 bytes: `01 05` (version), the zstd level, `00 00`, the shape observed from other tools, one of which refuses a coder without them. Standard 7-Zip builds list the method but cannot decode it. |
 
 Filters: Delta `03` (property: distance − 1); x86 `03 03 01 03`, PowerPC `03 03 02 05`, IA-64 `03 03 04 01`, ARM `03 03 05 01`,
 ARM Thumb `03 03 07 01`, SPARC `03 03 08 05` (the long IDs 7-Zip itself writes for these, checked); ARM64 `0A` and RISC-V `0B`
@@ -90,7 +91,8 @@ knowing the size, otherwise without; the output is a function of the data either
 ## Streaming
 
 File content is read sequentially from the caller's stream (any `Stream`, seekable or not) in 64 KiB pieces and must be
-exactly `Size` bytes; a shorter or longer stream raises `ArgumentException` and the writer refuses further writes. Each piece
+exactly `Size` bytes; a shorter or longer stream raises `ArgumentException` and the writer refuses further writes. Content
+for a file of size 0, or for a directory, is refused the same way, before anything is written, so the writer stays usable. Each piece
 goes through the CRC, the filter and the compressor straight to the output, so memory is bounded by the compressor's tables
 (plus the first 16 MiB of a solid folder and the entry names and CRCs until `Finish`).
 

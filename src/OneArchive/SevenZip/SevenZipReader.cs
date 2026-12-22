@@ -30,6 +30,7 @@ public sealed class SevenZipReader : ArchiveReader
     private readonly SevenZipReaderOptions _options;
     private readonly ExpansionMeter _meter;
     private bool _loaded;
+    private bool _itemsChecked;
     private long _fileLength;
     private SevenZipStreamsInfo _streams = new();
     private long[] _packOffsets = [];
@@ -105,13 +106,49 @@ public sealed class SevenZipReader : ArchiveReader
         }
     }
 
-    /// <summary>Gets every file record of the header in order, anti-items included. Limits are applied by <see cref="GetNextEntry"/>, not here.</summary>
+    /// <summary>Gets every file record of the header in order, anti-items included.</summary>
+    /// <exception cref="CompressionFormatException">The header is malformed or truncated.</exception>
+    /// <exception cref="CompressionLimitException">A limit was exceeded; this includes <see cref="ArchiveLimits.MaxPathLength"/>,
+    /// <see cref="ArchiveLimits.MaxPathDepth"/> and <see cref="ArchiveLimits.MaxTotalSize"/> over all records.</exception>
     public IReadOnlyList<SevenZipEntry> Items
     {
         get
         {
             EnsureLoaded();
+            if (!_itemsChecked)
+            {
+                CheckItemLimits();
+                _itemsChecked = true;
+            }
+
             return _items;
+        }
+    }
+
+    // The per-entry limits that GetNextEntry applies as it goes, for the caller who takes the whole list at once.
+    private void CheckItemLimits()
+    {
+        long total = 0;
+        foreach (SevenZipEntry e in _items)
+        {
+            int length = Math.Max(e.Name.Length, e.LinkTarget?.Length ?? 0);
+            if (length > Limits.MaxPathLength)
+            {
+                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPathLength), Limits.MaxPathLength, length);
+            }
+
+            int depth = PathRules.Depth(e.Name);
+            if (depth > Limits.MaxPathDepth)
+            {
+                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPathDepth), Limits.MaxPathDepth, depth);
+            }
+
+            if (e.Size > Limits.MaxTotalSize - total)
+            {
+                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, total + e.Size, runningTotal: true);
+            }
+
+            total += e.Size;
         }
     }
 
@@ -163,7 +200,8 @@ public sealed class SevenZipReader : ArchiveReader
             _seqFolder = entry.FolderIndex;
         }
 
-        return new SevenZipEntryStream(_seq, null, entry, _options.VerifyChecksum, encrypted);
+        // The CRC is the only thing that tells a wrong password from the right one, so encrypted content is always checked.
+        return new SevenZipEntryStream(_seq, null, entry, _options.VerifyChecksum || encrypted, encrypted);
     }
 
     /// <inheritdoc />
@@ -197,7 +235,7 @@ public sealed class SevenZipReader : ArchiveReader
         }
 
         cursor ??= NewCursor(folder);
-        return new SevenZipEntryStream(cursor, c => ReturnCursor(folder, c), e, _options.VerifyChecksum, encrypted);
+        return new SevenZipEntryStream(cursor, c => ReturnCursor(folder, c), e, _options.VerifyChecksum || encrypted, encrypted);
     }
 
     /// <inheritdoc />
@@ -275,13 +313,15 @@ public sealed class SevenZipReader : ArchiveReader
     {
         SevenZipFolder folder = _streams.Folders[folderIndex];
         long errorOffset = folder.PackedStreams.Count > 0 ? _packOffsets[folder.FirstPackStream] : 0;
+        // A folder CRC is the only check some files have: those in a folder of several that stores no CRC of its own for each.
+        uint? folderCrc = (_options.VerifyChecksum || IsEncrypted(folder)) && folder.SubStreamCrcs.Contains(null) ? folder.Crc : null;
         return new SevenZipFolderCursor(() => SevenZipFolderDecoder.Open(
             folder,
             k => new SevenZipPackStream(_stream, _packOffsets[folder.FirstPackStream + k], _streams.PackSizes[folder.FirstPackStream + k], errorOffset, _meter),
             errorOffset,
             Limits,
             _options,
-            _keys), _meter);
+            _keys), _meter, folder.UnpackSizes.Count > 0 ? folder.UnpackSize : 0, folderCrc);
     }
 
     private void EnsureLoaded()
@@ -561,7 +601,7 @@ public sealed class SevenZipReader : ArchiveReader
         string? linkTarget = null;
         if (kind == ArchiveEntryKind.Symlink)
         {
-            linkTarget = ReadLinkTarget(folderIndex, folderOffset, size);
+            linkTarget = ReadLinkTarget(folderIndex, folderOffset, size, crc);
         }
 
         return new SevenZipEntry
@@ -585,7 +625,7 @@ public sealed class SevenZipReader : ArchiveReader
     }
 
     // A symbolic link stores its target as the file's content.
-    private string? ReadLinkTarget(int folderIndex, long offset, long size)
+    private string? ReadLinkTarget(int folderIndex, long offset, long size, uint? crc)
     {
         if (folderIndex < 0 || size == 0)
         {
@@ -607,7 +647,7 @@ public sealed class SevenZipReader : ArchiveReader
 
             try
             {
-                return ReadLinkTargetCore(folderIndex, offset, size);
+                return ReadLinkTargetCore(folderIndex, offset, size, crc);
             }
             catch (CompressionFormatException)
             {
@@ -617,10 +657,10 @@ public sealed class SevenZipReader : ArchiveReader
             }
         }
 
-        return ReadLinkTargetCore(folderIndex, offset, size);
+        return ReadLinkTargetCore(folderIndex, offset, size, _options.VerifyChecksum ? crc : null);
     }
 
-    private string? ReadLinkTargetCore(int folderIndex, long offset, long size)
+    private string? ReadLinkTargetCore(int folderIndex, long offset, long size, uint? crc)
     {
         if (_linkCursor is null || _linkFolder != folderIndex || _linkCursor.Position > offset)
         {
@@ -643,14 +683,20 @@ public sealed class SevenZipReader : ArchiveReader
             filled += n;
         }
 
+        if (crc is { } expected && Crc32.Compute(buf) != expected)
+        {
+            throw Bad(_packOffsets[_streams.Folders[folderIndex].FirstPackStream], $"CRC-32 {expected:X8} for a symbolic link's target, computed {Crc32.Compute(buf):X8}");
+        }
+
         return Internal.PathRules.DecodeName(buf);
     }
 }
 
 /// <summary>A forward-only read position in one folder's unpacked stream; going back re-decodes from the start.</summary>
-internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter meter) : IDisposable
+internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter meter, long length, uint? folderCrc) : IDisposable
 {
     private Stream? _stream;
+    private uint _crc;
 
     public long Position { get; private set; }
 
@@ -660,6 +706,16 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
         {
             _stream ??= open();
             int n = _stream.Read(buffer);
+            if (folderCrc is { } expected && n > 0)
+            {
+                // The folder is always read from its start, so the CRC of everything read so far is at hand.
+                _crc = Crc32.Update(Position == 0 ? 0 : _crc, buffer[..n]);
+                if (Position + n == length && _crc != expected)
+                {
+                    throw new CompressionFormatException(SevenZipFormat.Name, 0, $"CRC-32 {expected:X8} for a folder, computed {_crc:X8}");
+                }
+            }
+
             Position += n;
             meter.AddProduced(n);
             return n;
@@ -717,9 +773,11 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
 internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<SevenZipFolderCursor>? release, SevenZipEntry entry, bool verify, bool encrypted = false) : Stream
 {
     private long _pos;
+    private long _hashed; // The CRC covers the entry's first _hashed bytes.
     private uint _crc;
     private bool _released;
-    private bool _crcValid = verify && entry.Crc32 is not null;
+    private bool _damaged;
+    private readonly bool _check = verify && entry.Crc32 is not null;
 
     public override bool CanRead => true;
 
@@ -772,26 +830,73 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
             buffer = buffer[..(int)left];
         }
 
+        if (_damaged)
+        {
+            throw Mismatch();
+        }
+
+        // After a seek past bytes not yet hashed, hash them first: a seek must not turn the check off.
+        if (_check && _pos > _hashed)
+        {
+            HashUpTo(_pos);
+        }
+
         cursor.SkipTo(entry.FolderOffset + _pos);
         int n = cursor.Read(buffer);
         if (n == 0)
         {
-            throw new CompressionFormatException(SevenZipFormat.Name, 0, $"{left} more bytes of '{entry.Name}'; the folder ended", true);
+            throw Ended(left);
         }
 
-        if (_crcValid)
-        {
-            _crc = Crc32.Update(_crc, buffer[..n]);
-        }
-
+        long start = _pos;
         _pos += n;
-        if (_pos == entry.Size && _crcValid && _crc != entry.Crc32)
+        if (_check && _pos > _hashed)
         {
-            throw new CompressionFormatException(SevenZipFormat.Name, 0, $"CRC-32 {entry.Crc32:X8} for '{entry.Name}', computed {_crc:X8}");
+            Hash(buffer.Slice((int)(_hashed - start), (int)(_pos - _hashed)));
         }
 
         return n;
     }
+
+    private void HashUpTo(long target)
+    {
+        cursor.SkipTo(entry.FolderOffset + _hashed);
+        byte[] scratch = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            while (_hashed < target)
+            {
+                int n = cursor.Read(scratch.AsSpan(0, (int)Math.Min(scratch.Length, target - _hashed)));
+                if (n == 0)
+                {
+                    throw Ended(entry.Size - _hashed);
+                }
+
+                Hash(scratch.AsSpan(0, n));
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
+    }
+
+    private void Hash(ReadOnlySpan<byte> next)
+    {
+        _crc = Crc32.Update(_crc, next);
+        _hashed += next.Length;
+        if (_hashed == entry.Size && _crc != entry.Crc32)
+        {
+            _damaged = true;
+            throw Mismatch();
+        }
+    }
+
+    private CompressionFormatException Mismatch() =>
+        new(SevenZipFormat.Name, 0, $"CRC-32 {entry.Crc32:X8} for '{entry.Name}', computed {_crc:X8}");
+
+    private CompressionFormatException Ended(long left) =>
+        new(SevenZipFormat.Name, 0, $"{left} more bytes of '{entry.Name}'; the folder ended", true);
 
     public override long Seek(long offset, SeekOrigin origin)
     {
@@ -806,11 +911,7 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
             throw new ArgumentOutOfRangeException(nameof(offset));
         }
 
-        if (target != _pos)
-        {
-            _crcValid = false; // The checksum only means something for a straight read.
-            _pos = target;
-        }
+        _pos = target;
 
         return _pos;
     }

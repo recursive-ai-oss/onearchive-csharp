@@ -44,7 +44,10 @@ internal static class SevenZipFormat
     public const ulong MethodDeflate = 0x040108;
     public const ulong MethodDeflate64 = 0x040109;
     public const ulong MethodBZip2 = 0x040202;
-    public const ulong MethodZstd = 0xF71101;
+    public const ulong MethodZstd = 0x04F71101;
+
+    /// <summary>The three-byte Zstandard ID that releases up to 1.2.2 wrote; read, never written.</summary>
+    public const ulong MethodZstdShort = 0xF71101;
     public const ulong MethodLzma = 0x030101;
     public const ulong MethodLzma2 = 0x21;
     public const ulong MethodBcj2 = 0x0303011B;
@@ -71,7 +74,7 @@ internal static class SevenZipFormat
         MethodDeflate64 => "Deflate64",
         MethodBZip2 => "BZip2",
         MethodAes => "7zAES",
-        MethodZstd => "Zstandard",
+        MethodZstd or MethodZstdShort => "Zstandard",
         _ => "unknown",
     };
 
@@ -480,9 +483,18 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
         info.Folders = folders;
     }
 
+    // A count the caller bounds: exceeding it is a limit, not damage.
+    private static int ReadLimited(SevenZipByteReader r, string limitName, int max)
+    {
+        ulong v = r.ReadNumber();
+        return v <= (ulong)Math.Max(max, 0)
+            ? (int)v
+            : throw new CompressionLimitException(SevenZipFormat.Name, limitName, max, (long)Math.Min(v, long.MaxValue));
+    }
+
     private SevenZipFolder ParseFolder(SevenZipByteReader r)
     {
-        int numCoders = r.ReadCount("coder count", options.MaxCodersPerFolder);
+        int numCoders = ReadLimited(r, nameof(SevenZipReaderOptions.MaxCodersPerFolder), options.MaxCodersPerFolder);
         if (numCoders == 0)
         {
             throw r.Bad("at least one coder in a folder");
@@ -667,7 +679,7 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
             total = 0;
             for (int i = 0; i < folders.Length; i++)
             {
-                counts[i] = r.ReadCount("files in a folder", _maxFiles);
+                counts[i] = ReadLimited(r, nameof(ArchiveLimits.MaxEntryCount), _maxFiles);
                 total += counts[i];
                 if (total > _maxFiles)
                 {
@@ -854,7 +866,15 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
                     break;
                 default:
                     // kDummy (padding), kStartPos, kComment and anything unknown: skipped by their size.
+                    sub.ReadBytes(sub.Remaining);
                     break;
+            }
+
+            // A property is exactly as long as its content: bytes left over mean the counts and the property disagree
+            // (more names than files, for example).
+            if (sub.Remaining != 0)
+            {
+                throw sub.Bad($"the end of property 0x{type:X2} after its content, found {sub.Remaining} more bytes");
             }
 
             r.Skip(size);

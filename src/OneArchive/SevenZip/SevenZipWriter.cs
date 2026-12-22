@@ -121,6 +121,22 @@ public sealed class SevenZipWriter : ArchiveWriter
 
         cancellationToken.ThrowIfCancellationRequested();
         FileRecord record = Prepare(entry, out byte[]? linkBytes);
+
+        // Content that would be dropped is refused before anything is written, so the writer stays usable.
+        if (content is { CanRead: true } && (entry.Kind == ArchiveEntryKind.Directory || (entry.Kind == ArchiveEntryKind.File && entry.Size == 0)))
+        {
+            byte[] probe = new byte[1];
+            int extra = async ? await content.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content.Read(probe, 0, 1);
+            if (extra > 0)
+            {
+                throw new ArgumentException(
+                    entry.Kind == ArchiveEntryKind.Directory
+                        ? $"'{entry.Name}' is a directory, which has no content."
+                        : $"The content of '{entry.Name}' is longer than the entry's size of 0.",
+                    nameof(entry));
+            }
+        }
+
         try
         {
             long size = linkBytes?.Length ?? (entry.Kind == ArchiveEntryKind.File ? entry.Size : 0);
@@ -213,7 +229,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         return new FileRecord
         {
             Name = nameBytes,
-            CTime = FileTime(entry.ChangeTime),
+            CTime = FileTime(entry is SevenZipEntry { CreationTime: { } created } ? created : entry.ChangeTime),
             ATime = FileTime(entry.AccessTime),
             MTime = FileTime(entry.ModifiedTime),
             Attributes = attrib,
@@ -830,8 +846,10 @@ public sealed class SevenZipWriter : ArchiveWriter
                 w.Bytes([0x04, 0x01, 0x09]);
                 break;
             case SevenZipMethod.Zstd:
-                w.Byte(0x03);
-                w.Bytes([0xF7, 0x11, 0x01]);
+                w.Byte(0x24);
+                w.Bytes([0x04, 0xF7, 0x11, 0x01]);
+                w.Number(5);
+                w.Bytes(f.CompressorProperties);
                 break;
             case SevenZipMethod.Ppmd:
                 w.Byte(0x23);

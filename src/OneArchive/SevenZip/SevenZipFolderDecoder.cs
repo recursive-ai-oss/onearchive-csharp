@@ -224,7 +224,7 @@ internal static class SevenZipFolderDecoder
 
     private static bool IsSupported(SevenZipCoder c) =>
         c.NumInStreams == 1 && c.NumOutStreams == 1 &&
-        (c.MethodId is SevenZipFormat.MethodCopy or SevenZipFormat.MethodDeflate or SevenZipFormat.MethodDeflate64 or SevenZipFormat.MethodBZip2 or SevenZipFormat.MethodZstd
+        (c.MethodId is SevenZipFormat.MethodCopy or SevenZipFormat.MethodDeflate or SevenZipFormat.MethodDeflate64 or SevenZipFormat.MethodBZip2 or SevenZipFormat.MethodZstd or SevenZipFormat.MethodZstdShort
             or SevenZipFormat.MethodLzma or SevenZipFormat.MethodLzma2 or SevenZipFormat.MethodDelta or SevenZipFormat.MethodAes or SevenZipFormat.MethodPpmd ||
          IsBranchFilter(c.MethodId));
 
@@ -236,7 +236,7 @@ internal static class SevenZipFolderDecoder
         new(SevenZipFormat.Name, errorOffset, $"{expected} in the properties of the {SevenZipFormat.MethodName(c.MethodId)} coder");
 
     // Methods.txt: 00 Copy, 04 01 08 Deflate, 04 02 02 BZip2, 03 01 01 LZMA, 21 LZMA2, 03 Delta, the branch filters, and
-    // F7 11 01 Zstandard. A coder's output is cut to the size the header gives, so the decoders run without an output limit
+    // 04 F7 11 01 Zstandard (F7 11 01 from releases up to 1.2.2). A coder's output is cut to the size the header gives, so the decoders run without an output limit
     // of their own.
     private static Stream Decode(SevenZipCoder c, Stream[] inputs, ArchiveLimits limits, SevenZipReaderOptions options, SevenZipKeyCache keys, long unpackSize, long errorOffset)
     {
@@ -278,6 +278,7 @@ internal static class SevenZipFolderDecoder
             case SevenZipFormat.MethodBZip2:
                 return Codec(CodecId.BZip2, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
             case SevenZipFormat.MethodZstd:
+            case SevenZipFormat.MethodZstdShort:
                 return Codec(CodecId.Zstd, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
             case SevenZipFormat.MethodPpmd:
                 return Codec(CodecId.Ppmd, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
