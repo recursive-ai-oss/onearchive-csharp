@@ -31,6 +31,7 @@ public sealed class ZstdStream : Stream
     private int _inputStart;
     private int _inputEnd;
     private bool _innerEnded;
+    private long _padding;
     private bool _sawFrame;
 
     /// <summary>Creates a stream that decompresses <paramref name="stream"/>.</summary>
@@ -75,6 +76,9 @@ public sealed class ZstdStream : Stream
 
     /// <summary>The size of the buffer that holds compressed bytes before they are written to the inner stream in write mode.</summary>
     public const int OutputBufferSize = 64 * 1024;
+
+    /// <summary>Set by the archive readers: zero bytes after the last frame are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get; init; }
 
     /// <inheritdoc />
     public override bool CanRead => _input is not null;
@@ -311,6 +315,13 @@ public sealed class ZstdStream : Stream
         written = 0;
         while (true)
         {
+            if (_padding > 0 || (AllowZeroPadding && _sawFrame && _inputStart < _inputEnd && input[_inputStart] == 0 && _decoder.IsAtFrameBoundary))
+            {
+                _padding = ZeroPadding.Skip(input.AsSpan(_inputStart, _inputEnd - _inputStart), _padding, "zstd", _decoder.TotalConsumed);
+                _inputStart = _inputEnd;
+                return written > 0 || _innerEnded;
+            }
+
             if (_innerEnded && _inputStart == _inputEnd && _decoder.IsAtFrameBoundary)
             {
                 if (!_sawFrame)

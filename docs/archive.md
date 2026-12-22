@@ -139,8 +139,18 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 Tar adds (`TarReaderOptions`): `MaxExtendedHeaderSize` 1 MiB (one pax or long-name record block, checked before it is
 buffered) and `MaxSparseRegions` 100,000.
 
-For a compressed archive the whole decompressed stream is metered, and after the last entry the rest of the stream is read
-so that the codec's own checks (Zstandard content checksum, truncation) run.
+For a compressed archive the whole decompressed stream is metered. When a reader that `Archive` opened reaches the end of
+the entries (the next entry is null), it reads the rest of the compressed stream, so that the compression format verifies its
+check values and reports a truncated stream; a failure throws a `CompressionException` naming the format. This applies to
+`OpenReader`, `Entries` and `EnumerateEntries`, sync and async. Content returned before the end has not been verified yet, and
+stopping early skips the check. `Archive.Extract` always reads to the end. A `TarReader` constructed directly over your own
+decompression stream stops at the tar end marker; read that stream to its end to run its checks.
+
+Some archivers pad piped output with zero bytes to a whole record (`bsdtar -czf - ... > a.tar.gz` pads to 10240 bytes).
+A compressed archive opened by `Archive` may therefore be followed by any number of zero bytes after its last gzip member,
+Zstandard or LZ4 frame, bzip2 stream or lzip member; any non-zero byte after the data is an error. xz keeps the rule of its
+format: stream padding is zero bytes in multiples of four. The check values of every member are verified. The codecs' own
+one-shot methods and streams do not skip padding.
 
 ### Large archives
 

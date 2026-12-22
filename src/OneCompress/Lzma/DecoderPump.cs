@@ -24,6 +24,7 @@ internal sealed class DecoderPump<T> : IDisposable
     private bool _sawData;
     private bool _streamDone;
     private bool _finished;
+    private long _padding;
     private long _offset;
 
     public DecoderPump(Stream stream, T decoder, string format, bool singleStream, bool allowTrailing, bool leaveOpen)
@@ -44,6 +45,9 @@ internal sealed class DecoderPump<T> : IDisposable
     }
 
     public bool IsOpen => _input is not null;
+
+    /// <summary>Set by the archive readers: zero bytes after the last member are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get; set; }
 
     public int Read(Span<byte> buffer)
     {
@@ -128,6 +132,13 @@ internal sealed class DecoderPump<T> : IDisposable
                 }
 
                 return false;
+            }
+
+            if (_padding > 0 || (AllowZeroPadding && _sawData && _start < _end && input[_start] == 0 && _decoder.IsAtFrameBoundary))
+            {
+                _padding += ZeroPadding.Skip(input.AsSpan(_start, _end - _start), 0, _format, _offset + _start);
+                _start = _end;
+                return written > 0 || _innerEnded;
             }
 
             if (_innerEnded && _start == _end && _decoder.IsAtFrameBoundary)

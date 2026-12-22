@@ -29,6 +29,7 @@ public sealed class BZip2Stream : Stream
     private int _inputStart;
     private int _inputEnd;
     private bool _innerEnded;
+    private long _padding;
     private bool _sawStream;
     private bool _finished;
 
@@ -72,6 +73,9 @@ public sealed class BZip2Stream : Stream
         _leaveOpen = leaveOpen;
         _input = ArrayPool<byte>.Shared.Rent(InputBufferSize);
     }
+
+    /// <summary>Set by the archive readers: zero bytes after the last stream are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get; init; }
 
     /// <inheritdoc />
     public override bool CanRead => _input is not null && _encoder is null;
@@ -289,6 +293,13 @@ public sealed class BZip2Stream : Stream
             if (_finished)
             {
                 return true;
+            }
+
+            if (_padding > 0 || (AllowZeroPadding && _sawStream && _inputStart < _inputEnd && input[_inputStart] == 0 && _decoder.IsAtFrameBoundary))
+            {
+                _padding = ZeroPadding.Skip(input.AsSpan(_inputStart, _inputEnd - _inputStart), _padding, "bzip2", _decoder.TotalConsumed);
+                _inputStart = _inputEnd;
+                return written > 0 || _innerEnded;
             }
 
             if (_innerEnded && _inputStart == _inputEnd && _decoder.IsAtFrameBoundary)

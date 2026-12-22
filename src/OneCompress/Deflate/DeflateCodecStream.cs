@@ -27,6 +27,7 @@ public sealed class DeflateCodecStream : Stream
     private int _inputStart;
     private int _inputEnd;
     private bool _innerEnded;
+    private long _padding;
     private bool _sawUnit;
     private bool _finished;
 
@@ -54,6 +55,9 @@ public sealed class DeflateCodecStream : Stream
 
     /// <summary>Gets the header of the gzip member being read (see <see cref="DeflateDecoder.CurrentGZipHeader"/>).</summary>
     public GZipHeader CurrentGZipHeader => _decoder.CurrentGZipHeader;
+
+    /// <summary>Set by the archive readers: zero bytes after the last gzip member are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get; init; }
 
     /// <inheritdoc />
     public override bool CanRead => _input is not null;
@@ -159,6 +163,13 @@ public sealed class DeflateCodecStream : Stream
             if (_finished)
             {
                 return true;
+            }
+
+            if (_padding > 0 || (AllowZeroPadding && _sawUnit && _inputStart < _inputEnd && input[_inputStart] == 0 && _decoder.IsAtFrameBoundary))
+            {
+                _padding = ZeroPadding.Skip(input.AsSpan(_inputStart, _inputEnd - _inputStart), _padding, FormatName, _decoder.TotalConsumed);
+                _inputStart = _inputEnd;
+                return written > 0 || _innerEnded;
             }
 
             if (_innerEnded && _inputStart == _inputEnd && _decoder.IsAtFrameBoundary)

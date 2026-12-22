@@ -56,6 +56,9 @@ public sealed class LzipStream : Stream
         _pump = new DecoderPump<LzipDecoder>(stream, new LzipDecoder(options), "lzip", singleStream: false, options.AllowTrailingData, leaveOpen);
     }
 
+    /// <summary>Set by the archive readers: zero bytes after the last member are padding, not an error.</summary>
+    internal bool AllowZeroPadding { get => _pump.AllowZeroPadding; init => _pump.AllowZeroPadding = value; }
+
     /// <inheritdoc />
     public override bool CanRead => _pump.IsOpen;
 
