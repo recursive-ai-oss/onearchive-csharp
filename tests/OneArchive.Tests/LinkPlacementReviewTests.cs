@@ -447,6 +447,11 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             Assert.Equal("ok", Extract(box.Target, archive, new() { AllowWriteThroughSymlinks = through, Existing = existing }));
             Assert.Equal("body", File.ReadAllText(box.In("F/Versions/A/Lib")));
 
+            foreach (string link in new[] { "F/Lib", "F/bin/tool", "F/Versions/Current", "loop", "gone" })
+            {
+                Assert.NotNull(new FileInfo(box.In(link)).LinkTarget);
+            }
+
             // Windows cannot open a link whose stored target is written with '/'.
             if (!OperatingSystem.IsWindows())
             {
@@ -673,11 +678,19 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             }
 
             string before = box.Snapshot();
+            HashSet<string> linksBefore = Links(box.Target);
+            byte[] bytes = tar.End();
+            if (r.Next(5) == 0)
+            {
+                // Stop in the middle: the archive ends early.
+                bytes = bytes[..(r.Next(1, bytes.Length / 512) * 512)];
+            }
+
             string outcome;
             string Describe() => $"seed {seed} round {round}: {log} through={options.AllowWriteThroughSymlinks} symlinks={options.Symlinks} existing={options.Existing}";
             try
             {
-                outcome = Extract(box.Target, tar.End(), options);
+                outcome = Extract(box.Target, bytes, options, async: round % 2 == 0);
             }
             catch (Exception e)
             {
@@ -686,6 +699,17 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
 
             outcomes[outcome] = outcomes.GetValueOrDefault(outcome) + 1;
             Assert.True(before == box.Snapshot(), Describe() + " changed something outside");
+            if (options.Symlinks == LinkPolicy.Safe && !OperatingSystem.IsWindows())
+            {
+                string root = Resolve(box.Target)!;
+                foreach (string made_ in Links(box.Target).Except(linksBefore))
+                {
+                    string path = made_[..made_.IndexOf('\n', StringComparison.Ordinal)];
+                    string? real = Resolve(path);
+                    Assert.True(real is null || real == root || real.StartsWith(root + "/", StringComparison.Ordinal), $"{Describe()} made {path}, which reaches {real}");
+                }
+            }
+
             if (options.Symlinks == LinkPolicy.Safe && !linksAlreadyThere && !OperatingSystem.IsWindows())
             {
                 List<string> leading = LinksLeadingOut(box.Target);
@@ -696,7 +720,294 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         output.WriteLine(string.Join(", ", outcomes.Select(p => $"{p.Key}={p.Value}")));
     }
 
+    // Every link under a directory, as "path newline target".
+    private static HashSet<string> Links(string directory)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>([directory]);
+        while (pending.TryPop(out string? d))
+        {
+            string[] entries;
+            try
+            {
+                entries = Directory.GetFileSystemEntries(d);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            foreach (string path in entries)
+            {
+                if (new FileInfo(path).LinkTarget is { } target)
+                {
+                    found.Add(path + "\n" + target);
+                }
+                else if (Directory.Exists(path))
+                {
+                    pending.Push(path);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    // ---- the look at links after the last entry ----
+
+    [Theory]
+    [InlineData("end", false)]
+    [InlineData("end", true)]
+    [InlineData("refused", false)]
+    [InlineData("refused", true)]
+    [InlineData("truncated", false)]
+    [InlineData("truncated", true)]
+    [InlineData("filter", false)]
+    [InlineData("cancel", false)]
+    [InlineData("cancel", true)]
+    [InlineData("total-size", true)]
+    public void StrayLinksAreRemovedHoweverTheRunEndsAndNothingElseIs(string ending, bool async)
+    {
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
+        using var box = new Box();
+        Directory.CreateDirectory(box.In("sub"));
+        Directory.CreateSymbolicLink(box.In("sub/ext"), box.Outside);
+        File.WriteAllText(box.In("keep"), "keep");
+        File.CreateSymbolicLink(box.In("old"), box.Outside);
+        E[] entries =
+        [
+            Sym("x", "y/ext"), Sym("x2", "y/ext/f"), Sym("x3", "x"), Sym("good", "keep"),
+            Sym("over", "y/ext"), File_("over", "file"), Sym("y", "sub"),
+            ending == "refused" ? File_("../no", "x") : File_("last", new string('z', 4000)),
+        ];
+        byte[] archive = Build("tar", entries);
+        if (ending == "truncated")
+        {
+            // Cut inside the data of the last file.
+            archive = archive[..(Array.LastIndexOf(archive, (byte)'z') - 1000)];
+        }
+
+        using var cancel = new CancellationTokenSource();
+        var options = new ArchiveExtractOptions
+        {
+            Existing = ExistingFilePolicy.Overwrite,
+            Limits = ending == "total-size" ? new ArchiveLimits { MaxTotalSize = 100 } : new ArchiveLimits(),
+            Filter = e =>
+            {
+                if (e.Name == "last" && ending == "filter")
+                {
+                    throw new InvalidOperationException("stop");
+                }
+
+                if (e.Name == "last" && ending == "cancel")
+                {
+                    cancel.Cancel();
+                }
+
+                return true;
+            },
+        };
+        string before = box.Snapshot();
+        Exception? thrown = Record.Exception(() =>
+        {
+            if (async)
+            {
+                Archive.ExtractAsync(new MemoryStream(archive), box.Target, options, cancel.Token).AsTask().GetAwaiter().GetResult();
+            }
+            else
+            {
+                Archive.Extract(new MemoryStream(archive), box.Target, options, cancel.Token);
+            }
+        });
+
+        output.WriteLine($"{ending}: {thrown?.GetType().Name} {(thrown as ArchiveSafetyException)?.Rule}");
+        Assert.NotNull(thrown);
+        Assert.Equal(before, box.Snapshot());
+        foreach (string gone in new[] { "x", "x2" })
+        {
+            Assert.Null(new FileInfo(box.In(gone)).LinkTarget);
+        }
+
+        Assert.NotNull(new FileInfo(box.In("good")).LinkTarget);
+        Assert.NotNull(new FileInfo(box.In("old")).LinkTarget);
+        Assert.NotNull(new FileInfo(box.In("sub/ext")).LinkTarget);
+        Assert.Equal("keep", File.ReadAllText(box.In("keep")));
+        Assert.Equal("file", File.ReadAllText(box.In("over")));
+    }
+
+    // ---- remembered destinations ----
+
+    // A link is followed, then replaced (directly, under another case, or by a hard link's copy) and followed again.
+    [Theory]
+    [InlineData("symlink")]
+    [InlineData("other-case")]
+    [InlineData("hard link")]
+    [InlineData("file")]
+    [InlineData("middle of a chain")]
+    public void AReplacedLinkIsNotFollowedFromMemory(string how)
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        bool insensitive = Directory.Exists(box.Target.ToUpperInvariant());
+        Assert.SkipUnless(how != "other-case" || insensitive, "a case-insensitive file system");
+        var entries = new List<E> { Dir("one"), Dir("two"), File_("two/seed", "seed"), Sym("m", "one"), Sym("l", "m"), File_("l/first", "1") };
+        entries.Add(how switch
+        {
+            "symlink" => Sym("l", "two"),
+            "other-case" => Sym("L", "two"),
+            "hard link" => Hard("l", "two/seed"),
+            "file" => File_("l", "now a file"),
+            _ => Sym("m", "two"),
+        });
+        entries.Add(File_("l/second", "2"));
+        string before = box.Snapshot();
+        string outcome = Extract(box.Target, Build("tar", [.. entries]), new() { AllowWriteThroughSymlinks = true, Existing = ExistingFilePolicy.Overwrite });
+        Assert.Equal(before, box.Snapshot());
+        Assert.True(File.Exists(box.In("one/first")));
+        if (how is "hard link" or "file")
+        {
+            Assert.Equal("existing-file", outcome);
+        }
+        else
+        {
+            Assert.Equal("ok", outcome);
+            Assert.True(File.Exists(box.In("two/second")));
+            Assert.False(File.Exists(box.In("one/second")));
+        }
+    }
+
+    // ---- ordinary trees with many links stay under the bound ----
+
+    [Fact]
+    public void ManyOrdinaryLinksStayUnderTheBound()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        var entries = new List<E> { Dir("usr/lib/x86_64-linux-gnu"), Dir("usr/bin"), Sym("lib", "usr/lib"), Sym("bin", "usr/bin") };
+        for (int i = 0; i < 3000; i++)
+        {
+            string n = i.ToString(CultureInfo.InvariantCulture);
+            entries.Add(Sym($"lib/x86_64-linux-gnu/l{n}.so", $"l{n}.so.1"));
+            entries.Add(Sym($"lib/x86_64-linux-gnu/l{n}.so.1", $"l{n}.so.1.0"));
+            entries.Add(File_($"lib/x86_64-linux-gnu/l{n}.so.1.0", "so"));
+            entries.Add(Sym($"bin/t{n}", $"../lib/x86_64-linux-gnu/l{n}.so"));
+            entries.Add(Sym($"F{n}.framework/Lib", "Versions/Current/Lib"));
+            entries.Add(File_($"F{n}.framework/Versions/A/Lib", "body"));
+            entries.Add(Sym($"F{n}.framework/Versions/Current", "A"));
+            entries.Add(File_($"F{n}.framework/Versions/Current/Info", "info"));
+        }
+
+        // A chain of thirty links, then many files written through its head with a link made between each.
+        for (int i = 0; i < 30; i++)
+        {
+            entries.Add(Sym($"c{i}", i == 29 ? "usr/lib" : $"c{i + 1}"));
+        }
+
+        for (int i = 0; i < 2000; i++)
+        {
+            string n = i.ToString(CultureInfo.InvariantCulture);
+            entries.Add(Sym("n" + n, "c0"));
+            entries.Add(File_("c0/g" + n, "g"));
+        }
+
+        var clock = Stopwatch.StartNew();
+        string outcome = Extract(box.Target, Build("tar", [.. entries]), new() { AllowWriteThroughSymlinks = true });
+        output.WriteLine($"{outcome}: {entries.Count} entries in {clock.ElapsedMilliseconds} ms");
+        Assert.Equal("ok", outcome);
+    }
+
     // ---- cost ----
+
+    // Each link of a chain appends a long run of names that lead nowhere. The system refuses such a path at once, and
+    // following it here has to stay cheap as well, however few steps it counts.
+    [Theory]
+    [InlineData(20)]
+    public void ChainsThatAppendLongTailsStayCheap(int follows)
+    {
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
+        follows = int.TryParse(Environment.GetEnvironmentVariable("ONEARCHIVE_PLACEMENT_FOLLOWS"), CultureInfo.InvariantCulture, out int asked) ? asked : follows;
+        using var box = new Box();
+        // The longest target differs between file systems.
+        int names = 2000;
+        while (!CanStore(box, "l" + string.Concat(Enumerable.Repeat("/a", names))))
+        {
+            names /= 2;
+        }
+        string tail = string.Concat(Enumerable.Repeat("/a", names - 3));
+        var entries = new List<E>();
+        for (int i = 0; i < 127; i++)
+        {
+            entries.Add(Sym($"l{i}", $"l{i + 1}{tail}"));
+        }
+
+        for (int i = 0; i < follows; i++)
+        {
+            entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), "l0"));
+        }
+
+        byte[] archive = Build("pax", [.. entries]);
+        long allocated = GC.GetTotalAllocatedBytes();
+        var clock = Stopwatch.StartNew();
+        string before = box.Snapshot();
+        string outcome = Extract(box.Target, archive, null);
+        allocated = GC.GetTotalAllocatedBytes() - allocated;
+        output.WriteLine($"{names} names a link; {outcome}: {entries.Count} entries, {archive.Length} bytes of tar, {clock.ElapsedMilliseconds} ms, {allocated >> 20} MiB allocated");
+        Assert.Equal(before, box.Snapshot());
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5) && allocated < 256L << 20, $"{outcome} took {clock.ElapsedMilliseconds} ms and {allocated >> 20} MiB for {entries.Count} entries");
+    }
+
+    private static bool CanStore(Box box, string target)
+    {
+        string probe = Path.Combine(box.Outside, "probe");
+        try
+        {
+            File.CreateSymbolicLink(probe, target);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+
+        File.Delete(probe);
+        return true;
+    }
+
+    // The most that entries can buy: padding raises the bound, then links spend it on long paths.
+    [Fact]
+    public void TheBoundOnFollowingLinksKeepsTheWorstCaseShort()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        string one = new('d', 8);
+        const int Depth = 60;
+        string down = string.Concat(Enumerable.Repeat(one + "/", Depth));
+        string up = string.Concat(Enumerable.Repeat("../", Depth));
+        var entries = new List<E> { Dir(down.TrimEnd('/')) };
+        for (int i = 0; i < 40; i++)
+        {
+            entries.Add(Sym($"{down}l{i}", $"{up}{down}l{i + 1}"));
+        }
+
+        // Entries that make nothing but count towards the bound.
+        while (entries.Count < 90_000)
+        {
+            entries.Add(Dir("."));
+        }
+
+        for (int i = 0; entries.Count < 100_000; i++)
+        {
+            entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), down + "l0"));
+        }
+
+        byte[] archive = Build("pax", [.. entries]);
+        var clock = Stopwatch.StartNew();
+        string outcome = Extract(box.Target, archive, null);
+        output.WriteLine($"{outcome}: {entries.Count} entries in {clock.ElapsedMilliseconds} ms");
+        Assert.Equal("CompressionLimitException", outcome);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(120), $"took {clock.Elapsed}");
+    }
+
+    // ---- cost of ordinary chains ----
 
     [Fact]
     public void LongChainsOfLinksDoNotHang()
