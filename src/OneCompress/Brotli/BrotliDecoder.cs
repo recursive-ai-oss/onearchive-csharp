@@ -28,6 +28,7 @@ public sealed partial class BrotliDecoder
 
     private readonly long _maxWindowSize;
     private readonly long _maxOutputSize;
+    private readonly bool _allowTrailingData;
 
     private bool _failed;
 
@@ -51,6 +52,8 @@ public sealed partial class BrotliDecoder
     public BrotliDecoder(BrotliDecompressionOptions? options = null)
     {
         options ??= BrotliDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
+        _allowTrailingData = options.AllowTrailingData;
         _maxWindowSize = options.MaxWindowSize;
         _maxOutputSize = options.MaxOutputSize;
         ResetState();
@@ -109,7 +112,8 @@ public sealed partial class BrotliDecoder
     /// <see cref="OperationStatus.NeedMoreData"/> has taken all of them.</param>
     /// <param name="written">The number of bytes written to <paramref name="destination"/>. Always set.</param>
     /// <returns>
-    /// <see cref="OperationStatus.Done"/> when the stream is complete (bytes after it are not consumed); <see cref="OperationStatus.DestinationTooSmall"/>
+    /// <see cref="OperationStatus.Done"/> when the stream is complete (bytes after it are not consumed, and unless
+    /// <see cref="BrotliDecompressionOptions.AllowTrailingData"/> is set, offering them in a further call throws); <see cref="OperationStatus.DestinationTooSmall"/>
     /// when more output is waiting; <see cref="OperationStatus.NeedMoreData"/> when the stream is not complete and all input was used.
     /// </returns>
     /// <exception cref="CompressionFormatException">The data is not a valid brotli stream. <see cref="CompressionFormatException.Offset"/>
@@ -127,6 +131,12 @@ public sealed partial class BrotliDecoder
 
         if (_phase == Phase.Done)
         {
+            if (!_allowTrailingData && !source.IsEmpty)
+            {
+                _failed = true;
+                throw TrailingData();
+            }
+
             return OperationStatus.Done;
         }
 
@@ -139,6 +149,13 @@ public sealed partial class BrotliDecoder
             written = _written;
             consumed = srcOff;
             _totalClaimed += srcOff;
+
+            // Bytes past the end that an earlier call took cannot be left for the caller to find.
+            if (status == OperationStatus.Done && _trailingLost && !_allowTrailingData)
+            {
+                throw TrailingData();
+            }
+
             return status;
         }
         catch
@@ -150,6 +167,8 @@ public sealed partial class BrotliDecoder
             throw;
         }
     }
+
+    private CompressionFormatException TrailingData() => new(FormatName, _totalClaimed, "the end of the input after the last meta-block");
 
     private OperationStatus DecompressCore(ReadOnlySpan<byte> source, Span<byte> dest, ref int srcOff)
     {

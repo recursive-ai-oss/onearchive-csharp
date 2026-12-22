@@ -129,4 +129,24 @@ public class BrotliHostileInputTests
             }
         }
     }
+
+    [Fact]
+    public void BytesOfferedAfterTheEndAreRefusedByTheDecoder()
+    {
+        byte[] stream = BR.Compress("hello"u8);
+        byte[] junk = [.. stream, 1, 2, 3];
+        byte[] output = new byte[64];
+
+        var decoder = new BrotliDecoder();
+        Assert.Equal(System.Buffers.OperationStatus.Done, decoder.Decompress(junk, output, out int consumed, out _));
+        Assert.Equal(stream.Length, consumed);
+        Assert.Equal(System.Buffers.OperationStatus.Done, decoder.Decompress([], output, out _, out _));
+        var error = Assert.Throws<CompressionFormatException>(() => decoder.Decompress(junk.AsSpan(consumed), output, out _, out _));
+        Assert.Equal(stream.Length, error.Offset);
+
+        var lenient = new BrotliDecoder(new BrotliDecompressionOptions { AllowTrailingData = true });
+        lenient.Decompress(junk, output, out consumed, out _);
+        Assert.Equal(System.Buffers.OperationStatus.Done, lenient.Decompress(junk.AsSpan(consumed), output, out int taken, out _));
+        Assert.Equal(0, taken);
+    }
 }
