@@ -81,6 +81,9 @@ the mapping is by number.
 - A position with fewer than `Nice` bytes of input after it is searched but not inserted into the binary tree: its comparisons are cut
   short by the end of the data, bytes that agree up to the cut would be treated as equal for ever, and a flush followed by more
   input could then make the tree report matches that are not there. (The hash chain finder has no ordering to break and inserts them.)
+- The public `DeflateBinaryTreeMatchFinder.FindMatches` also reports what the walk cannot reach: positions too near the end of the
+  data to be in the tree are compared one by one, a candidate exactly one window back is compared where the walk would end, and a
+  `maxLength` below the nice length limits only what is reported. The encoders do not use these, so they do not affect their output.
 - The optimal parser closes a block when the sequence buffer is within one run (16384 entries) of its nominal capacity of 65536
   entries, whatever size the buffer really has, so a one-call encoder (whose buffers are sized to the input) and a streaming one
   agree.

@@ -78,7 +78,7 @@ public ref struct DeflateBitReader
         }
         else
         {
-            while (_count <= 56 && _position < _source.Length)
+            while (_count < 56 && _position < _source.Length)
             {
                 _bits |= (ulong)_source[_position++] << _count;
                 _count += 8;
