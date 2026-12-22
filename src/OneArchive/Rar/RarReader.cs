@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.ExceptionServices;
 using RecursiveAI.OneArchive.Internal;
 using RecursiveAI.OneCompress;
 using RecursiveAI.OneCompress.Checksums;
@@ -52,6 +53,9 @@ public sealed class RarReader : ArchiveReader
     private Stream? _wrapper;        // a prefixed wrapper over the current volume's stream, when a signature search read ahead
     private Stream? _volumeStream;   // the current volume's stream as given
     private ForwardCursor _cursor = null!;
+
+    // Set when a volume could not be opened: the reader has no position to go on from, so it repeats that error.
+    private ExceptionDispatchInfo? _failure;
     private long _sfxOffset;
     private int _volume;
     private bool _started;
@@ -109,6 +113,11 @@ public sealed class RarReader : ArchiveReader
         {
             ThrowIfDisposed();
             Internal.Sync.Result(EnsureStartedAsync(false, default));
+            if (_header is null)
+            {
+                _failure!.Throw();
+            }
+
             return _header!;
         }
     }
@@ -163,6 +172,7 @@ public sealed class RarReader : ArchiveReader
     /// <inheritdoc />
     protected override async ValueTask<ArchiveEntry?> ReadNextEntryAsync(bool async, CancellationToken cancellationToken)
     {
+        _failure?.Throw();
         await EnsureStartedAsync(async, cancellationToken).ConfigureAwait(false);
         await SkipEntryAsync(async, cancellationToken).ConfigureAwait(false);
         _generation++;
@@ -228,7 +238,15 @@ public sealed class RarReader : ArchiveReader
         }
 
         _started = true;
-        await OpenVolumeAsync(_firstStream, 0, async, ct).ConfigureAwait(false);
+        try
+        {
+            await OpenVolumeAsync(_firstStream, 0, async, ct).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _failure = ExceptionDispatchInfo.Capture(e);
+            throw;
+        }
     }
 
     // Positions the cursor on the signature of a volume, then reads the main archive header (and, in the first volume, the comment).
@@ -344,7 +362,8 @@ public sealed class RarReader : ArchiveReader
 
         if (found < 0)
         {
-            throw new CompressionFormatException(Name, 0, "the RAR 5 signature (52 61 72 21 1A 07 01 00) at the start of the file or within a self-extracting module", total < limit);
+            throw new CompressionFormatException(Name, 0, "the RAR 5 signature (52 61 72 21 1A 07 01 00) at the start of the file or within a self-extracting module",
+                total < 8 && Rar5Signature.StartsWith(buffer.AsSpan(0, total)));
         }
 
         _sfxOffset = found;
@@ -882,7 +901,7 @@ public sealed class RarReader : ArchiveReader
             PackedSize = dataSize,
             SizeIsUnknown = unknownSize,
             Crc32 = continues ? null : ff.Crc,
-            Blake2sp = continues || ff.Hash is null ? null : new ReadOnlyMemory<byte>(ff.Hash),
+            Blake2sp = continues || ff.Hash is null ? (ReadOnlyMemory<byte>?)null : new ReadOnlyMemory<byte>(ff.Hash),
             CreationTime = ff.CTime,
             Redirection = ff.Redirection,
             RedirectionTargetIsDirectory = ff.RedirectionIsDirectory,
@@ -968,6 +987,8 @@ public sealed class RarReader : ArchiveReader
         {
             throw new InvalidOperationException("The entry stream is no longer valid: the reader moved to another entry or was disposed.");
         }
+
+        _failure?.Throw();
 
         RarEntry entry = _entry!;
         while (true)
@@ -1140,9 +1161,10 @@ public sealed class RarReader : ArchiveReader
         {
             await OpenVolumeAsync(stream, next, async, ct).ConfigureAwait(false);
         }
-        catch
+        catch (Exception e)
         {
             stream.Dispose();
+            _failure = ExceptionDispatchInfo.Capture(e);
             throw;
         }
     }

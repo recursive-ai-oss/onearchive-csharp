@@ -75,3 +75,6 @@ volume other than the first is `ArchiveUnsupportedException`.
 
 Shared `ArchiveLimits`: entry count, name and link-target length, path depth, total declared size (checked from the header, before data is read; an unpacked size of 2^62 on a
 compressed entry is a limit error, 2^63 or more a format error). Header size is bounded by the format (2 MiB); no allocation depends on a data size.
+
+A volume that cannot be opened (not supplied streams aside: a wrong, out-of-order or damaged one) ends the reader: later calls
+repeat that error. A file without the signature is truncated only if it is a shorter prefix of the signature.
