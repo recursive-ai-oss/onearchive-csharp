@@ -64,6 +64,11 @@ public sealed partial class ZipReader : ArchiveReader
     private long _unknownTotal;
     private bool _forwardRaw;
     private long _rawTotal;
+    private bool _drained;
+
+    // Set by Archive for a zip inside a compressed stream: at the end of the entries the rest of the stream is read, so
+    // that the compression format verifies its check values and reports a truncated stream.
+    internal bool DrainAtEnd { get; init; }
 
     /// <summary>Creates a reader over <paramref name="stream"/>, starting at its current position.</summary>
     /// <param name="stream">A readable stream of zip data. If it can seek, the central directory is used.</param>
@@ -339,7 +344,19 @@ public sealed partial class ZipReader : ArchiveReader
             }
         }
 
-        return await ReadNextForwardAsync(async, cancellationToken).ConfigureAwait(false);
+        ArchiveEntry? next = await ReadNextForwardAsync(async, cancellationToken).ConfigureAwait(false);
+        if (next is null && DrainAtEnd && !_drained)
+        {
+            // A call that was cancelled part way resumes on the next one.
+            byte[] scratch = new byte[8192];
+            while ((async ? await _stream.ReadAsync(scratch, cancellationToken).ConfigureAwait(false) : _stream.Read(scratch, 0, scratch.Length)) != 0)
+            {
+            }
+
+            _drained = true;
+        }
+
+        return next;
     }
 
     // ---- entries from the central directory ----
@@ -415,7 +432,9 @@ public sealed partial class ZipReader : ArchiveReader
             ? System.Text.Encoding.UTF8.GetString(e.Slice(22, commentLen))
             : ZipFormat.DecodeName(e.Slice(22, commentLen), 0, default, _options.LegacyNameEncoding);
 
-        bool sentinel = disk == ZipFormat.Max16 || dirDisk == ZipFormat.Max16 || entriesOnDisk == ZipFormat.Max16 || total == ZipFormat.Max16
+        // An entry count of 0xFFFF alone is not a marker: without a zip64 record it is a count (65535 entries, or more that
+        // wrapped), and the directory's records are counted against it below.
+        bool sentinel = disk == ZipFormat.Max16 || dirDisk == ZipFormat.Max16
             || dirSize == ZipFormat.Max32 || dirOffset == ZipFormat.Max32;
         long dirEnd = endPos;
         bool zip64 = false;
@@ -503,16 +522,17 @@ public sealed partial class ZipReader : ArchiveReader
         }
 
         long dirStart = (long)dirOffset + adjust;
+        var shape = new DirectoryShape(total, dirStart, (long)dirSize, dirEnd, zip64);
         if (_options.LazyDirectory)
         {
-            await StartLazyDirectoryAsync(total, dirStart, (long)dirSize, adjust, async, ct).ConfigureAwait(false);
+            await StartLazyDirectoryAsync(shape, adjust, endPos, async, ct).ConfigureAwait(false);
             return;
         }
 
         var raws = new List<Rec>((int)total);
         using (var buf = new ZipInputBuffer(_stream, _origin, dirStart))
         {
-            for (ulong i = 0; i < total; i++)
+            for (ulong i = 0; await HasRecordAsync(buf, i, shape, endPos, async, ct).ConfigureAwait(false); i++)
             {
                 if (buf.Offset - dirStart > (long)dirSize - ZipFormat.CentralHeaderSize)
                 {
@@ -523,9 +543,121 @@ public sealed partial class ZipReader : ArchiveReader
             }
         }
 
+        long first = dirStart;
+        foreach (Rec r in raws)
+        {
+            first = Math.Min(first, r.LocalOffset);
+        }
+
+        await CheckEndRecordNotInsideAnEntryAsync(first, endPos, async, ct).ConfigureAwait(false);
         BuildEntries(raws, dirStart);
         await ResolveLinksAsync(async, ct).ConfigureAwait(false);
     }
+
+    // Where the end record says the directory is and how many records it holds.
+    private readonly record struct DirectoryShape(ulong Declared, long Start, long Size, long End, bool Zip64);
+
+    // Whether the directory holds a record number index (from 0). The end record's count does not stop the reading: a count
+    // that is too low would hide entries. Without zip64 the count has 16 bits and wraps in archives of more than 65535
+    // entries, so further records are read and their number has to agree with it modulo 65536.
+    private async ValueTask<bool> HasRecordAsync(ZipInputBuffer buf, ulong index, DirectoryShape shape, long endPos, bool async, CancellationToken ct)
+    {
+        if (index < shape.Declared)
+        {
+            return true;
+        }
+
+        bool more = buf.Offset <= shape.End - 4 && await buf.EnsureAsync(4, async, ct).ConfigureAwait(false)
+            && BinaryPrimitives.ReadUInt32LittleEndian(buf.Span) == ZipFormat.CentralSignature;
+        if (more ? shape.Zip64 || buf.Offset >= shape.Start + shape.Size : ((index - shape.Declared) & ZipFormat.Max16) != 0)
+        {
+            throw ZipFormat.Bad(endPos, $"an end record whose entry count ({shape.Declared}) is the number of records in the central directory");
+        }
+
+        if (more && index >= (ulong)Limits.MaxEntryCount)
+        {
+            throw new CompressionLimitException(ZipFormat.Name, nameof(ArchiveLimits.MaxEntryCount), Limits.MaxEntryCount, (long)index + 1);
+        }
+
+        return more;
+    }
+
+    // An archive cut before its central directory can still end in the end record of a zip stored inside it, which reads as
+    // that inner archive with other data in front. Data in front of an archive (a self-extractor stub) is allowed, but not an
+    // entry whose data reaches over the end record: then the record is that entry's content, not the archive's.
+    private async ValueTask CheckEndRecordNotInsideAnEntryAsync(long first, long endPos, bool async, CancellationToken ct)
+    {
+        if (first <= 0)
+        {
+            return;
+        }
+
+        using var buf = new ZipInputBuffer(_stream, _origin, 0);
+        long open = -1; // a header whose data length follows its data, with no signature seen since
+        while (buf.Offset < first)
+        {
+            if (!await buf.EnsureAsync(4, async, ct).ConfigureAwait(false))
+            {
+                break;
+            }
+
+            int at = buf.Span.IndexOf((byte)'P');
+            if (at != 0)
+            {
+                buf.Consume(at < 0 ? buf.Available : at);
+                continue;
+            }
+
+            uint signature = BinaryPrimitives.ReadUInt32LittleEndian(buf.Span);
+            if (signature is ZipFormat.DescriptorSignature or ZipFormat.CentralSignature or ZipFormat.EndSignature)
+            {
+                open = -1;
+            }
+            else if (signature == ZipFormat.LocalSignature && await buf.EnsureAsync(ZipFormat.LocalHeaderSize, async, ct).ConfigureAwait(false))
+            {
+                open = -1;
+                long header = buf.Offset;
+                ReadOnlySpan<byte> h = buf.Span;
+                ushort version = BinaryPrimitives.ReadUInt16LittleEndian(h[4..]);
+                ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(h[6..]);
+                ushort method = BinaryPrimitives.ReadUInt16LittleEndian(h[8..]);
+                ulong comp = BinaryPrimitives.ReadUInt32LittleEndian(h[18..]);
+                int nameLen = BinaryPrimitives.ReadUInt16LittleEndian(h[26..]);
+                int extraLen = BinaryPrimitives.ReadUInt16LittleEndian(h[28..]);
+                long data = header + ZipFormat.LocalHeaderSize + nameLen + extraLen;
+                if (version <= 99 && (flags & 0xC780) == 0 && KnownMethod(method) && nameLen is > 0 and <= MaxCandidateName && data <= first)
+                {
+                    int need = ZipFormat.LocalHeaderSize + nameLen + extraLen;
+                    if (comp == ZipFormat.Max32 && need <= ZipInputBuffer.Size && await buf.EnsureAsync(need, async, ct).ConfigureAwait(false))
+                    {
+                        // APPNOTE 4.5.3: a local header's zip64 field holds the size, then the compressed size.
+                        var fields = ZipFormat.ParseExtra(buf.Span.Slice(ZipFormat.LocalHeaderSize + nameLen, extraLen), header);
+                        ReadOnlySpan<byte> z = ZipFormat.Find(fields, ZipFormat.ExtraZip64);
+                        comp = z.Length >= 16 ? BinaryPrimitives.ReadUInt64LittleEndian(z[8..]) : 0;
+                    }
+
+                    if (comp == 0 && (flags & ZipFormat.FlagDescriptor) != 0)
+                    {
+                        open = header;
+                    }
+                    else if (comp >= (ulong)(endPos + ZipFormat.EndRecordSize - data))
+                    {
+                        throw InnerEndRecord(endPos, header);
+                    }
+                }
+            }
+
+            buf.Consume(1);
+        }
+
+        if (open >= 0)
+        {
+            throw InnerEndRecord(endPos, open);
+        }
+    }
+
+    private static CompressionFormatException InnerEndRecord(long endPos, long header) =>
+        ZipFormat.Bad(endPos, $"the archive's own end record: the one found lies inside the data of the entry at offset {header} (a stored zip, in an archive that lost its central directory)", truncated: true);
 
     private async ValueTask<Rec> ReadDirectoryRecordAsync(ZipInputBuffer buf, long adjust, long dirStart, bool async, CancellationToken ct, bool decode = true)
     {
@@ -645,7 +777,7 @@ public sealed partial class ZipReader : ArchiveReader
         r.Modified = ZipFormat.FromDos(dosDate, dosTime);
         ZipFormat.ReadTimes(r.Extra, ref r.Modified, ref r.Accessed, ref r.Changed);
         r.Name = ZipFormat.DecodeName(name, r.Flags, ZipFormat.Find(r.Extra, ZipFormat.ExtraUnicodePath), _options.LegacyNameEncoding);
-        r.Comment = ZipFormat.DecodeName(comment, r.Flags, default, _options.LegacyNameEncoding);
+        r.Comment = ZipFormat.DecodeName(comment, r.Flags, ZipFormat.Find(r.Extra, ZipFormat.ExtraUnicodeComment), _options.LegacyNameEncoding);
         return r;
     }
 
