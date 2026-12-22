@@ -1151,14 +1151,13 @@ public sealed class RarReader : ArchiveReader
         }
 
         CloseCurrentVolume();
-        if (!stream.CanRead)
-        {
-            stream.Dispose();
-            throw new ArgumentException($"The stream for volume {next + 1} must be readable.");
-        }
-
         try
         {
+            if (!stream.CanRead)
+            {
+                throw new ArgumentException($"The stream for volume {next + 1} must be readable.");
+            }
+
             await OpenVolumeAsync(stream, next, async, ct).ConfigureAwait(false);
         }
         catch (Exception e)

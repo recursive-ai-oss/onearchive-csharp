@@ -319,7 +319,7 @@ public sealed class TarReader : ArchiveReader
                 type = (byte)'0';
             }
 
-            attached |= type != (byte)'g';
+            attached |= type is not ((byte)'g' or (byte)'V');
             switch (type)
             {
                 case (byte)'x':
