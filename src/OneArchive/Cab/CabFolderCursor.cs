@@ -7,8 +7,8 @@ namespace RecursiveAI.OneArchive.Cab;
 
 /// <summary>
 /// The cabinet checksum of [MS-CAB] 3.1: the XOR of the little-endian 32-bit words, the last partial word read backwards. A data block's
-/// checksum covers its data, then cbData and cbUncomp; the data reserve is not part of it (the specification's "header area" is those
-/// four bytes, which a reference extractor confirms with reserve areas present).
+/// checksum covers its data, then cbData, cbUncomp and the data reserve ([MS-CAB] 2.4). Some tools leave the reserve out, so
+/// either form is accepted.
 /// </summary>
 internal static class CabChecksum
 {
@@ -163,8 +163,9 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
         ReadAt(dataAt, data.AsSpan(0, compressedLength));
         if (verify && csum != 0)
         {
-            uint computed = CabChecksum.Compute(h.Slice(4, 4), CabChecksum.Compute(data.AsSpan(0, compressedLength), 0));
-            if (computed != csum)
+            uint dataSum = CabChecksum.Compute(data.AsSpan(0, compressedLength), 0);
+            uint computed = CabChecksum.Compute(h[4..], dataSum);
+            if (computed != csum && (header.DataReserveSize == 0 || CabChecksum.Compute(h.Slice(4, 4), dataSum) != csum))
             {
                 throw Bad(at, $"checksum {csum:X8} for data block {_block} of folder {folder.Index}; the data gives {computed:X8}");
             }

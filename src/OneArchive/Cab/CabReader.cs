@@ -40,6 +40,7 @@ public sealed class CabReader : ArchiveReader
     private CabHeader _header = new();
     private CabFolder[] _folders = [];
     private List<CabEntry> _items = [];
+    private long[] _repeated = [];
     private int _next;
     private CabFolderCursor? _seq;
     private int _seqFolder = -1;
@@ -213,6 +214,11 @@ public sealed class CabReader : ArchiveReader
             return false;
         }
 
+        if (_repeated[entry.Index] > Limits.MaxTotalSize)
+        {
+            throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, _repeated[entry.Index], runningTotal: true);
+        }
+
         CabFolder folder = _folders[entry.FolderIndex];
         switch (folder.Compression)
         {
@@ -233,6 +239,44 @@ public sealed class CabReader : ArchiveReader
         }
 
         return true;
+    }
+
+    // A folder can only be decoded from its start, so files listed out of order make a reader decode the same data again, and a
+    // small cabinet could ask for that once per file. What reading the files in table order would decode twice is added up
+    // here, per file, and held to MaxTotalSize. It is a property of the cabinet, so the order a caller opens entries in does
+    // not change which of them are refused.
+    private void MeasureRepeatedDecoding()
+    {
+        _repeated = new long[_items.Count];
+        long[] decoded = new long[_folders.Length];
+        long repeated = 0;
+        int folder = -1;
+        long position = 0;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            CabEntry e = _items[i];
+            if (e.Continuation == CabContinuation.None && e.Size > 0)
+            {
+                long offset = e.FolderOffset;
+                bool restart = e.FolderIndex != folder || offset < position;
+                folder = e.FolderIndex;
+                if (restart)
+                {
+                    position = 0;
+                    if (decoded[folder] > 0)
+                    {
+                        // The first block again, and something for every block read on the way: blocks may be tiny.
+                        repeated += Math.Min(MaxBlockUncompressed, decoded[folder]) + (1024 * Math.Min(offset + 1, _folders[folder].BlockCount));
+                    }
+                }
+
+                repeated += Math.Max(0, Math.Min(offset, decoded[folder]) - position);
+                position = offset + e.Size;
+                decoded[folder] = Math.Max(decoded[folder], position);
+            }
+
+            _repeated[i] = repeated;
+        }
     }
 
     private CabFolderCursor NewCursor(int folder) => new(_stream, _origin, _length, _header, _folders[folder], _options.VerifyChecksum, _meter);
@@ -262,6 +306,7 @@ public sealed class CabReader : ArchiveReader
         }
 
         Load();
+        MeasureRepeatedDecoding();
         _loaded = true;
     }
 

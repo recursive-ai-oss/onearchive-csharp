@@ -323,4 +323,113 @@ public class CabHostileTests
         using var t = new TempDir();
         Assert.Throws<ArchiveUnsupportedException>(() => Archive.Extract(new MemoryStream(b.Build()), t.Combine("out")));
     }
+
+    // A stored folder of equal files, listed from the last to the first.
+    private static byte[] Backwards(int count, int size, bool reverse)
+    {
+        var b = new CabTestBuilder();
+        var f = new CabTestBuilder.FolderSpec { Method = CabTestBuilder.Method.None };
+        for (int i = 0; i < count; i++)
+        {
+            f.Files.Add(new CabTestBuilder.FileSpec { Name = $"f{i:D4}", Data = TestData.Mixed(size, i) });
+        }
+
+        b.Folders.Add(f);
+        byte[] cab = b.Build();
+        if (reverse)
+        {
+            // CFFILE: cbFile (4), uoffFolderStart (4), ten more bytes, then the name.
+            int at = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(cab.AsSpan(16));
+            for (int i = 0; i < count; i++, at += 16 + 6)
+            {
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cab.AsSpan(at + 4), (uint)((count - 1 - i) * size));
+            }
+        }
+
+        return cab;
+    }
+
+    private sealed class CountingSource(byte[] data) : MemoryStream(data)
+    {
+        public long BytesRead { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count) => Count(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => Count(base.Read(buffer));
+
+        private int Count(int n)
+        {
+            BytesRead += n;
+            return n;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FilesListedBackwardsCostABoundedAmountOfDecoding(bool randomAccess)
+    {
+        const int Count = 200;
+        const int Size = 1000;
+        var options = new CabReaderOptions { Limits = new ArchiveLimits { MaxTotalSize = 1 << 20 } };
+        var source = new CountingSource(Backwards(Count, Size, reverse: true));
+        using (var listing = new CabReader(new MemoryStream(source.ToArray()), options))
+        {
+            // Listing decodes nothing and succeeds.
+            int listed = 0;
+            while (listing.GetNextEntry() is not null)
+            {
+                listed++;
+            }
+
+            Assert.Equal(Count, listed);
+        }
+
+        // Reading stops where the repeated work passes the limit.
+        using var r = new CabReader(source, options);
+        int read = 0;
+        var error = Assert.Throws<CompressionLimitException>(() =>
+        {
+            while (r.GetNextEntry() is { } e)
+            {
+                using Stream s = randomAccess ? r.OpenEntryStream(e) : r.OpenEntryStream();
+                s.CopyTo(Stream.Null);
+                read++;
+            }
+        });
+        Assert.Equal("MaxTotalSize", error.LimitName);
+        Assert.InRange(read, 1, Count / 2);
+        Assert.InRange(source.BytesRead, 1, 2L << 20);
+
+        // The same files in order repeat nothing.
+        using var ordered = new CabReader(new MemoryStream(Backwards(Count, Size, reverse: false)), options);
+        while (ordered.GetNextEntry() is not null)
+        {
+            using Stream s = ordered.OpenEntryStream();
+            s.CopyTo(Stream.Null);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void EitherChecksumOfABlockWithAReserveIsAccepted(int variant)
+    {
+        var b = new CabTestBuilder { DataReserveSize = 5, DataReserveFill = [1, 2, 3, 4, 5], ChecksumVariant = variant };
+        var f = new CabTestBuilder.FolderSpec { Method = CabTestBuilder.Method.Mszip };
+        f.Files.Add(new CabTestBuilder.FileSpec { Name = "a.txt", Data = TestData.Mixed(70_000, 1, true) });
+        b.Folders.Add(f);
+        byte[] cab = b.Build();
+        using var r = new CabReader(new MemoryStream(cab));
+        Assert.NotNull(r.GetNextEntry());
+        using var content = new MemoryStream();
+        r.OpenEntryStream().CopyTo(content);
+        Assert.Equal(f.Files[0].Data, content.ToArray());
+
+        // A byte of the data still has to match.
+        cab[^1] ^= 1;
+        using var damaged = new CabReader(new MemoryStream(cab));
+        damaged.GetNextEntry();
+        Assert.Throws<CompressionFormatException>(() => damaged.OpenEntryStream().CopyTo(Stream.Null));
+    }
 }
