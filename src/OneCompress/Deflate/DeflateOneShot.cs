@@ -63,7 +63,9 @@ internal static class DeflateOneShot
                         throw new CompressionLimitException(name, nameof(DeflateDecompressionOptions.MaxOutputSize), Array.MaxLength, (long)written + 1);
                     }
 
-                    Array.Resize(ref output, (int)Math.Min((long)output.Length * 2, Array.MaxLength));
+                    // The first buffer is empty when the limit is zero, and doubling alone would never grow it: the decoder needs
+                    // a byte of room to see the limit being passed.
+                    Array.Resize(ref output, (int)Math.Clamp((long)output.Length * 2, 1, Array.MaxLength));
                     break;
             }
         }
