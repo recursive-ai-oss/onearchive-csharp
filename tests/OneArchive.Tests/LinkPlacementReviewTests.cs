@@ -876,6 +876,219 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         }
     }
 
+    // ---- what one counted step can cost ----
+
+    private static int Setting(string name, int otherwise) =>
+        int.TryParse(Environment.GetEnvironmentVariable(name), CultureInfo.InvariantCulture, out int n) ? n : otherwise;
+
+    private void Timed(string what, Box box, byte[] archive, ArchiveExtractOptions? options, int seconds)
+    {
+        string before = box.Snapshot();
+        long allocated = GC.GetTotalAllocatedBytes();
+        var clock = Stopwatch.StartNew();
+        string outcome = Extract(box.Target, archive, options);
+        long ms = clock.ElapsedMilliseconds;
+        allocated = GC.GetTotalAllocatedBytes() - allocated;
+        output.WriteLine($"cost {what}: {outcome}, {archive.Length >> 10} KiB of tar, {ms} ms, {allocated >> 20} MiB allocated, {Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MiB peak");
+        Assert.Equal(before, box.Snapshot());
+        Assert.True(ms < seconds * 1000L, $"{what}: {outcome} took {ms} ms");
+    }
+
+    // Links deep in a tree whose targets climb to the top and walk all the way down again, with default options.
+    [Theory]
+    [InlineData(8)]
+    [InlineData(60)]
+    public void WalkingDeepRealDirectoriesStaysCheap(int nameLength)
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        string one = new('d', nameLength);
+        const int Depth = 60;
+        string down = string.Join('/', Enumerable.Repeat(one, Depth));
+        string climbAndReturn = string.Concat(Enumerable.Repeat("../", Depth)) + down;
+        Assert.SkipUnless(CanStore(box, climbAndReturn), "a link target this long");
+        int total = Setting("ONEARCHIVE_PLACEMENT_ENTRIES", 8000);
+        var entries = new List<E> { Dir(down) };
+        while (entries.Count < total * 3 / 4)
+        {
+            entries.Add(Dir("."));
+        }
+
+        for (int i = 0; entries.Count < total; i++)
+        {
+            entries.Add(Sym($"{down}/m{i}", climbAndReturn));
+        }
+
+        Timed($"deep names of {nameLength}, {total} entries", box, Build("pax", [.. entries]), null, 120);
+    }
+
+    // A tree much deeper than one name may be, as write-through extractions can build and as may already be there.
+    [Fact]
+    public void WalkingAVeryDeepTreeStaysCheap()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        int depth = ((OperatingSystem.IsMacOS() ? 960 : 3900) - box.Target.Length) / 2;
+        string down = string.Join('/', Enumerable.Repeat("a", depth));
+        Directory.CreateDirectory(box.In(down));
+        int length = down.Length;
+        while (!CanStore(box, down[..length]))
+        {
+            length = (length / 2) | 1;
+        }
+
+        string target = down[..length];
+        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", 150);
+        var entries = new List<E>();
+        for (int i = 0; i < total; i++)
+        {
+            entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), target));
+        }
+
+        Timed($"depth {(length + 1) / 2}, {total} links", box, Build("pax", [.. entries]), null, 120);
+    }
+
+    // The same very deep tree, built by the archive alone through links, which write-through allows.
+    [Fact]
+    public void ADeepTreeBuiltThroughLinksStaysCheapToWalk()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        static string Chain(int n) => string.Join('/', Enumerable.Repeat("a", n));
+        int limit = ((OperatingSystem.IsMacOS() ? 960 : 3900) - box.Target.Length) / 2;
+        int depth = 63;
+        var entries = new List<E> { Dir(Chain(depth)) };
+        for (int k = 0; depth + 62 <= limit && CanStore(box, Chain(depth + 62)); k++)
+        {
+            entries.Add(Sym($"s{k}", Chain(depth)));
+            entries.Add(Dir($"s{k}/{Chain(62)}"));
+            depth += 62;
+        }
+
+        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", 150);
+        for (int i = 0; i < total; i++)
+        {
+            entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), Chain(depth)));
+        }
+
+        Timed($"built depth {depth}, {total} links", box, Build("pax", [.. entries]), new() { AllowWriteThroughSymlinks = true }, 120);
+    }
+
+    [Theory]
+    [InlineData("n")]
+    [InlineData("\u20ac")]
+    public void ManyDistinctLongNamesStayCheap(string letter)
+    {
+        Assert.SkipUnless(TestLinks.CanCreate, "symbolic links");
+        using var box = new Box();
+
+        // The longest component most file systems take is 255 bytes.
+        string name = string.Concat(Enumerable.Repeat(letter, 240 / Encoding.UTF8.GetByteCount(letter)));
+        var entries = new List<E>();
+        for (int i = 0; i < 4000; i++)
+        {
+            entries.Add(Sym($"m{i}", $"{i}{name}/{name}/{name}"));
+        }
+
+        string outcomeProbe = $"{name}/{name}/{name}";
+        Assert.SkipUnless(CanStore(box, outcomeProbe), "a link target this long");
+        Timed($"4000 long names of {letter}", box, Build("pax", [.. entries]), null, 60);
+    }
+
+    // Links averaging more components than an entry's share, in numbers ordinary trees do not reach.
+    [Fact]
+    public void ThousandsOfDeepRelativeLinksStillExtract()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        string deep = string.Join('/', Enumerable.Range(0, 12).Select(i => "p" + i.ToString(CultureInfo.InvariantCulture)));
+        var entries = new List<E> { File_(deep + "/real", "body") };
+        for (int i = 0; i < 6000; i++)
+        {
+            entries.Add(Sym($"{deep}/l{i}", string.Concat(Enumerable.Repeat("../", 12)) + deep + "/real"));
+        }
+
+        Assert.Equal("ok", Extract(box.Target, Build("pax", [.. entries]), null));
+        Assert.Equal("body", File.ReadAllText(box.In(deep + "/l5999")));
+    }
+
+    // ---- names missing when a link is judged, and the length bound ----
+
+    [Theory]
+    [InlineData("later is a link")]
+    [InlineData("later is a directory")]
+    [InlineData("climbs out of a missing name")]
+    [InlineData("later chain")]
+    public void ANameMissingAtFirstIsLookedAtAgain(string how)
+    {
+        NeedsLinks();
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "links already there written with '/'");
+        using var box = new Box();
+        Directory.CreateDirectory(box.In("sub/inner"));
+        Directory.CreateSymbolicLink(box.In("sub/inner/ext"), box.Outside);
+        Directory.CreateSymbolicLink(box.In("p"), how == "climbs out of a missing name" ? "m/../sub/inner/ext" : "m/inner/ext");
+        E[] entries = how switch
+        {
+            "later is a link" => [Sym("x", "p/f"), Sym("m", "sub")],
+            "later is a directory" => [Sym("x", "p/f"), Dir("m/inner")],
+            "climbs out of a missing name" => [Sym("x", "p/f")],
+            _ => [Sym("x", "p/f"), Sym("m", "n"), Sym("n", "o"), Sym("o", "sub")],
+        };
+        string before = box.Snapshot();
+        string outcome = Extract(box.Target, Build("tar", entries), null);
+        Assert.Equal(before, box.Snapshot());
+        Assert.Equal(how == "later is a directory" ? "ok" : "link-escape", outcome);
+        if (how != "later is a directory")
+        {
+            Assert.Null(new FileInfo(box.In("x")).LinkTarget);
+        }
+        else
+        {
+            Assert.DoesNotContain(LinksLeadingOut(box.Target), l => l.StartsWith("x ", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void ATargetThatGrowsPastTheLengthBoundIsRefused()
+    {
+        NeedsLinks();
+        using var box = new Box();
+        string tail = string.Concat(Enumerable.Repeat(Path.DirectorySeparatorChar + new string('n', 200), 3));
+        var entries = new List<E>();
+        for (int i = 8; i > 0; i--)
+        {
+            entries.Add(Sym($"l{i}", i == 8 ? "end" : $"l{i + 1}{tail}"));
+        }
+
+        entries.Add(Sym("x", "l1"));
+        Assert.Equal("link-escape", Extract(box.Target, Build("pax", [.. entries]), null));
+        Assert.Null(new FileInfo(box.In("x")).LinkTarget);
+    }
+
+    [Fact]
+    public void DirectoryModesAppliedBeforeTheErrorStayInside()
+    {
+        NeedsLinks();
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "modes and links written with '/'");
+        using var box = new Box();
+        Directory.CreateDirectory(box.In("sub"));
+        Directory.CreateSymbolicLink(box.In("sub/ext"), box.Outside);
+        byte[] tar = new RawTar()
+            .Entry("d/", '5', mode: 0x1C0)
+            .Entry("y", '2', link: "d")
+            .Entry("y/", '5', mode: 0x140)
+            .Entry("x", '2', link: "z/ext")
+            .Entry("x/", '5', mode: 0x100)
+            .Entry("z", '2', link: "sub")
+            .End();
+        string before = box.Snapshot();
+        string outcome = Extract(box.Target, tar, new() { AllowWriteThroughSymlinks = true });
+        output.WriteLine(outcome);
+        Assert.Equal(before, box.Snapshot());
+        Assert.NotEqual("ok", outcome);
+        Assert.Null(new FileInfo(box.In("x")).LinkTarget);
+    }
+
     // ---- ordinary trees with many links stay under the bound ----
 
     [Fact]
