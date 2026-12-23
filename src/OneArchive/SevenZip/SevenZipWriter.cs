@@ -17,7 +17,8 @@ namespace RecursiveAI.OneArchive.SevenZip;
 /// cannot, the whole archive is built in memory and copied out by <see cref="ArchiveWriter.Finish()"/>.</para>
 /// <para>Files with content go into folders (solid: several files in one compression stream, up to the limits in
 /// <see cref="SevenZipWriterOptions"/>); directories and empty files only appear in the header. Symbolic links are
-/// files whose content is the UTF-8 target and whose attributes carry the Unix type. Documented in <c>docs/7z-writer.md</c>.</para>
+/// files whose content is the UTF-8 target and whose attributes carry the Unix type; a content stream passed with one
+/// must be empty or hold that target (UTF-8 or Latin-1), else <see cref="ArgumentException"/>. Documented in <c>docs/7z-writer.md</c>.</para>
 /// </remarks>
 public sealed class SevenZipWriter : ArchiveWriter
 {
@@ -160,6 +161,12 @@ public sealed class SevenZipWriter : ArchiveWriter
             }
         }
 
+        // A link's data is its target, taken from LinkTarget. Content that is not that same target would be lost.
+        if (content is { CanRead: true } && linkBytes is not null && !await IsTargetOrEmptyAsync(content, entry.LinkTarget!, linkBytes.Length, async, cancellationToken).ConfigureAwait(false))
+        {
+            throw new ArgumentException($"'{entry.Name}' is a symbolic link; its only content is the target given in LinkTarget.", nameof(content));
+        }
+
         try
         {
             long size = linkBytes?.Length ?? (entry.Kind == ArchiveEntryKind.File ? entry.Size : 0);
@@ -191,6 +198,25 @@ public sealed class SevenZipWriter : ArchiveWriter
             _failed = true;
             throw;
         }
+    }
+
+    // Another format's reader may hand over a link's target as its content, in UTF-8 or (in zip) Latin-1.
+    private static async ValueTask<bool> IsTargetOrEmptyAsync(Stream content, string target, int utf8Length, bool async, CancellationToken ct)
+    {
+        byte[] data = new byte[utf8Length + 1]; // no encoding of the target is longer than its UTF-8 form
+        int got = 0;
+        while (got < data.Length)
+        {
+            int n = async ? await content.ReadAsync(data.AsMemory(got), ct).ConfigureAwait(false) : content.Read(data, got, data.Length - got);
+            if (n <= 0)
+            {
+                break;
+            }
+
+            got += n;
+        }
+
+        return got == 0 || (got <= utf8Length && PathRules.DecodeName(data.AsSpan(0, got)) == target);
     }
 
     private static FileRecord Prepare(ArchiveEntry entry, out byte[]? linkBytes)

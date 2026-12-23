@@ -48,6 +48,26 @@ public class SevenZipWriterTests
     }
 
     [Fact]
+    public void ASymbolicLinkTakesNoContentButItsTarget()
+    {
+        var link = new ArchiveEntry { Name = "l", Kind = ArchiveEntryKind.Symlink, LinkTarget = "caf\u00e9" };
+        using var ms = new MemoryStream();
+        using (var w = new SevenZipWriter(ms, leaveOpen: true))
+        {
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(link, "other"u8.ToArray()));
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(link, "caf\u00e9, and more"u8.ToArray()));
+
+            // Nothing is lost when the content is the target itself, as another reader may hand it over (UTF-8 or Latin-1).
+            w.WriteEntry(link, System.Text.Encoding.UTF8.GetBytes("caf\u00e9"));
+            w.WriteEntry(new ArchiveEntry { Name = "m", Kind = ArchiveEntryKind.Symlink, LinkTarget = "caf\u00e9" }, System.Text.Encoding.Latin1.GetBytes("caf\u00e9"));
+            w.WriteEntry(new ArchiveEntry { Name = "n", Kind = ArchiveEntryKind.Symlink, LinkTarget = "t" }, Array.Empty<byte>());
+        }
+
+        using var r = new SevenZipReader(new MemoryStream(ms.ToArray()));
+        Assert.Equal(["caf\u00e9", "caf\u00e9", "t"], r.Items.Select(e => e.LinkTarget));
+    }
+
+    [Fact]
     public void CreationTimeIsWritten()
     {
         var created = new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.Zero);
