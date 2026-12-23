@@ -34,7 +34,10 @@ internal sealed class ZipInputBuffer : IDisposable
     /// <summary>Gets the archive offset of the first buffered byte.</summary>
     public long Offset => _fetchPos - (_end - _start);
 
-    public int Available => _end - _start;
+    /// <summary>Gets or sets an archive offset that reading stops at, as if the input ended there.</summary>
+    public long Fence { get; set; } = long.MaxValue;
+
+    public int Available => (int)Math.Clamp(Fence - Offset, 0, _end - _start);
 
     /// <summary>Gets a value indicating whether <see cref="SeekTo"/> works.</summary>
     public bool CanSeek => _seekable;
@@ -42,11 +45,19 @@ internal sealed class ZipInputBuffer : IDisposable
     /// <summary>Drops the buffered bytes and continues reading at <paramref name="offset"/> (an archive offset). Only for seekable sources.</summary>
     public void SeekTo(long offset)
     {
+        // _buf[0.._end] holds the bytes up to _fetchPos, consumed ones included: going back inside it reads nothing.
+        long behind = _fetchPos - offset;
+        if (behind >= 0 && behind <= _end)
+        {
+            _start = _end - (int)behind;
+            return;
+        }
+
         _start = _end = 0;
         _fetchPos = offset;
     }
 
-    public ReadOnlySpan<byte> Span => _buf.AsSpan(_start, _end - _start);
+    public ReadOnlySpan<byte> Span => _buf.AsSpan(_start, Available);
 
     public void Consume(int n) => _start += n;
 
@@ -54,11 +65,13 @@ internal sealed class ZipInputBuffer : IDisposable
     public async ValueTask<bool> FillAsync(bool async, CancellationToken ct)
     {
         byte[] buf = _buf ?? throw new ObjectDisposedException(nameof(ZipInputBuffer));
-        if (_start == _end)
+        if (_fetchPos >= Fence)
         {
-            _start = _end = 0;
+            return false;
         }
-        else if (_start > 0)
+
+        // Consumed bytes are dropped only when room runs short: SeekTo can go back to them until then.
+        if (_start > 0 && buf.Length - _end < buf.Length / 4)
         {
             Buffer.BlockCopy(buf, _start, buf, 0, _end - _start);
             _end -= _start;
@@ -587,6 +600,11 @@ internal sealed class ZipEntryStream : Stream
         ReadOnlySpan<byte> field = signed ? d[Math.Min(4, d.Length)..] : d;
         bool verified = _verify && field.Length >= 4 && field[..4].SequenceEqual(expected);
 
+        if (!verified && _verify && FindShiftedDescriptor(d, crc))
+        {
+            return AcceptBadDescriptor!(true, false, _input.Offset);
+        }
+
         // Without the whole CRC-32, only a cut explains the mismatch, and what is left of the field has to agree.
         if (!verified && !(truncated && field.Length < 4 && expected.StartsWith(field)))
         {
@@ -608,6 +626,25 @@ internal sealed class ZipEntryStream : Stream
     }
 
     /// <summary>Moves the input to the end of the entry without delivering its content.</summary>
+    // A byte lost from, added to or changed in the signature moves the fields or hides that they are signed. CRC-32 and
+    // both sizes agreeing a few bytes further on still identify the descriptor of this entry's content.
+    private bool FindShiftedDescriptor(ReadOnlySpan<byte> d, uint crc)
+    {
+        int size = _descriptorZip64 ? 8 : 4;
+        for (int p = 1; p <= 5 && p + 4 + (2 * size) <= d.Length; p++)
+        {
+            ReadOnlySpan<byte> f = d[p..];
+            ulong comp = size == 8 ? BinaryPrimitives.ReadUInt64LittleEndian(f[4..]) : BinaryPrimitives.ReadUInt32LittleEndian(f[4..]);
+            ulong length = size == 8 ? BinaryPrimitives.ReadUInt64LittleEndian(f[12..]) : BinaryPrimitives.ReadUInt32LittleEndian(f[8..]);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(f) == crc && comp == (ulong)(_consumed + _overhead) && length == (ulong)_produced)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public async ValueTask DrainAsync(bool async, CancellationToken ct)
     {
         if (_done)

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using RecursiveAI.OneArchive.Zip;
 using RecursiveAI.OneCompress;
 
@@ -235,6 +236,173 @@ public class ZipRecoveryTests
         byte[] zip = [.. stub, .. Build().Zip];
         using var reader = new ZipReader(new MemoryStream(zip), new ZipReaderOptions { LazyDirectory = lazy });
         Assert.Equal("a.txt", reader.GetNextEntry()!.Name);
+    }
+
+    private static byte[] FalseHeader(uint claimed)
+    {
+        var raw = new RawZip();
+        RawZip.Entry e = RawZip.Stored("junk", []);
+        e.DeclaredCompressed = claimed;
+        e.DeclaredSize = claimed;
+        raw.Add(e);
+        return raw.WithoutDirectory();
+    }
+
+    [Fact]
+    public void AFalseHeaderClaimingMoreThanTheLimitIsSkipped()
+    {
+        var (zip, _, b, _, dir) = Build(false);
+        byte[] junk = FalseHeader(0xF0000000);
+        var (got, damage) = Run(Splice(zip[..(int)dir], b.LocalOffset, junk), seekable: true);
+        AssertEntries(got, ("a.txt", s_a), ("b.txt", s_b), ("c.txt", s_c));
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.SkippedBytes && d.Offset == b.LocalOffset && d.Length == junk.Length);
+
+        // The entries behind it still count against the limit.
+        var limits = new ArchiveLimits { MaxTotalSize = s_a.Length + s_b.Length };
+        Assert.Throws<CompressionLimitException>(() => Run(Splice(zip[..(int)dir], b.LocalOffset, junk), seekable: true, Recover(limits)));
+    }
+
+    [Fact]
+    public void ACutEntryClaimingMoreThanTheLimitIsStillRefused()
+    {
+        byte[] zip = [.. FalseHeader(0xF0000000), .. s_a];
+        Assert.Throws<CompressionLimitException>(() => Run(zip, seekable: true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANameLengthReachingOverTheNextHeaderLosesOnlyItsOwnEntry(bool seekable)
+    {
+        var (zip, _, b, c, dir) = Build(false);
+        byte[] damaged = zip[..(int)dir];
+        BinaryPrimitives.WriteUInt16LittleEndian(damaged.AsSpan((int)b.LocalOffset + 26), (ushort)(c.LocalOffset - b.LocalOffset - 30 + 36));
+        var (got, damage) = Run(damaged, seekable);
+        AssertEntries(got, ("a.txt", s_a), ("c.txt", s_c));
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.SkippedBytes && d.Offset == b.LocalOffset && d.Length == c.LocalOffset - b.LocalOffset);
+    }
+
+    // The second entry's descriptor starts 16 bytes before the third header.
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(-1, false)]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void ADamagedDescriptorSignatureKeepsTheContent(int bytesAdded, bool seekable)
+    {
+        var (zip, _, _, c, dir) = Build(deflate: true, descriptor: true);
+        int at = (int)c.LocalOffset - 16;
+        byte[] head = bytesAdded switch { -1 => [], 1 => [0x50, 0x50], _ => [0x51] };
+        byte[] damaged = [.. zip.AsSpan(0, at), .. head, .. zip.AsSpan(at + 1, (int)dir - at - 1)];
+        var (got, damage) = Run(damaged, seekable);
+        AssertEntries(got, ("a.txt", s_a), ("b.txt", s_b), ("c.txt", s_c));
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.DamagedEntry && d.EntryName == "b.txt");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AZstandardDescriptorWithAWrongCompressedSizeKeepsTheContent(bool seekable)
+    {
+        var raw = new RawZip();
+        RawZip.Entry Zstandard(string name, byte[] data) => new() { Name = name, Method = 93, Data = RecursiveAI.OneCompress.Zstd.Zstd.Compress(data), Plain = data, Descriptor = true };
+        RawZip.Entry a = Zstandard("a.txt", s_a), b = Zstandard("b.txt", s_b), c = Zstandard("c.txt", s_c);
+        raw.Add(a).Add(b).Add(c);
+        byte[] zip = raw.WithoutDirectory();
+        zip[c.LocalOffset - 8] ^= 1;
+        var (got, damage) = Run(zip, seekable);
+        AssertEntries(got, ("a.txt", s_a), ("b.txt", s_b), ("c.txt", s_c));
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.DamagedEntry && d.EntryName == "b.txt");
+    }
+
+    // Every entry whose size is inflated makes the reader go back over the entries it covered. However much of that
+    // there is, the entries themselves are still found.
+    [Fact]
+    public void ManyInflatedSizesLoseNoEntry()
+    {
+        byte[] data = ZipTests.Text(100_000, 4);
+        var raw = new RawZip();
+        var names = new List<string>();
+        for (int i = 0; i < 12; i++)
+        {
+            RawZip.Entry e = RawZip.Stored($"{i}.bin", data);
+            if (i % 2 == 0)
+            {
+                e.DeclaredCompressed = e.DeclaredSize = data.Length + 400_000;
+            }
+
+            names.Add(e.Name);
+            raw.Add(e);
+        }
+
+        var (got, _) = Run(raw.WithoutDirectory(), seekable: true);
+        Assert.Equal(names, got.Select(g => g.Name));
+        Assert.All(got.Where((_, i) => i % 2 == 1), g => Assert.Equal(data, g.Data));
+    }
+
+    // A streamed entry's local header (flag bit 3, no sizes) with the name "a", followed by `data`, over and over.
+    private static byte[] Chain(byte method, byte[] data, int size, ushort nameLength = 1)
+    {
+        byte[] unit = new byte[31 + data.Length];
+        "PK\u0003\u0004"u8.CopyTo(unit);
+        unit[4] = 20;
+        unit[6] = 8;
+        unit[8] = method;
+        BinaryPrimitives.WriteUInt16LittleEndian(unit.AsSpan(26), nameLength);
+        unit[30] = (byte)'a';
+        data.CopyTo(unit, 31);
+        byte[] zip = new byte[size / unit.Length * unit.Length];
+        for (int i = 0; i < zip.Length; i += unit.Length)
+        {
+            unit.CopyTo(zip, i);
+        }
+
+        return zip;
+    }
+
+    // Each case is data in which one false entry after another would, unchecked, cover everything that follows.
+    [Theory]
+    [InlineData("stored", true)]
+    [InlineData("stored", false)]
+    [InlineData("deflate", true)]
+    [InlineData("deflate", false)]
+    [InlineData("zstd", true)]
+    [InlineData("zstd", false)]
+    [InlineData("long names", true)]
+    [InlineData("long names", false)]
+    public void WorkOnFalseStreamedHeadersGrowsWithTheFile(string kind, bool seekable)
+    {
+        foreach (int size in new[] { 256 * 1024, 1024 * 1024 })
+        {
+            byte[] zip = kind switch
+            {
+                "stored" => Chain(0, [0, 0, 0], size),
+                // A Deflate stored block, and a Zstandard skippable frame, that each span the next local header.
+                "deflate" => Chain(8, [0x00, 31, 0, 0xE0, 0xFF], size),
+                "zstd" => Chain(93, [0x50, 0x2A, 0x4D, 0x18, 31, 0, 0, 0], size),
+                _ => Chain(0, [0, 0, 0], size, nameLength: 60_000),
+            };
+            var source = new CountingStream(zip, seekable);
+            long output = 0;
+            byte[] buffer = new byte[64 * 1024];
+            using var reader = new ZipReader(source, Recover(new ArchiveLimits { MaxPathLength = 70_000 }));
+            while (reader.GetNextEntry() is not null)
+            {
+                try
+                {
+                    using Stream content = reader.OpenEntryStream();
+                    for (int n; (n = content.Read(buffer)) > 0;)
+                    {
+                        output += n;
+                    }
+                }
+                catch (Exception ex) when (ex is CompressionFormatException or ArchiveUnsupportedException)
+                {
+                }
+            }
+
+            Assert.InRange(source.BytesRead + reader.CompressedBytesConsumed + output, 1, (12L * zip.Length) + (1 << 20));
+        }
     }
 
     [Theory]
