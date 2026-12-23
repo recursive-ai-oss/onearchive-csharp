@@ -154,7 +154,9 @@ Other behaviour, fixed:
   `ExtractAsync` check the token after every read.
 - On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link. A link whose target is a
   directory when the extraction ends, early or not, is made a directory link, whether the target came before or after it.
-  A link to something that is not there stays a file link, even if a directory appears there later. A link is made a
+  A link to something that is not there stays a file link, even if a directory appears there later, and so does a
+  link whose target leads off the volume of the target directory (another drive, or a network share, possible only with
+  `Symlinks = Unsafe` or through a link already there): it is not looked up, so no other machine is contacted. A link is made a
   directory link with the target it has on disk at that moment, so it leads where it led when it was checked.
 - Races with other processes changing the target while it is extracted are not defended against.
 

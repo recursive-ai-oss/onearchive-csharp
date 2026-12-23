@@ -78,6 +78,32 @@ public class ExtractionAttackTests
         Assert.Equal("now", new FileInfo(link).LinkTarget);
     }
 
+    // Looking at a path on another machine contacts it, so a walk held to one root gives up before that.
+    [Fact]
+    public void AWalkHeldToOneRootDoesNotLeaveIt()
+    {
+        using var t = new TempDir();
+        string root = Path.GetPathRoot(t.Root)!;
+        string elsewhere = OperatingSystem.IsWindows() ? @"\\server.invalid\share\dir" : t.Root;
+        string held = OperatingSystem.IsWindows() ? root : "another root";
+        Assert.Null(Internal.PathRules.FollowLinks(root, elsewhere, long.MaxValue, Internal.PathRules.MaxResolvedLength, null, out long steps, out bool loop, held));
+        Assert.False(loop);
+        Assert.InRange(steps, 0, 16 + t.Root.Length);
+        Assert.NotNull(Internal.PathRules.FollowLinks(root, t.Root, long.MaxValue, Internal.PathRules.MaxResolvedLength, null, out _, out _, root));
+    }
+
+    [Fact]
+    public void ALinkOffTheVolumeStaysAFileLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "network shares are a Windows matter");
+        TestLinks.Require();
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("x", '2', link: @"\\server.invalid\share").Entry("y", '2', link: "x").End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"), new() { Symlinks = LinkPolicy.Unsafe });
+        Assert.False(File.GetAttributes(t.Combine("out/x")).HasFlag(FileAttributes.Directory));
+        Assert.False(File.GetAttributes(t.Combine("out/y")).HasFlag(FileAttributes.Directory));
+    }
+
     // A directory the run made is its own under any spelling of its name the file system takes.
     [Fact]
     public void ADirectoryMadeUnderOneSpellingGetsTheTimeOfItsEntryUnderAnother()

@@ -333,10 +333,10 @@ internal sealed class ArchiveExtractor
     private CompressionLimitException LinkStepsExceeded() => new(_format, LinkStepsLimit, LinkStepsAllowed, _linkSteps, runningTotal: true);
 
     // Follows a path within what is left of the budget. False when that ran out before there was an answer.
-    private bool TryFollow(string start, string path, out string? real, out bool loop)
+    private bool TryFollow(string start, string path, out string? real, out bool loop, string? onlyRoot = null)
     {
         long left = Math.Max(0, LinkStepsAllowed - _linkSteps);
-        real = Internal.PathRules.FollowLinks(start, path, left, _maxResolvedLength, _linkLeadsTo, out long steps, out loop);
+        real = Internal.PathRules.FollowLinks(start, path, left, _maxResolvedLength, _linkLeadsTo, out long steps, out loop, onlyRoot);
         _linkSteps += steps;
         return steps <= left;
     }
@@ -375,12 +375,17 @@ internal sealed class ArchiveExtractor
 
     // Makes anew, as a directory link, every link made that turns out to lead to a directory: the target may only have
     // been created after the link. The new link gets the target the old one has on disk now, so it leads where the old one
-    // led, which is what was checked. A link too costly to follow stays as it is.
+    // led, which is what was checked. A link too costly to follow stays as it is, and so does one that leads off the
+    // volume of the target directory: looking there could contact another machine.
     private void MarkDirectoryLinks()
     {
         LinkKindHook? hook = _options.LinkKinds;
         hook?.BeforeRemaking?.Invoke();
         _linkSteps = 0;
+
+        // What was remembered was followed anywhere.
+        _linkLeadsTo.Clear();
+        string volume = Path.GetPathRoot(_root)!;
         foreach (string path in _windowsLinks)
         {
             if (Internal.PathRules.ReadLink(path) is not { } target || (hook is null && IsDirectoryEntry(path)))
@@ -388,7 +393,7 @@ internal sealed class ArchiveExtractor
                 continue;
             }
 
-            if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _) && real is not null && Directory.Exists(real))
+            if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _, volume) && real is not null && Directory.Exists(real))
             {
                 Delete(path);
                 Directory.CreateSymbolicLink(path, target);
