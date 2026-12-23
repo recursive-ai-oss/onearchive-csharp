@@ -34,6 +34,11 @@ public class SevenZipThreadsTests
             Level = 1, JobSize = Job, Workers = workers, Filter = SevenZipFilter.Delta, Password = "secret", KeyDerivationPower = 4,
             RandomBytes = b => b.Fill(7),
         },
+        "short-dictionary" => new()
+        {
+            // The dictionary, not the job, limits the overlap here.
+            Level = 1, JobSize = Job, Workers = workers, Lzma = new LzmaOptions { Preset = 3, DictionarySize = 1 << 12 },
+        },
         "auto" => new() { Level = 1, JobSize = SevenZipWriterOptions.AutoJobSize, Workers = workers },
         _ => new() { Level = 1, Method = SevenZipMethod.Zstd, JobSize = 1 << 17, Workers = workers },
     };
@@ -63,6 +68,7 @@ public class SevenZipThreadsTests
     [InlineData("non-solid")]
     [InlineData("delta-aes")]
     [InlineData("auto")]
+    [InlineData("short-dictionary")]
     [InlineData("zstd")]
     public void BytesDoNotDependOnThreads(string shape)
     {
@@ -77,6 +83,8 @@ public class SevenZipThreadsTests
 
     [Theory]
     [InlineData("solid")]
+    [InlineData("short-dictionary")]
+    [InlineData("auto")]
     [InlineData("zstd")]
     [Trait("Category", "Interop")]
     public void SevenZipReadsTheJobs(string shape)
@@ -86,6 +94,11 @@ public class SevenZipThreadsTests
         using var tmp = new TempDir();
         string archive = tmp.Combine("a.7z");
         Dictionary<string, byte[]> files = Files();
+        if (shape == "auto")
+        {
+            files["several-jobs.txt"] = SevenZipFixtures.Repeat("the quick brown fox jumps\n", 400_000);
+        }
+
         File.WriteAllBytes(archive, SevenZipWriterTests.Write(Options(4, shape), files));
         string outDir = tmp.Combine("out");
         Tools.Run(Environment.GetEnvironmentVariable("ONEARCHIVE_7Z") ?? "7zz", ["x", $"-o{outDir}", archive]);
@@ -119,7 +132,7 @@ public class SevenZipThreadsTests
     [InlineData(SevenZipMethod.Zstd)]
     public void WorkersAloneTakesTheAutomaticSize(SevenZipMethod method)
     {
-        // Level 1 has an automatic LZMA2 job of 1 MiB and a Zstandard job of 2 MiB.
+        // Level 1 has an automatic LZMA2 job of 4 MiB and a Zstandard job of 2 MiB.
         var files = new Dictionary<string, byte[]> { ["a"] = SevenZipFixtures.Repeat("the quick brown fox jumps\n", 200_000) };
         byte[] Write(int job, int workers) =>
             SevenZipWriterTests.Write(new SevenZipWriterOptions { Method = method, Level = 1, JobSize = job, Workers = workers }, files);

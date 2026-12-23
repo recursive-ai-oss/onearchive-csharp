@@ -19,6 +19,8 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     private readonly LzmaEncoderSettings _settings;
     private readonly long _inputLength;
     private readonly int _jobSize;
+    private readonly int _overlap;
+    private readonly JobHistory _history;
     private readonly ParallelJobs<Lzma2JobWorker>? _jobs;
     private Lzma2Chunker? _chunker;
     private int _jobFill;
@@ -44,7 +46,9 @@ public sealed class Lzma2Encoder : IQueuedEncoder
         _inputLength = inputLength;
         _jobSize = LzmaJobs.ResolveSize(options.JobSize, options.Workers, _settings.DictionarySize, nameof(LzmaOptions.JobSize), nameof(LzmaOptions.Workers));
         DictionaryProperty = Lzma2Chunker.GetDictionaryProperty(_settings.DictionarySize);
-        int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers, _jobSize, _settings);
+        _overlap = LzmaJobs.Overlap(_jobSize, _settings.DictionarySize);
+        _history = new JobHistory(_overlap);
+        int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers, _jobSize, _settings, _overlap);
         if (threads > 1)
         {
             if (_settings.Lc + _settings.Lp > 4)
@@ -53,11 +57,11 @@ public sealed class Lzma2Encoder : IQueuedEncoder
             }
 
             _jobs = new ParallelJobs<Lzma2JobWorker>(
-                _jobSize, threads, length => new Lzma2JobWorker(NewChunker(length)), w => _queue.Write(w.Output.Pending), options.JobStarting);
+                _jobSize, threads, length => new Lzma2JobWorker(NewChunker(length)), w => _queue.Write(w.Output.Pending), options.JobStarting, _overlap);
         }
         else
         {
-            _chunker = NewChunker(_jobSize);
+            _chunker = NewChunker((int)Math.Min((long)_jobSize + _overlap, int.MaxValue));
         }
     }
 
@@ -74,16 +78,19 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 
     bool IQueuedEncoder.IsFailureReported => _jobs?.FailureReported ?? false;
 
-    // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job.
+    // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job and its
+    // overlap.
     private Lzma2Chunker NewChunker(int jobLength)
     {
         long hint = _inputLength;
+        long unit = (long)_jobSize + _overlap;
         if (_jobSize > 0)
         {
-            hint = hint < 0 ? jobLength : Math.Min(hint, _jobSize);
+            // The window has to take the overlap even if the announced length is too small.
+            hint = hint < 0 ? jobLength : Math.Max(Math.Min(hint, unit), _overlap);
         }
 
-        return new Lzma2Chunker(_settings, hint, _jobSize);
+        return new Lzma2Chunker(_settings, hint, unit);
     }
 
     // Stops jobs on other threads and drops what has not been written; later input is ignored.
@@ -119,7 +126,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     /// <returns><see cref="OperationStatus.Done"/> when all output was written; <see cref="OperationStatus.DestinationTooSmall"/> when more is waiting (call again).</returns>
     public OperationStatus Flush(Span<byte> destination, out int written)
     {
-        // With jobs, a flush ends the current job, and the next one starts with an empty dictionary.
+        // With jobs, a flush ends the current job, and the next one is counted from there.
         if (_jobSize > 0)
         {
             return EncodeLoop.Flush(this, destination, out written);
@@ -144,6 +151,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
         _chunker?.Reset();
         _jobFill = 0;
         _jobEnded = false;
+        _history.Clear();
         _abandoned = false;
         _queue.Clear();
         _finished = false;
@@ -174,11 +182,21 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 
         if (_jobEnded)
         {
-            _chunker!.Reset();
+            ReadOnlySpan<byte> history = _history.Next();
+            if (history.IsEmpty)
+            {
+                _chunker!.Reset();
+            }
+            else
+            {
+                _chunker!.Continue(history);
+            }
+
             _jobEnded = false;
         }
 
         int taken = _chunker!.Append(source[..room]);
+        _history.Add(source[..taken]);
         _jobFill += taken;
         return taken;
     }

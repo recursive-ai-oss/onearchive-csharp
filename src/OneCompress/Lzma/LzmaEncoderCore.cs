@@ -162,6 +162,22 @@ public sealed partial class LzmaEncoderCore
         ResetState();
     }
 
+    // Puts bytes that are already in the decoder's dictionary into the window of a freshly reset encoder, without coding them.
+    // The match finder records them as it would ahead of a flush: the last few wait until the bytes after them are there.
+    internal void Prime(ReadOnlySpan<byte> history)
+    {
+        if (Append(history) != history.Length)
+        {
+            throw new InvalidOperationException("The history does not fit the window.");
+        }
+
+        _pos = _bufEnd;
+        bool continues = InputContinues;
+        InputContinues = true;
+        AdvanceFinder(_pos);
+        InputContinues = continues;
+    }
+
     /// <summary>Resets the probabilities, the state machine and the repeated distances to their initial values, as a state reset in LZMA2 does. The range encoder is not touched.</summary>
     public void ResetState()
     {
