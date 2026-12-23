@@ -47,8 +47,9 @@ Archive.Create("backup.tar.zst").Add("assets/").Add("notes.txt", "docs/notes.txt
 `Archive.Create(path)` chooses the format and compression from the extension (`.tar`, `.tar.zst`/`.tzst`, `.tar.lz4`/`.tlz4`,
 `.tar.gz`/`.tgz`, `.tar.bz2`/`.tbz2`/`.tbz`, `.tar.xz`/`.txz`, `.tar.lz`/`.tlz`, `.zip`, `.cfb`, and `.gz`/`.bz2`/`.zst`/`.lz4`/`.xz`/`.lz` for one compressed file) unless `ArchiveCreateOptions.Format`/`Compression` say otherwise. An extension
 that names no writable format and no `Format` option is an `ArgumentException`. `Archive.Create(Stream)` defaults to
-uncompressed tar. `ArchiveCreateOptions.Xz` carries the xz options of `.tar.xz` and `.xz`: set `BlockSize`
-and `Workers` there to compress on several threads. 7z takes `JobSize` and `Workers` in `ArchiveCreateOptions.SevenZip`.
+uncompressed tar. `ArchiveCreateOptions.Xz` carries the xz options of `.tar.xz` and `.xz`: set `Workers`
+there to compress on several threads, which splits the data into blocks and costs a little size. 7z takes `Workers` in
+`ArchiveCreateOptions.SevenZip` the same way.
 
 ### Detection
 

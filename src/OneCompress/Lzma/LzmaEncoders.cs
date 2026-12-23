@@ -32,11 +32,11 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 
     /// <summary>Creates an encoder.</summary>
     /// <param name="options">The options; <see langword="null"/> for the defaults. <c>Lc + Lp</c> must be at most 4.
-    /// With <see cref="LzmaOptions.JobSize"/> set, the input is cut into jobs that <see cref="LzmaOptions.Workers"/> threads
-    /// compress; the output is the same for every number of threads and every way of splitting the input into calls.</param>
+    /// With <see cref="LzmaOptions.Workers"/> other than 1, or <see cref="LzmaOptions.JobSize"/> set, the input is cut into jobs
+    /// that the threads compress; the output is the same for every such number of threads and every way of splitting the input
+    /// into calls.</param>
     /// <param name="inputLength">The total input length when known, or -1. It only sizes memory.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option is out of range.</exception>
-    /// <exception cref="ArgumentException"><see cref="LzmaOptions.Workers"/> was set without <see cref="LzmaOptions.JobSize"/>.</exception>
     public Lzma2Encoder(LzmaOptions? options = null, long inputLength = -1)
     {
         options ??= LzmaOptions.Default;

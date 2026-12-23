@@ -49,7 +49,7 @@ internal sealed class ZstdArchiveCodec : ArchiveCodec
         int level = SevenZipLevels[options.Level];
         // Five bytes as other tools write them: a version (1.5), the level and two zeros. Some refuse a coder without them.
         setProperties([1, 5, (byte)level, 0, 0]);
-        var zstd = new ZstdCompressionOptions { Level = level, JobSize = options.JobSize, Workers = options.Workers };
+        var zstd = new ZstdCompressionOptions { Level = level, JobSize = options.EffectiveJobSize, Workers = options.Workers };
         return new ZstdStream(sink, zstd, leaveOpen: true);
     }
 }
@@ -247,10 +247,10 @@ internal sealed class LzmaArchiveCodec : ArchiveCodec
 
     public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold)
     {
-        if (method == SevenZipMethod.Lzma2 && options.JobSize != 0 && options.Workers != 1 && !OperatingSystem.IsBrowser())
+        if (method == SevenZipMethod.Lzma2 && options.Workers != 1 && !OperatingSystem.IsBrowser())
         {
             // Jobs on other threads size their own memory, so nothing needs to be held back to learn the folder's length.
-            var enc = new Lzma2Encoder(OptionsFor(options).With(jobSize: options.JobSize, workers: options.Workers), knownLength);
+            var enc = new Lzma2Encoder(OptionsFor(options).With(jobSize: options.EffectiveJobSize, workers: options.Workers), knownLength);
             setProperties([enc.DictionaryProperty]);
             return new EncodeStepStream(sink, enc.Compress, 0) { Abandon = enc.Abandon };
         }
@@ -260,9 +260,9 @@ internal sealed class LzmaArchiveCodec : ArchiveCodec
             return new DeferredCompressorStream(length =>
             {
                 var lzma = OptionsFor(options);
-                if (options.JobSize != 0)
+                if (options.EffectiveJobSize != 0)
                 {
-                    lzma = lzma.With(jobSize: options.JobSize);
+                    lzma = lzma.With(jobSize: options.EffectiveJobSize);
                 }
 
                 var enc = new Lzma2Encoder(lzma, knownLength >= 0 ? knownLength : length);

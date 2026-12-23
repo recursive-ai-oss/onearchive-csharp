@@ -116,10 +116,10 @@ public sealed class SevenZipWriter : ArchiveWriter
             throw new ArgumentException("For 7z, set SevenZipWriterOptions.JobSize and Workers, not LzmaOptions.JobSize and Workers.", nameof(options));
         }
 
-        LzmaJobs.CheckWorkers(options.Workers, options.JobSize, nameof(SevenZipWriterOptions.JobSize), nameof(SevenZipWriterOptions.Workers));
+        ArgumentOutOfRangeException.ThrowIfNegative(options.Workers, nameof(SevenZipWriterOptions.Workers));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.JobSize, SevenZipWriterOptions.AutoJobSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.JobSize, LzmaJobs.MaxJobSize);
-        if (options.JobSize != 0 && method is not (SevenZipMethod.Lzma2 or SevenZipMethod.Zstd))
+        if (options.EffectiveJobSize != 0 && method is not (SevenZipMethod.Lzma2 or SevenZipMethod.Zstd))
         {
             throw new ArgumentException(
                 $"JobSize and Workers work with the Lzma2 and Zstd methods; {(options.Level == 0 ? "level 0 stores files without compressing" : $"the {method} method compresses on one thread")}. Leave JobSize 0 and Workers 1.",

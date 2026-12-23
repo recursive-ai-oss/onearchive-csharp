@@ -13,24 +13,15 @@ internal static class LzmaJobs
     // Three dictionaries and at least 1 MiB, the block size the xz tool's manual documents for its threaded mode.
     public static int AutoSize(uint dictionarySize) => (int)Math.Min(Math.Max(1L << 20, 3L * dictionarySize), MaxJobSize);
 
-    // The job size in bytes an LZMA2 stream is cut into, or 0 for none.
+    // The job size in bytes an LZMA2 stream is cut into, or 0 for none. Asking for any number of threads but one without
+    // naming a size takes the automatic one, whatever the machine can then run, so the bytes depend on the options alone.
     public static int ResolveSize(int jobSize, int workers, uint dictionarySize, string sizeName, string workersName)
     {
-        CheckWorkers(workers, jobSize, sizeName, workersName);
+        ArgumentOutOfRangeException.ThrowIfNegative(workers, workersName);
+        jobSize = jobSize == 0 && workers != 1 ? Auto : jobSize;
         ArgumentOutOfRangeException.ThrowIfLessThan(jobSize, Auto, sizeName);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(jobSize, MaxJobSize, sizeName);
         return jobSize == Auto ? AutoSize(dictionarySize) : jobSize == 0 ? 0 : Math.Max(jobSize, MinJobSize);
-    }
-
-    // Asking for threads without saying how to cut the input would either do nothing or change what one thread writes.
-    public static void CheckWorkers(int workers, long jobSize, string sizeName, string workersName)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(workers, workersName);
-        if (workers != 1 && jobSize == 0)
-        {
-            throw new ArgumentException(
-                $"{workersName} has an effect only when the input is cut into jobs: set {sizeName} as well ({sizeName} = -1 picks the size). The job size decides the bytes written; {workersName} never does.");
-        }
     }
 
     // The threads to use. This changes speed and memory only. A browser has one thread. An explicit count is taken as given;

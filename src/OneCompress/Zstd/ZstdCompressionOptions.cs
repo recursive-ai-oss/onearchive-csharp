@@ -103,6 +103,10 @@ public sealed class ZstdCompressionOptions
     /// never the output. It has an effect only when <see cref="JobSize"/> is not 0, and there is nothing to run in parallel for an
     /// input of one job. In a browser, jobs run one after another.
     /// </summary>
+    /// <remarks>
+    /// Unlike <c>LzmaOptions.Workers</c>, <c>XzCompressionOptions.Workers</c> and <c>SevenZipWriterOptions.Workers</c>, which
+    /// split the input on their own, this setting alone does nothing: set <see cref="JobSize"/> as well.
+    /// </remarks>
     public int Workers { get; init; } = 1;
 
     /// <summary>

@@ -34,8 +34,8 @@ calls. Byte-identical output with the `xz` and `lzip` tools is not a goal: the s
 | `MatchFinder` | preset's | `HashChain3`, `HashChain4`, `BinaryTree2`, `BinaryTree3`, `BinaryTree4`. |
 | `WriteEndMarker` | false | `.lzma` only; a stream of unknown length always gets the marker. |
 
-| `JobSize` | 0 = off | LZMA2 only: the size of the jobs, see "Jobs and threads". |
-| `Workers` | 1 | Threads that compress jobs; 0 = one per processor. |
+| `JobSize` | 0 = off, or automatic when `Workers` is not 1 | LZMA2 only: the size of the jobs, see "Jobs and threads". |
+| `Workers` | 1 | Threads that compress jobs; 0 = one per processor. Any value but 1 splits the input. |
 
 `XzCompressionOptions`: `Lzma`, `Check` (default CRC-64), `BlockSize` (default 0 = one block), `Workers` (default 1), `Filters` (at most three before LZMA2).
 `LzipOptions`: `Level` (6), `DictionarySize`, `MatchLength`, `MemberSize` (0 = one member).
@@ -72,13 +72,16 @@ others `BinaryTree4` and the normal parser. lc, lp and pb are 3, 0, 2.
 
 ## Jobs and threads
 
-Compression can be spread over several threads by cutting the input into pieces of a fixed size:
+`Workers` alone turns threading on:
 
 ```csharp
-byte[] xz = Xz.Compress(data, new XzCompressionOptions { BlockSize = XzCompressionOptions.AutoBlockSize, Workers = 0 });
-byte[] lzma2 = Lzma2.Compress(data, out byte property, new LzmaOptions { JobSize = LzmaOptions.AutoJobSize, Workers = 0 });
-Archive.Create("a.tar.xz", new ArchiveCreateOptions { Xz = new XzCompressionOptions { BlockSize = XzCompressionOptions.AutoBlockSize, Workers = 0 } }).Add("data/").Save();
+byte[] xz = Xz.Compress(data, new XzCompressionOptions { Workers = 0 }); // 0: one thread per processor; or 8
+byte[] lzma2 = Lzma2.Compress(data, out byte property, new LzmaOptions { Workers = 0 });
+Archive.Create("a.tar.xz", new ArchiveCreateOptions { Xz = new() { Workers = 8 } }).Add("data/").Save();
 ```
+
+**Turning threads on splits the data** into pieces of a fixed size that are compressed separately, so the bytes differ from the
+default's and are a little larger (the figures are below).
 
 - **xz**: the jobs are blocks (`BlockSize`), each decodable by any xz decoder. The bytes are those of the same `BlockSize` on
   one thread. `Workers` other than 1 allows a `BlockSize` of at most 1 GiB.
@@ -87,8 +90,10 @@ Archive.Create("a.tar.xz", new ArchiveCreateOptions { Xz = new XzCompressionOpti
   one end byte. `Flush` ends the current job; later jobs are counted from there.
 - The automatic size (-1) of both is three times the dictionary, at least 1 MiB and at most 1 GiB: the block size the `xz`
   manual documents for its threaded mode.
-- The size decides the bytes; `Workers` never does, nor does how the input is split into calls. A `Workers` other than 1
-  without a size is an `ArgumentException`. `LzmaEncoder` (`.lzma`) refuses both settings, and the xz encoder refuses them on
+- The size decides the bytes; the thread count never does, nor does how the input is split into calls. With no size set,
+  `Workers` 1 writes the unsplit stream, and any other value uses the automatic size: the same bytes for all of them, on any
+  machine and in a browser, and the same as `Workers` 1 with the automatic size. (Zstandard differs: its `Workers` does nothing
+  without a job size.) `LzmaEncoder` (`.lzma`) refuses both settings, and the xz encoder refuses them on
   its `Lzma` options. lzip has its own `MemberSize` and runs on one thread.
 - In a browser, jobs run one after another. Decompression is not parallel.
 
