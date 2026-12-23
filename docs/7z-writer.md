@@ -19,11 +19,15 @@ bytes and the thread count never does: every `Workers` other than 1 gives the sa
 so does `Workers = 1` with `JobSize = SevenZipWriterOptions.AutoJobSize`. With `Workers` 0, LZMA2 also uses fewer threads than
 processors if their memory would exceed half of what the process has. Any 7z reader can read the result.
 
-- **LZMA2** (the default method): every job starts with an empty dictionary; jobs follow each other as the chunks of one
-  LZMA2 stream in one folder, so a solid archive of one large file or of many small files both gain. `AutoJobSize` is three
-  times the dictionary, at least 1 MiB: 1, 3, 12, 48, 96, 96, 192, 192 and 192 MiB at levels 1 to 9. An input of one job runs
-  on one thread, so at the higher levels only large inputs gain much; a smaller `JobSize` (the dictionary size, say) runs
-  more in parallel and compresses a little less. Size cost and memory are in `lzma-encoder.md`, "Jobs and threads".
+- **LZMA2** (the default method): jobs follow each other as the chunks of one LZMA2 stream in one folder, so a solid archive
+  of one large file or of many small files both gain. Each job can match into the last quarter of a job's length before it,
+  never more than the dictionary. `AutoJobSize` is 4 MiB at levels 1 and 2 (dictionaries of up to 1 MiB) and 12 MiB above, so
+  an input of tens of MB keeps four or more threads busy; an input of one job runs on one thread. The archive is usually under
+  1% larger than without jobs (measured: under 0.1% at level 1, 0.3% to 0.95% at levels 5 and 9), and more for data that
+  repeats at distances beyond a job and its overlap. A dictionary much larger than a job, set explicitly or from the level,
+  therefore **gains little once threads are on**. Each thread takes about 11 MiB at level 1, 19 MiB at level 2, 67 MiB at
+  level 3 and 226 MiB at levels 4 to 9. The rule, the figures and the memory formula are in `lzma-encoder.md`, "Jobs and
+  threads".
 - **Zstandard**: the jobs are those of `ZstdCompressionOptions` (see `zstd-encoder.md`), but the rule above applies: here
   `Workers` alone turns threading on.
 - **LZMA, PPMd, Deflate, Deflate64** and level 0 (Copy) compress on one thread: a `JobSize`, or a `Workers` other than

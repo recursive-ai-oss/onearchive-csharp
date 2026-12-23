@@ -85,11 +85,23 @@ default's and are a little larger (the figures are below).
 
 - **xz**: the jobs are blocks (`BlockSize`), each decodable by any xz decoder. The bytes are those of the same `BlockSize` on
   one thread. `Workers` other than 1 allows a `BlockSize` of at most 1 GiB.
-- **LZMA2**: `JobSize` (4 KiB to 1 GiB; smaller values are rounded up) cuts the input; each job is coded as an LZMA2 stream
-  of its own without the end byte, so its first chunk resets the dictionary, and the jobs are written in order, followed by
-  one end byte. `Flush` ends the current job; later jobs are counted from there.
-- The automatic size (-1) of both is three times the dictionary, at least 1 MiB and at most 1 GiB: the block size the `xz`
-  manual documents for its threaded mode.
+- **LZMA2**: `JobSize` (4 KiB to 1 GiB; smaller values are rounded up) cuts the input. The jobs are written in order, as the
+  chunks of one LZMA2 stream, followed by one end byte. `Flush` ends the current job; later jobs are counted from there.
+  - **Overlap.** A job may match into the bytes just before it: the last `O = min(floor(J / 4), D)` bytes of the stream, for jobs
+    of `J` bytes and a dictionary of `D`. The history is then shortened by 0 to 15 bytes, until the number of stream bytes before
+    it is a multiple of 16, so that the position bits an encoder counts from the start of the history agree with a decoder's,
+    which counts from the last dictionary reset. The encoder runs those bytes through its match finder without coding them.
+    The last positions, which have fewer bytes after them than the finder needs to compare, are recorded once the job's own
+    bytes follow.
+  - The first chunk of the stream resets the dictionary. A job with a history does not: its first LZMA chunk sets new properties
+    and resets the state (control `0xC0` or above, without a dictionary reset). A job whose history is empty (only possible when
+    fewer than 16 bytes precede it) starts with a dictionary reset.
+  - A chunk never spans two jobs, and no match reaches further back than the job's history.
+- The automatic size (-1) of LZMA2 is 4 MiB when the dictionary is at most 1 MiB and 12 MiB when it is larger, whatever the
+  input length and the machine. A dictionary much larger than a job therefore **gains little once threads are on**: a match
+  cannot reach further back than a job and its overlap, 15 MiB at the automatic size.
+- The automatic block size (-1) of xz is three times the dictionary, at least 1 MiB and at most 1 GiB: the block size the `xz`
+  manual documents for its threaded mode. Blocks are independent, so they have no overlap.
 - The size decides the bytes; the thread count never does, nor does how the input is split into calls. With no size set,
   `Workers` 1 writes the unsplit stream, and any other value uses the automatic size: the same bytes for all of them, on any
   machine and in a browser, and the same as `Workers` 1 with the automatic size. (Zstandard differs: its `Workers` does nothing
@@ -97,34 +109,45 @@ default's and are a little larger (the figures are below).
   its `Lzma` options. lzip has its own `MemberSize` and runs on one thread.
 - In a browser, jobs run one after another. Decompression is not parallel.
 
-**No shared dictionary between jobs.** A job does not see the end of the one before it. Priming a binary-tree match finder
-with that data would cost about as much as compressing it, and could win back no more than the size cost below. Measured on
-a 24 MiB mix of API documentation and compiled code (48 MB at preset 6), size compared with one stream:
+**Size cost.** LZMA2 at the automatic size, compared with one stream. The inputs are the first 50 and 100 MB and the whole
+(212 MB) of the Silesia corpus as a tar, and 50 MB of .NET reference assemblies with their XML documentation; the settings are
+those of the 7z writer's levels 1, 5 and 9 (dictionaries of 256 KiB, 32 MiB and 64 MiB):
 
-| Job size | Preset 1 | Preset 3 | Preset 6 |
-|---|---|---|---|
-| 1 x dictionary | +1.5% | +1.0% | +1.6% |
-| 2 x dictionary | +1.0% | +0.4% | |
-| 3 x dictionary (automatic) | +0.4% | +0.03% | +0.45% |
+| Settings | Job, overlap | Larger than one stream by |
+|---|---|---|
+| Level 1 | 4 MiB, 256 KiB | 0.04% to 0.09% |
+| Level 5 | 12 MiB, 3 MiB | 0.30% to 0.83% |
+| Level 9 | 12 MiB, 3 MiB | 0.37% to 0.95% |
 
-**Memory.** With one thread, the encoder's usual memory (tables sized for at most one job). With `T` threads and jobs of `J`
-bytes, at most about
+Data that repeats at distances beyond a job's reach can lose far more. xz blocks share nothing: at the automatic size they
+were 0.03% to 0.45% larger than one block on a 48 MB mix of documentation and code at presets 1, 3 and 6.
 
-    T x (2J + W + M) + 2J
+**Memory.** With one thread, the encoder's usual memory (tables sized for at most one job and its overlap), and up to `2O` for
+the bytes kept to prime the next job. With `T` threads, jobs of `J` bytes and an overlap of `O` (0 for xz), at most about
 
-where `2J` is a job's input and its output (the output is usually far smaller), `W = min(J, D + min(D, 8 MiB))` is the window
-for a dictionary of `D` bytes, and `M` is the match finder: about `4D + 4H` for presets 0 to 3 and `8D + 4H` for 4 to 9, with
-`H` the hash heads (`D` rounded up to a power of two, 64 Ki to 16 Mi). The trailing `2J` is the job being filled and the
-output waiting for the caller. It does not grow with the input or with a slow output: no input is taken while output waits.
-At the automatic size, per thread (the `2J + W + M` above), rounded:
+    T x (2J + O + W + M) + 2J + 3O
 
-| Preset (xz, LZMA2) | 0 | 1 | 2 | 3 | 4 | 5, 6 | 7 | 8 | 9 |
+where `J + O` is a job's input and `J` its output (usually far smaller), `W = min(J + O, d + min(d, 8 MiB))` is the window for
+`d = min(D, J + O)`, the part of the dictionary that a job can use, and `M` is the match finder: about `4d + 4H` for the hash
+chain (presets 0 to 3) and `8d + 4H` for the binary tree (4 to 9), with `H` the hash heads (`d` rounded up to a power of two,
+64 Ki to 16 Mi). The trailing terms are the job being filled, the output waiting for the caller and the stream's last bytes. The
+total does not grow with the input or with a slow output: no input is taken while output waits. At the automatic size, per
+thread (the `2J + O + W + M` above), rounded:
+
+| LZMA2 preset | 0 | 1 | 2 | 3 | 4 | 5, 6 | 7, 8, 9 |
+|---|---|---|---|---|---|---|---|
+| Job, overlap | 4 MiB, 256 KiB | 4, 1 MiB | 12, 2 MiB | 12, 3 MiB | 12, 3 MiB | 12, 3 MiB | 12, 3 MiB |
+| Per thread | 11 MiB | 19 MiB | 46 MiB | 67 MiB | 83 MiB | 138 MiB | 226 MiB |
+
+The 7z writer's levels use other dictionaries: about 11 MiB per thread at level 1, 19 at level 2, 67 at level 3 and 226 at
+levels 4 to 9. For xz (`O = 0`):
+
+| xz preset | 0 | 1 | 2 | 3 | 4 | 5, 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|
-| Job | 1 MiB | 3 MiB | 6 MiB | 12 MiB | 12 MiB | 24 MiB | 48 MiB | 96 MiB | 192 MiB |
+| Block | 1 MiB | 3 MiB | 6 MiB | 12 MiB | 12 MiB | 24 MiB | 48 MiB | 96 MiB | 192 MiB |
 | Per thread | 5 MiB | 17 MiB | 33 MiB | 65 MiB | 81 MiB | 161 MiB | 313 MiB | 552 MiB | 1 GiB |
 
-7z levels use other dictionaries: at levels 1 to 9 about 5, 17, 65, 312, 550, 550, 1030, 1030 and 1030 MiB per thread. To
-use less, set `Workers` or a smaller size.
+To use less, set `Workers` or a smaller size.
 
 With `Workers` 0, and only then, the number of threads is the number of processors lowered until the bound above is at most
 half of the memory available to the process (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`, which respects container and
