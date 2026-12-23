@@ -113,7 +113,8 @@ public sealed class XzCompressionOptions
     public XzCheck Check { get; init; } = XzCheck.Crc64;
 
     /// <summary>
-    /// Gets the uncompressed size of a block. 0 (the default) writes the whole input as one block. A smaller size writes independent blocks
+    /// Gets the uncompressed size of a block. 0 (the default) writes the whole input as one block while <see cref="Workers"/> is 1,
+    /// and takes <see cref="AutoBlockSize"/> otherwise. A smaller size writes independent blocks
     /// (each restarts the dictionary and the filters), which costs some ratio and lets blocks be compressed or decompressed in parallel.
     /// <see cref="AutoBlockSize"/> picks three times the dictionary size, at least 1 MiB and at most 1 GiB.
     /// </summary>
@@ -124,11 +125,13 @@ public sealed class XzCompressionOptions
 
     /// <summary>
     /// Gets the number of threads that compress blocks at once, 1 by default; 0 means one per processor. It changes speed and
-    /// memory, never the output. A value other than 1 needs a <see cref="BlockSize"/> (at most 1 GiB), which is what decides the
-    /// bytes written. Each thread holds its own encoder and up to a block of input, so memory grows with the thread count; with 0,
+    /// memory. A value other than 1 turns threading on: the input is split into blocks of <see cref="BlockSize"/> (the automatic
+    /// size when that is 0; at most 1 GiB), so the bytes differ from those of the default single block and are a little larger,
+    /// and are the same for every such value. 1 with <see cref="AutoBlockSize"/> gives those same bytes on one thread. Each thread holds its own encoder and up to a block of input, so memory grows with the thread count; with 0,
     /// the count is also lowered, never below one, so that this stays within half of the memory available to the process. In a
     /// browser, blocks are compressed one after another.
     /// </summary>
+    /// <remarks>Zstandard differs: there <c>ZstdCompressionOptions.Workers</c> does nothing without a job size.</remarks>
     public int Workers { get; init; } = 1;
 
     /// <summary>Gets the filters that run before LZMA2, in the order they are applied when compressing; at most <see cref="MaxFilters"/> - 1. Default none.</summary>

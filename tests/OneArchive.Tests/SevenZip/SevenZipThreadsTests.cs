@@ -98,21 +98,42 @@ public class SevenZipThreadsTests
     [InlineData(SevenZipMethod.Lzma, 5)]
     [InlineData(SevenZipMethod.Ppmd, 5)]
     [InlineData(SevenZipMethod.Deflate, 5)]
+    [InlineData(SevenZipMethod.Deflate64, 5)]
+    [InlineData(SevenZipMethod.Copy, 5)]
     [InlineData(SevenZipMethod.Lzma2, 0)]
     public void MethodsThatCannotUseThreadsRefuseThem(SevenZipMethod method, int level)
     {
-        var options = new SevenZipWriterOptions { Method = method, Level = level, JobSize = Job, Workers = 2 };
-        var output = new MemoryStream();
-        ArgumentException e = Assert.Throws<ArgumentException>(() => new SevenZipWriter(output, options));
-        Assert.Contains("JobSize", e.Message);
-        Assert.Equal(0, output.Length);
+        foreach ((int job, int workers) in ((int, int)[])[(Job, 2), (Job, 1), (0, 2), (0, 0)])
+        {
+            var options = new SevenZipWriterOptions { Method = method, Level = level, JobSize = job, Workers = workers };
+            var output = new MemoryStream();
+            ArgumentException e = Assert.Throws<ArgumentException>(() => new SevenZipWriter(output, options));
+            Assert.Contains(level == 0 ? "level 0 stores" : "compresses on one thread", e.Message);
+            Assert.Equal(0, output.Length);
+        }
+    }
+
+    [Theory]
+    [InlineData(SevenZipMethod.Lzma2)]
+    [InlineData(SevenZipMethod.Zstd)]
+    public void WorkersAloneTakesTheAutomaticSize(SevenZipMethod method)
+    {
+        // Level 1 has an automatic LZMA2 job of 1 MiB and a Zstandard job of 2 MiB.
+        var files = new Dictionary<string, byte[]> { ["a"] = SevenZipFixtures.Repeat("the quick brown fox jumps\n", 200_000) };
+        byte[] Write(int job, int workers) =>
+            SevenZipWriterTests.Write(new SevenZipWriterOptions { Method = method, Level = 1, JobSize = job, Workers = workers }, files);
+        byte[] split = Write(SevenZipWriterOptions.AutoJobSize, 1);
+        Assert.NotEqual(Write(0, 1), split);
+        AssertReads(split, files);
+        foreach (int workers in (int[])[0, 2, 8])
+        {
+            Assert.Equal(split, Write(0, workers));
+        }
     }
 
     [Fact]
-    public void ThreadsNeedAJobSize()
+    public void JobSettingsOutOfPlaceAreRefused()
     {
-        ArgumentException e = Assert.Throws<ArgumentException>(() => new SevenZipWriter(new MemoryStream(), new SevenZipWriterOptions { Workers = 4 }));
-        Assert.Contains("set JobSize", e.Message);
         Assert.Throws<ArgumentException>(() => new SevenZipWriter(new MemoryStream(), new SevenZipWriterOptions { Lzma = new LzmaOptions { JobSize = Job } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SevenZipWriter(new MemoryStream(), new SevenZipWriterOptions { Workers = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SevenZipWriter(new MemoryStream(), new SevenZipWriterOptions { JobSize = -2 }));

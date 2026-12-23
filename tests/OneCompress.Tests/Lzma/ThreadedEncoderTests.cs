@@ -294,14 +294,30 @@ public class ThreadedEncoderTests
     }
 
     [Fact]
-    public void ThreadsNeedAJobSize()
+    public void WorkersAloneTakesTheAutomaticSize()
     {
-        ArgumentException lzma = Assert.Throws<ArgumentException>(() => new Lzma2Encoder(new LzmaOptions { Workers = 4 }));
-        Assert.Contains("JobSize", lzma.Message);
-        ArgumentException xz = Assert.Throws<ArgumentException>(() => new XzEncoder(new XzCompressionOptions { Workers = 0 }));
-        Assert.Contains("BlockSize", xz.Message);
+        // Preset 0: a 256 KiB dictionary, so the automatic size is the 1 MiB floor.
+        byte[] input = Data((3 << 20) + 5);
+        var lzma = new LzmaOptions { Preset = 0 };
+        byte[] unsplit = Lzma2.Compress(input, out _, lzma);
+        byte[] split = Lzma2.Compress(input, out _, new LzmaOptions { Preset = 0, JobSize = LzmaOptions.AutoJobSize });
+        Assert.NotEqual(unsplit, split);
+        byte[] xzSplit = Xz.Xz.Compress(input, new XzCompressionOptions { Lzma = lzma, BlockSize = XzCompressionOptions.AutoBlockSize });
+        Assert.NotEqual(Xz.Xz.Compress(input, new XzCompressionOptions { Lzma = lzma }), xzSplit);
+        Assert.Equal(input, Xz.Xz.Decompress(xzSplit));
+        foreach (int workers in (int[])[0, 2, 8])
+        {
+            Assert.Equal(split, Lzma2.Compress(input, out _, new LzmaOptions { Preset = 0, Workers = workers }));
+            Assert.Equal(xzSplit, Xz.Xz.Compress(input, new XzCompressionOptions { Lzma = lzma, Workers = workers }));
+        }
+    }
+
+    [Fact]
+    public void JobSettingsOutOfRangeAreRefused()
+    {
         Assert.Throws<ArgumentOutOfRangeException>(() => new Lzma2Encoder(Lzma(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Lzma2Encoder(Lzma(1, -2)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new XzEncoder(new XzCompressionOptions { Workers = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new XzEncoder(new XzCompressionOptions { BlockSize = -2 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new XzEncoder(new XzCompressionOptions { BlockSize = 2L << 30, Workers = 2 }));
     }

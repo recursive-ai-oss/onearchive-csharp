@@ -96,6 +96,10 @@ internal static class LzmaEncoderEntries
             Matrix.Add("lzma2-enc", $"threads-jobs-100k-preset{p}", (input, ctx) => Lzma2.Compress(input, out _, new LzmaOptions { Preset = p, JobSize = 100_000, Workers = ctx.Threads }), Medium);
         }
 
+        // Workers alone picks the automatic size (1 MiB at preset 0); one thread asks for it by name and must match.
+        Matrix.Add("xz-enc", "threads-auto-blocks", (input, ctx) => Xz.Compress(input, new XzCompressionOptions { BlockSize = ctx.Threads == 1 ? XzCompressionOptions.AutoBlockSize : 0, Workers = ctx.Threads, Lzma = new LzmaOptions { Preset = 0 } }), "text-3m");
+        Matrix.Add("lzma2-enc", "threads-auto-jobs", (input, ctx) => Lzma2.Compress(input, out _, new LzmaOptions { Preset = 0, JobSize = ctx.Threads == 1 ? LzmaOptions.AutoJobSize : 0, Workers = ctx.Threads }), "text-3m");
+
         Matrix.Add("lzip-enc", "members-100k", (input, ctx) => Lzip.Compress(input, new LzipOptions { Level = 3, MemberSize = 100_000 }), Medium);
         Matrix.Add("lzip-enc", "dict-100k-match-12", (input, ctx) => Lzip.Compress(input, new LzipOptions { Level = 5, DictionarySize = 100_000, MatchLength = 12 }), Medium);
     }

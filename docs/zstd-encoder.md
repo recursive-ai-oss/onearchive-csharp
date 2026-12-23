@@ -430,6 +430,8 @@ parses the rest, whatever its strategy. The matcher is `ZstdLongDistanceMatcher`
 `JobSize` (bytes, 0 = off) cuts the input into jobs; `Workers` (0 = one per processor, default 1) is how many are compressed at once.
 The bytes depend on the job size, the overlap and the other options, never on `Workers`, the processor count, the platform or the order
 in which jobs finish; a browser runs the jobs one after another. With `JobSize` 0 there is one job and `Workers` is ignored.
+This differs from LZMA2, xz and 7z (the Zstandard method included), where `Workers` alone splits the input into jobs of an
+automatic size.
 
 - **Job size.** `AutoJobSize` (-1) is `max(1 MiB, 4 * min(windowSize, 4 MiB))`. Any size is rounded up to a multiple of 128 KiB (so the
   jobs add no blocks of their own and `GetMaxCompressedLength` holds) and capped at 1 GiB. Job `k` covers input bytes `k * size` to

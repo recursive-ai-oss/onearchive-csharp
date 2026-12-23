@@ -95,8 +95,8 @@ public sealed class SevenZipWriterOptions
     public const int AutoJobSize = -1;
 
     /// <summary>
-    /// Gets the size in bytes of the jobs each folder is cut into so that several threads can compress it, or 0 (the default)
-    /// for no cutting. Only <see cref="SevenZipMethod.Lzma2"/> and <see cref="SevenZipMethod.Zstd"/> can use it; setting it with
+    /// Gets the size in bytes of the jobs each folder is cut into so that several threads can compress it. 0 (the default) means
+    /// no cutting while <see cref="Workers"/> is 1, and the automatic size otherwise. Only <see cref="SevenZipMethod.Lzma2"/> and <see cref="SevenZipMethod.Zstd"/> can use it; setting it with
     /// another method, or with level 0, is an error. <see cref="AutoJobSize"/> picks, for LZMA2, three times the dictionary size
     /// (at least 1 MiB, at most 1 GiB). The job size decides the bytes written; <see cref="Workers"/> never does. Jobs cost a
     /// little compression. Any 7z reader can read the result.
@@ -105,11 +105,19 @@ public sealed class SevenZipWriterOptions
 
     /// <summary>
     /// Gets the number of threads that compress jobs at once, 1 by default; 0 means one per processor. It changes speed and
-    /// memory, never the output. A value other than 1 needs a <see cref="JobSize"/>. In a browser, jobs run one after another.
-    /// With 0 and <see cref="SevenZipMethod.Lzma2"/>, the count is also lowered, never below one, so that the jobs' memory stays
+    /// memory. A value other than 1 turns threading on: each folder is split into jobs (see <see cref="JobSize"/>), so the bytes
+    /// differ from those of the default and are a little larger, and are the same for every such value. 1 with
+    /// <see cref="AutoJobSize"/> gives those same bytes on one thread. In a browser, jobs run one after another. With 0 and <see cref="SevenZipMethod.Lzma2"/>, the count is also lowered, never below one, so that the jobs' memory stays
     /// within half of what is available to the process; any other value is used as given.
     /// </summary>
+    /// <remarks>
+    /// This rule covers the <see cref="SevenZipMethod.Zstd"/> method too, although <c>ZstdCompressionOptions.Workers</c> on its
+    /// own does nothing without a job size.
+    /// </remarks>
     public int Workers { get; init; } = 1;
+
+    // The job size the folders are cut into: threads alone ask for the automatic one.
+    internal int EffectiveJobSize => JobSize != 0 ? JobSize : Workers != 1 ? AutoJobSize : 0;
 
     /// <summary>Gets whether several files share a folder (one compression stream). Default <see langword="true"/>.</summary>
     public bool Solid { get; init; } = true;

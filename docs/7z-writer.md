@@ -8,23 +8,26 @@ archives written by 7-Zip 26.00 (see the reader notes in `7z-reader.md`). `Archi
 ## Several threads
 
 ```csharp
-var options = new SevenZipWriterOptions { JobSize = SevenZipWriterOptions.AutoJobSize, Workers = 0 }; // 0: one thread per processor
-Archive.Create("backup.7z", new ArchiveCreateOptions { SevenZip = options }).Add("data/").Save();
+Archive.Create("backup.7z", new ArchiveCreateOptions { SevenZip = new() { Workers = 0 } }).Add("data/").Save(); // 0: one per processor; or 8
 ```
 
-`JobSize` cuts the content of each folder into jobs of that many bytes (the last is shorter) and `Workers` (default 1) says how
-many are compressed at once. The job size decides the bytes; the thread count never does. With `Workers` 0, LZMA2 also uses fewer threads than processors
-if their memory would exceed half of what the process has (`lzma-encoder.md`, "Jobs and threads"). `Workers` other than 1 without a
-`JobSize` is an `ArgumentException`, so threads are never silently unused. Any 7z reader can read the result.
+`Workers` (default 1) says how many threads compress at once, and any value but 1 is all it takes. **Turning threads on splits
+the data**: the content of each folder is cut into jobs of a fixed size (the last is shorter) that are compressed separately, so
+the bytes differ from the default's and the archive is a little larger (`lzma-encoder.md`, "Jobs and threads", has the
+figures). `JobSize` sets that size; when it is 0 and `Workers` is not 1, the automatic size is used. The job size decides the
+bytes and the thread count never does: every `Workers` other than 1 gives the same archive, on any machine and in a browser, and
+so does `Workers = 1` with `JobSize = SevenZipWriterOptions.AutoJobSize`. With `Workers` 0, LZMA2 also uses fewer threads than
+processors if their memory would exceed half of what the process has. Any 7z reader can read the result.
 
 - **LZMA2** (the default method): every job starts with an empty dictionary; jobs follow each other as the chunks of one
   LZMA2 stream in one folder, so a solid archive of one large file or of many small files both gain. `AutoJobSize` is three
   times the dictionary, at least 1 MiB: 1, 3, 12, 48, 96, 96, 192, 192 and 192 MiB at levels 1 to 9. An input of one job runs
   on one thread, so at the higher levels only large inputs gain much; a smaller `JobSize` (the dictionary size, say) runs
   more in parallel and compresses a little less. Size cost and memory are in `lzma-encoder.md`, "Jobs and threads".
-- **Zstandard**: `JobSize` and `Workers` are those of `ZstdCompressionOptions` (see `zstd-encoder.md`).
-- **LZMA, PPMd, Deflate, Deflate64** and level 0 (Copy) compress on one thread: a `JobSize` with them is an
-  `ArgumentException`. `LzmaOptions.JobSize` and `Workers` inside `Lzma` are refused too; set the writer's.
+- **Zstandard**: the jobs are those of `ZstdCompressionOptions` (see `zstd-encoder.md`), but the rule above applies: here
+  `Workers` alone turns threading on.
+- **LZMA, PPMd, Deflate, Deflate64** and level 0 (Copy) compress on one thread: a `JobSize`, or a `Workers` other than
+  1, with them is an `ArgumentException` that says why. `LzmaOptions.JobSize` and `Workers` inside `Lzma` are refused too; set the writer's.
 
 What does not run in parallel: reading the content, the per-file CRC-32, filters, AES encryption, writing the output and the
 header; these stay on the calling thread. Folders are compressed one after another, and a folder's last job finishes before

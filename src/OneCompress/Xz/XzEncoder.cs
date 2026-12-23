@@ -48,18 +48,18 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
     private int _blockHeaderSize;
 
     /// <summary>Creates an encoder.</summary>
-    /// <param name="options">The options; <see langword="null"/> for the defaults. With <see cref="XzCompressionOptions.BlockSize"/>
-    /// and <see cref="XzCompressionOptions.Workers"/> set, blocks are compressed on several threads; the output is the same as with one.</param>
+    /// <param name="options">The options; <see langword="null"/> for the defaults. With <see cref="XzCompressionOptions.Workers"/>
+    /// other than 1 the input is cut into blocks (of the automatic size unless <see cref="XzCompressionOptions.BlockSize"/> says
+    /// otherwise) that are compressed on several threads; the output is the same for every such number of threads.</param>
     /// <param name="inputLength">The total input length when known, or -1. It only sizes memory; a wrong value can make matches shorter than announced dictionary allows, but the stream stays valid.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option is out of range.</exception>
-    /// <exception cref="ArgumentException">There are too many filters, <see cref="XzCompressionOptions.Workers"/> was set without a
-    /// block size, or the LZMA options set a job size or thread count of their own.</exception>
+    /// <exception cref="ArgumentException">There are too many filters, or the LZMA options set a job size or thread count of their own.</exception>
     public XzEncoder(XzCompressionOptions? options = null, long inputLength = -1)
     {
         options ??= XzCompressionOptions.Default;
         ArgumentOutOfRangeException.ThrowIfLessThan(inputLength, -1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.BlockSize, XzCompressionOptions.AutoBlockSize);
-        LzmaJobs.CheckWorkers(options.Workers, options.BlockSize, nameof(XzCompressionOptions.BlockSize), nameof(XzCompressionOptions.Workers));
+        ArgumentOutOfRangeException.ThrowIfNegative(options.Workers, nameof(XzCompressionOptions.Workers));
         if (options.Workers != 1)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan(options.BlockSize, LzmaJobs.MaxJobSize, nameof(XzCompressionOptions.BlockSize));
@@ -82,7 +82,8 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
 
         _check = options.Check;
         LzmaEncoderSettings settings = options.Lzma.Resolve();
-        _blockSize = options.BlockSize == XzCompressionOptions.AutoBlockSize ? LzmaJobs.AutoSize(settings.DictionarySize) : options.BlockSize;
+        bool automatic = options.BlockSize == XzCompressionOptions.AutoBlockSize || (options.BlockSize == 0 && options.Workers != 1);
+        _blockSize = automatic ? LzmaJobs.AutoSize(settings.DictionarySize) : options.BlockSize;
         int threads = _blockSize > 0 ? LzmaJobs.Threads(options.Workers, _blockSize, settings) : 1;
         if (threads > 1)
         {
