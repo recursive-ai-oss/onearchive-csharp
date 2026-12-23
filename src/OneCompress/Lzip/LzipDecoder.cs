@@ -109,7 +109,8 @@ public sealed class LzipDecoder : IStepDecoder
     /// <exception cref="CompressionFormatException">The input ended inside a member.</exception>
     public void ThrowIfIncomplete()
     {
-        if (!IsAtFrameBoundary)
+        // A decoder that has seen nothing sits between members, but empty input is not an lzip file.
+        if (!IsAtFrameBoundary || _members == 0)
         {
             throw new CompressionFormatException(Format, _inOffset, "more compressed data", isTruncated: true);
         }

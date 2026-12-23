@@ -10,7 +10,7 @@ the LZMA2 layer is in `lzma-decoder.md` and `lzma-encoder.md`, which hold the no
 | Filters | the branch converters for x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64 and RISC-V, and Delta, at most three before LZMA2 (`filters.md`) |
 | Blocks | one block by default; `BlockSize` cuts blocks at exact multiples of it, each restarting the dictionary |
 | Presets | 0 to 9 and the extreme variant, as the reference tool numbers them (`LzmaOptions.Preset`, `Extreme`) |
-| Decoder limits | `MaxDictionarySize` 64 MiB, `MaxOutputSize` 1 GiB, both checked before memory is reserved; multiple streams and stream padding are read; trailing bytes are an error unless `AllowTrailingData` |
+| Decoder limits | `MaxDictionarySize` 64 MiB, `MaxOutputSize` 1 GiB, both checked before memory is reserved; multiple streams and stream padding are read; trailing bytes are an error unless `AllowTrailingData`; no input at all is not an xz file (`ThrowIfIncomplete` raises the truncated error) |
 
 ```csharp
 byte[] xz = Xz.Compress(data, new XzCompressionOptions { Lzma = new LzmaOptions { Preset = 9 }, Check = XzCheck.Sha256 });

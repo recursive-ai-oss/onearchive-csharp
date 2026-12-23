@@ -90,4 +90,58 @@ public class EncoderSplitTests
             Assert.Equal(results[0], results[2]);
         }
     }
+
+    [Fact]
+    public void NoInputIsNotACompleteStream()
+    {
+        Assert.Throws<CompressionFormatException>(() => new LzmaDecoder().ThrowIfIncomplete());
+        Assert.Throws<CompressionFormatException>(() => LzmaDecoder.CreateRaw(new LzmaProperties(3, 0, 2, 4096)).ThrowIfIncomplete());
+        Assert.Throws<CompressionFormatException>(() => new Lzma2Decoder(0).ThrowIfIncomplete());
+        Assert.Throws<CompressionFormatException>(() => new XzDecoder().ThrowIfIncomplete());
+        Assert.Throws<CompressionFormatException>(() => new LzipDecoder().ThrowIfIncomplete());
+    }
+
+    [Fact]
+    public void EmptyContentIsACompleteStream()
+    {
+        byte[] output = new byte[1];
+        var lzma = new LzmaDecoder();
+        Assert.Equal(OperationStatus.Done, lzma.Decompress(Lzma.Lzma.Compress([]), output, out _, out _));
+        lzma.ThrowIfIncomplete();
+        var lzma2 = new Lzma2Decoder(0);
+        Assert.Equal(OperationStatus.Done, lzma2.Decompress([0], output, out _, out _));
+        lzma2.ThrowIfIncomplete();
+        var xz = new XzDecoder();
+        xz.Decompress(Xz.Xz.Compress([]), output, out _, out _);
+        xz.ThrowIfIncomplete();
+        var lzip = new LzipDecoder();
+        lzip.Decompress(Lzip.Lzip.Compress([]), output, out _, out _);
+        lzip.ThrowIfIncomplete();
+
+        lzma.Reset();
+        Assert.Throws<CompressionFormatException>(lzma.ThrowIfIncomplete);
+    }
+
+    [Theory]
+    [InlineData(1u, 0x0C)]
+    [InlineData(2304u, 0x0C)]
+    [InlineData(4096u, 0x0C)]
+    public void LzipNeverDeclaresADictionaryBelow4KiB(uint size, int expected) => Assert.Equal(expected, LzipEncoder.EncodeDictionarySize(size));
+
+    [Fact]
+    public void ADictionaryLargerThanAnArrayDecodesWhatFits()
+    {
+        byte[] data = LzmaEncoderTests.Text(1000, 3);
+        byte[] packed = Lzma.Lzma.Compress(data);
+        packed.AsSpan(1, 4).Fill(0xFF);
+        var options = new LzmaDecompressionOptions { MaxDictionarySize = 1L << 32 };
+        Assert.Equal(data, Lzma.Lzma.Decompress(packed, options));
+        var output = new MemoryStream();
+        using (var s = new LzmaStream(new MemoryStream(packed), options))
+        {
+            s.CopyTo(output);
+        }
+
+        Assert.Equal(data, output.ToArray());
+    }
 }

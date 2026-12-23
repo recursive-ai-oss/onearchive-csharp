@@ -131,7 +131,8 @@ public sealed class XzDecoder : IStepDecoder
     /// <exception cref="CompressionFormatException">The input ended inside a stream, or the padding after the last one is not a multiple of four bytes.</exception>
     public void ThrowIfIncomplete()
     {
-        if (!IsAtFrameBoundary)
+        // A decoder that has seen nothing sits between streams, but empty input is not an xz file.
+        if (!IsAtFrameBoundary || _streams == 0)
         {
             throw new CompressionFormatException(Format, _inOffset, _phase == Phase.Padding ? "stream padding in multiples of four bytes" : "more compressed data", isTruncated: true);
         }

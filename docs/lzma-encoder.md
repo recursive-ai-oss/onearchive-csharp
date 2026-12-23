@@ -190,7 +190,7 @@ the block boundaries (they are at exact multiples of it); with 0 the whole input
 
 Header `LZIP`, version 1, dictionary byte; the LZMA stream with lc/lp/pb 3/0/2 ends with the end marker; trailer CRC-32, data size and
 member size (little endian). The dictionary byte is `log2 | wedges << 5` for the smallest `2^log2 - wedges * 2^(log2 - 4)` (log2
-12 to 29, wedges 0 to 7) that is at least the dictionary size. `MemberSize` cuts the input into members of that many uncompressed bytes;
+12 to 29, wedges 0 to 7) that is at least the dictionary size and at least 4 KiB, the smallest the format allows. `MemberSize` cuts the input into members of that many uncompressed bytes;
 empty input is one empty member.
 
 ## Results against the reference tools

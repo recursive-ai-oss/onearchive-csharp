@@ -280,7 +280,8 @@ public class LzmaHostileInputTests
         Assert.Equal(128L << 20, e.Requested);
         Assert.Equal(b.Data, XzApi.Decompress(b.Build(), new XzDecompressionOptions { MaxDictionarySize = 1 << 28 }));
         var huge = new XzBuilder { FilterFlags = [0x21, 0x01, 40] };
-        Assert.Throws<CompressionLimitException>(() => XzApi.Decompress(huge.Build(), new XzDecompressionOptions { MaxDictionarySize = uint.MaxValue }));
+        // Larger than any array, but the window only grows with the output, so a short stream decodes.
+        Assert.Equal(huge.Data, XzApi.Decompress(huge.Build(), new XzDecompressionOptions { MaxDictionarySize = uint.MaxValue }));
     }
 
     [Fact]

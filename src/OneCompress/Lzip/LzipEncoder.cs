@@ -120,6 +120,8 @@ public sealed class LzipEncoder : IQueuedEncoder
     /// <returns>The byte for the smallest expressible size that is at least <paramref name="size"/>.</returns>
     public static byte EncodeDictionarySize(uint size)
     {
+        // lzip manual, "File format": valid dictionary sizes are 4 KiB to 512 MiB.
+        size = Math.Max(size, LzmaProperties.MinimumDictionarySize);
         for (int log = 12; log <= 29; log++)
         {
             uint b = 1u << log;

@@ -37,6 +37,7 @@ public sealed class LzmaDecoder : IStepDecoder
     private readonly long _rawSize;
     private Phase _phase;
     private bool _faulted;
+    private bool _completed;
     private long _inOffset;
     private long _totalOut;
     private long _remaining;
@@ -86,6 +87,7 @@ public sealed class LzmaDecoder : IStepDecoder
     {
         _phase = _raw ? Phase.Begin : Phase.Header;
         _faulted = false;
+        _completed = false;
         _stage.Clear();
         _inOffset = 0;
         _totalOut = 0;
@@ -95,7 +97,7 @@ public sealed class LzmaDecoder : IStepDecoder
     /// <exception cref="CompressionFormatException">The input ended inside a stream.</exception>
     public void ThrowIfIncomplete()
     {
-        if (!IsAtFrameBoundary)
+        if (!IsAtFrameBoundary || !_completed)
         {
             throw new CompressionFormatException(Format, _inOffset, "more compressed data", isTruncated: true);
         }
@@ -286,6 +288,7 @@ public sealed class LzmaDecoder : IStepDecoder
 
                 default: // Finished
                     _phase = _raw ? Phase.Begin : Phase.Header;
+                    _completed = true;
                     return OperationStatus.Done;
             }
         }

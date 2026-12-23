@@ -25,7 +25,10 @@ The filters are standalone span transforms that work in both directions, so an e
 | `VerifyChecks` (xz) / `VerifyChecksum` (lzip) | true | Verify CRC32, CRC64, SHA-256 / the lzip CRC-32. When false the check is still skipped over and the sizes in the trailer and index are still verified. |
 | `AllowUnsupportedChecks` (xz) | false | Check IDs other than 0, 1, 4 and 10 are reserved. They are rejected unless this is set; then the block checks, whose size follows from the ID (4 bytes for 1-3, 8 for 4-6, 16 for 7-9, 32 for 10-12, 64 for 13-15), are skipped unverified. |
 
-Memory is the declared dictionary at most (the window grows with the output, starting at 64 KiB and doubling), plus 32 spare bytes behind the ring (a match copy rounds up to whole 16-byte steps; the ring is the dictionary size plus 32, so the overshoot lands on bytes too old for any match to reach), plus the
+Memory is the declared dictionary at most (the window grows with the output, doubling; it starts at 64 KiB, or, when the
+output size is declared, at that size up to 4 MiB). The header alone never reserves the dictionary, so a declared dictionary
+larger than one array can hold (the format allows 4 GiB - 1) decodes like any other once `MaxDictionarySize` allows it; only
+output of more than about 2 GiB with such a dictionary raises `CompressionLimitException`. On top of the window come 32 spare bytes behind the ring (a match copy rounds up to whole 16-byte steps; the ring is the dictionary size plus 32, so the overshoot lands on bytes too old for any match to reach), plus the
 probability tables (`0x300 << (lc + lp)` 16-bit entries plus a fixed part; at most about 6 MiB, since the `.lzma` format allows
 lc up to 8 and lp up to 4), plus 64 KiB of
 chain buffer when an xz block has filters. Steady-state decoding allocates nothing.
@@ -123,7 +126,8 @@ The x86 filter carries its previous-mask state across calls; the others are stat
 `CompressionFormatException` (format name, input offset, what was expected), `CompressionLimitException` (the limit's name,
 its value, the requested value), both under `CompressionException`. Offsets are absolute input offsets of the field
 that failed, counted from the start of the data given to the decoder. Truncated input ends in a format error naming the offset
-where more data was expected, through `ThrowIfIncomplete` or the one-call methods and the streams.
+where more data was expected, through `ThrowIfIncomplete` or the one-call methods and the streams. A decoder that was given
+no input has not read a stream, so `ThrowIfIncomplete` raises the truncated error then too (`.lzma`, raw LZMA, LZMA2, xz, lzip).
 
 ## Tests
 
