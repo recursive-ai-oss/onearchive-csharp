@@ -96,12 +96,13 @@ public sealed partial class ZipWriter : ArchiveWriter
         _stream = stream;
         _leaveOpen = leaveOpen;
         _options = options ?? new ZipWriterOptions();
-        if (!Enum.IsDefined(_options.AesStrength))
+        // The two AES settings are used, and written, only with a password.
+        if (!_options.Password.IsEmpty && !Enum.IsDefined(_options.AesStrength))
         {
             throw new ArgumentOutOfRangeException(nameof(options), _options.AesStrength, "ZipWriterOptions.AesStrength is not a defined AES key size.");
         }
 
-        if (!Enum.IsDefined(_options.AesVersion))
+        if (!_options.Password.IsEmpty && !Enum.IsDefined(_options.AesVersion))
         {
             throw new ArgumentOutOfRangeException(nameof(options), _options.AesVersion, "ZipWriterOptions.AesVersion is not AE-1 or AE-2.");
         }

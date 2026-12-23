@@ -563,8 +563,11 @@ public class ZipTests
     [Fact]
     public void UndefinedAesSettingsAreRefused()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { AesStrength = (ZipAesStrength)100 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { AesVersion = (ZipAesVersion)3 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { Password = "fake-password-1", AesStrength = (ZipAesStrength)100 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { Password = "fake-password-1", AesVersion = (ZipAesVersion)3 }));
+
+        // Without a password they are not used, and stay accepted.
+        new ZipWriter(new MemoryStream(), new ZipWriterOptions { AesStrength = (ZipAesStrength)100, AesVersion = (ZipAesVersion)3 }).Dispose();
     }
 
     [Fact]
