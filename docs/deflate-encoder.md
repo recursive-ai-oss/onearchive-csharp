@@ -65,7 +65,8 @@ the mapping is by number.
   per position, and at these levels the 3-byte matches it finds are few and mostly too far to pay).
 - Dry spells (levels 1 to 7): the parser counts the positions it searched in a row without finding a match (a match resets the
   count; bytes it steps over are not counted). Once the count exceeds 16, each further failed search is followed by
-  `(count - 16) / 8` bytes emitted as literals without searching or entering them in the finder (never past the end of the run being
+  `(count - 16) / 8` bytes emitted as literals without searching them; of these, the first and every fourth after it are still
+  entered in the finder, so that a later copy of such a stretch is found (never past the end of the run being
   parsed, and never past the point where the sequence buffer must be checked), so data that does not compress costs little time.
   The count restarts for every call of the parser, as the other parser state does.
 - Lazy (4 to 9): after finding a match shorter than `MaxLazy`, look at the next position. Matches are compared by a score,

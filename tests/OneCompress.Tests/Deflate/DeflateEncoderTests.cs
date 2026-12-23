@@ -449,4 +449,25 @@ public class DeflateEncoderTests
         Assert.InRange(lengths[count - 1], 100, 102);
         Assert.Equal(32768, distances[count - 1]);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void RepeatsOfAStretchWithoutMatchesAreFound(int level)
+    {
+        // 30,000 random bytes over and over: the first copy is one long dry spell, and every later one can come from it.
+        byte[] block = new byte[30000];
+        new Random(4).NextBytes(block);
+        byte[] data = new byte[200000];
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = block[i % block.Length];
+        }
+
+        byte[] compressed = RecursiveAI.OneCompress.Deflate.Deflate.Compress(data, new DeflateOptions { Level = level });
+        Assert.InRange(compressed.Length, block.Length, 35000);
+        Assert.Equal(data, RecursiveAI.OneCompress.Deflate.Deflate.Decompress(compressed));
+    }
 }
