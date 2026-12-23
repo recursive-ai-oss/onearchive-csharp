@@ -111,7 +111,9 @@ public sealed class TarReaderOptions
     /// <summary>Gets the limits applied to the entries. Default: <see cref="ArchiveLimits.Default"/>.</summary>
     public ArchiveLimits Limits { get; init; } = ArchiveLimits.Default;
 
-    /// <summary>Gets the most bytes one pax or GNU long-name record block may hold. Checked before it is buffered. Default 1 MiB.</summary>
+    /// <summary>Gets the most bytes one pax or GNU long-name record block may hold. Checked before it is buffered. Default 1 MiB.
+    /// The pax headers before one entry are held to it together, and so are the global records in force (the characters of
+    /// their keys and values, plus four for each).</summary>
     public int MaxExtendedHeaderSize { get; init; } = DefaultMaxExtendedHeaderSize;
 
     /// <summary>Gets the most regions a sparse file's map may list. Default 100,000.</summary>

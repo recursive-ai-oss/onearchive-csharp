@@ -681,4 +681,92 @@ public class TarTests
         Assert.Equal(700, entry.Size);
         Assert.Equal(700, data.Length);
     }
+
+    private static (string Key, string Value)[] ManyRecords(int count) =>
+        [.. Enumerable.Range(0, count).Select(i => ($"k{i:D6}", "v"))];
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ManyGlobalRecordsAreNotCopiedForEveryEntry(bool withOwnRecords)
+    {
+        const int Records = 20_000;
+        const int Entries = 500;
+        var tar = new RawTar().GlobalPax([.. ManyRecords(Records), ("uname", "g")]);
+        for (int i = 0; i < Entries; i++)
+        {
+            if (withOwnRecords)
+            {
+                tar.Pax(("own", "x"), ("k000000", ""), ("k000001", "mine"));
+            }
+
+            tar.Entry("e" + i);
+        }
+
+        using var reader = new TarReader(new MemoryStream(tar.End()));
+        Assert.NotNull(reader.GetNextEntry());
+        var kept = new List<TarEntry>(Entries);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        while (reader.GetNextEntry() is { } e)
+        {
+            kept.Add(e);
+        }
+
+        // A copy of the records for each entry would be some hundreds of megabytes.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 8L << 20);
+        TarEntry last = kept[^1];
+        Assert.Equal("g", last.UserName);
+        // With its own records an entry gains "own" and loses one global key; without them it has "uname" besides.
+        int count = Records + 1;
+        Assert.Equal(count, last.PaxRecords.Count);
+        Assert.Equal(count, last.PaxRecords.ToList().Count);
+        Assert.Equal(Records, last.Extras.Count);
+        Assert.Equal(last.Extras.Count, last.Extras.ToList().Count);
+        Assert.Equal(!withOwnRecords, last.Extras.ContainsKey("k000000"));
+        Assert.Equal(withOwnRecords ? "mine" : "v", last.Extras["k000001"]);
+        Assert.Equal(withOwnRecords, last.PaxRecords.ContainsKey("own"));
+        Assert.Equal(Records + 1, reader.GlobalPaxRecords.Count);
+    }
+
+    [Fact]
+    public void GlobalRecordsAreBoundedTogether()
+    {
+        var options = new TarReaderOptions { MaxExtendedHeaderSize = 4096 };
+        var value = new string('v', 1500);
+        byte[] tar = new RawTar().GlobalPax(("a", value)).GlobalPax(("b", value)).GlobalPax(("a", value)).Entry("e").End();
+        var error = Assert.Throws<CompressionLimitException>(() => ReadAll(tar, options));
+        Assert.Equal("MaxExtendedHeaderSize", error.LimitName);
+
+        // Removed records no longer count, and the others keep their order.
+        var removing = new RawTar().GlobalPax(("keep", "1"));
+        for (int i = 0; i < 20; i++)
+        {
+            removing.GlobalPax(("a", value)).GlobalPax(("a", "")).GlobalPax(("b", value)).GlobalPax(("b", ""));
+        }
+
+        using var reader = new TarReader(new MemoryStream(removing.GlobalPax(("last", "2")).Entry("e").End()), options);
+        Assert.NotNull(reader.GetNextEntry());
+        Assert.Equal(["keep", "last"], reader.GlobalPaxRecords.Select(r => r.Key));
+        Assert.Equal("last", reader.GlobalPaxRecords[1].Key);
+    }
+
+    [Fact]
+    public void PaxHeadersBeforeOneEntryAreBoundedTogether()
+    {
+        var options = new TarReaderOptions { MaxExtendedHeaderSize = 4096 };
+        var value = new string('v', 1500);
+        byte[] tar = new RawTar().Pax(("a", value)).Pax(("b", value)).Pax(("c", value)).Entry("e").End();
+        Assert.Equal("MaxExtendedHeaderSize", Assert.Throws<CompressionLimitException>(() => ReadAll(tar, options)).LimitName);
+        byte[] each = new RawTar().Pax(("a", value)).Pax(("b", value)).Entry("e").Pax(("c", value)).Pax(("d", value)).Entry("f").End();
+        Assert.Equal(2, ReadAll(each, options).Count);
+    }
+
+    [Fact]
+    public void GlobalValuesParsedForEveryEntryAreShort()
+    {
+        byte[] path = new RawTar().GlobalPax(("path", "a" + new string('/', 5000))).Entry("e").End();
+        Assert.Equal("MaxPathLength", Assert.Throws<CompressionLimitException>(() => ReadAll(path)).LimitName);
+        byte[] time = new RawTar().GlobalPax(("mtime", "1." + new string('0', 5000))).Entry("e").End();
+        Assert.Throws<CompressionFormatException>(() => ReadAll(time));
+    }
 }
