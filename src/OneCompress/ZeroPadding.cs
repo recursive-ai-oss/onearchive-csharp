@@ -1,8 +1,9 @@
 namespace RecursiveAI.OneCompress;
 
 /// <summary>
-/// Zero bytes after the last member, frame or stream, as archivers leave when they pad piped output to a whole record. The
-/// decompression streams refuse them unless their internal AllowZeroPadding is set, which the archive readers do.
+/// Zero bytes after the last member, frame or stream, as archivers leave when they pad piped output to a whole record. gzip
+/// accepts them always; the other decompression streams refuse them unless their internal AllowZeroPadding is set, which the
+/// archive readers do.
 /// </summary>
 internal static class ZeroPadding
 {

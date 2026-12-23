@@ -297,17 +297,16 @@ public class CompressedTarCheckTests
         Assert.Equal(2, whole.Extract(temp.Combine("o")).EntriesExtracted);
     }
 
-    // The codecs' own entry points still refuse the padding.
+    // The codecs' own entry points still refuse the padding, except gzip's, whose files are commonly padded.
     [Fact]
     public void PublicCodecStreamsKeepRefusingPadding()
     {
         byte[] data = ContainerVectors.Big(1000);
         byte[] Padded(ArchiveCompression c) => [.. Compress(c, data), .. new byte[512]];
-        Assert.Throws<CompressionFormatException>(() => GZip.Decompress(Padded(ArchiveCompression.Gzip)));
+        Assert.Equal(data, GZip.Decompress(Padded(ArchiveCompression.Gzip)));
         Assert.Throws<CompressionFormatException>(() => Zstd.Decompress(Padded(ArchiveCompression.Zstd)));
         Stream[] streams =
         [
-            new DeflateCodecStream(new MemoryStream(Padded(ArchiveCompression.Gzip)), DeflateFormat.GZip),
             new ZstdStream(new MemoryStream(Padded(ArchiveCompression.Zstd))),
             new Lz4Stream(new MemoryStream(Padded(ArchiveCompression.Lz4))),
             new BZip2Stream(new MemoryStream(Padded(ArchiveCompression.Bzip2))),
