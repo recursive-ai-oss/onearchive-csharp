@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 
 namespace RecursiveAI.OneArchive.Iso;
 
@@ -90,6 +91,7 @@ public sealed class IsoWriter : ArchiveWriter
     private sealed class Node(string name, Node? parent, ArchiveEntryKind kind)
     {
         public string Name = name;
+        public byte[]? NameBytes;
         public Node? Parent = parent;
         public ArchiveEntryKind Kind = kind;
         public ArchiveEntry? Entry;
@@ -139,7 +141,8 @@ public sealed class IsoWriter : ArchiveWriter
 
     private async ValueTask AddAsync(ArchiveEntry entry, Stream? content, bool async, CancellationToken ct)
     {
-        string[] parts = SplitName(entry.Name);
+        byte[][]? stored = StoredParts(entry);
+        string[] parts = SplitName(entry.Name, stored);
         ArchiveEntryKind kind = entry.Kind;
         bool special = kind is ArchiveEntryKind.CharacterDevice or ArchiveEntryKind.BlockDevice or ArchiveEntryKind.Fifo or ArchiveEntryKind.Symlink;
         if (special && !_options.RockRidge)
@@ -190,6 +193,7 @@ public sealed class IsoWriter : ArchiveWriter
             if (!dir.Map.TryGetValue(parts[i], out Node? next))
             {
                 next = NewNode(parts[i], dir, ArchiveEntryKind.Directory);
+                next.NameBytes = stored?[i];
             }
             else if (!next.IsDirectory)
             {
@@ -208,11 +212,13 @@ public sealed class IsoWriter : ArchiveWriter
             }
 
             existing.Entry = entry;
+            existing.NameBytes = stored?[^1];
             return;
         }
 
         Node node = NewNode(leaf, dir, kind == ArchiveEntryKind.HardLink ? ArchiveEntryKind.File : kind);
         node.Entry = entry;
+        node.NameBytes = stored?[^1];
         if (linkTarget is not null)
         {
             node.LinkTo = linkTarget;
@@ -265,7 +271,37 @@ public sealed class IsoWriter : ArchiveWriter
         return cur;
     }
 
-    private static string[] SplitName(string name)
+    // The stored bytes of each component of a name read from an image, if they still read as that name.
+    private static byte[][]? StoredParts(ArchiveEntry entry)
+    {
+        if (entry is not IsoEntry { NameBytes.IsEmpty: false } read)
+        {
+            return null;
+        }
+
+        ReadOnlySpan<byte> bytes = read.NameBytes.Span;
+        string[] names = entry.Name.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = new List<byte[]>(names.Length);
+        foreach (Range range in bytes.Split((byte)'/'))
+        {
+            ReadOnlySpan<byte> part = bytes[range];
+            if (part.IsEmpty)
+            {
+                continue;
+            }
+
+            if (parts.Count == names.Length || PathRules.DecodeName(part) != names[parts.Count])
+            {
+                return null;
+            }
+
+            parts.Add(part.ToArray());
+        }
+
+        return parts.Count == names.Length ? [.. parts] : null;
+    }
+
+    private static string[] SplitName(string name, byte[][]? stored = null)
     {
         string[] parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
@@ -273,14 +309,15 @@ public sealed class IsoWriter : ArchiveWriter
             throw new ArgumentException("The entry name must not be empty.", nameof(name));
         }
 
-        foreach (string p in parts)
+        for (int i = 0; i < parts.Length; i++)
         {
+            string p = parts[i];
             if (p is "." or ".." || p.Contains('\0', StringComparison.Ordinal))
             {
                 throw new ArgumentException($"The entry name '{name}' contains '.', '..' or NUL as a component.", nameof(name));
             }
 
-            if (Encoding.UTF8.GetByteCount(p) > 255)
+            if ((stored?[i].Length ?? Encoding.UTF8.GetByteCount(p)) > 255)
             {
                 throw new ArchiveUnsupportedException(IsoReader.Name, $"a name component longer than 255 bytes ('{p[..Math.Min(p.Length, 40)]}...')");
             }
@@ -874,7 +911,7 @@ public sealed class IsoWriter : ArchiveWriter
         if (special == Special.None && name is not null)
         {
             // RRIP 4.1.4: the real name, in pieces of at most 250 bytes that continue each other.
-            byte[] bytes = Encoding.UTF8.GetBytes(name);
+            byte[] bytes = n.NameBytes ?? Encoding.UTF8.GetBytes(name);
             for (int off = 0; off < bytes.Length; off += 250)
             {
                 int len = Math.Min(250, bytes.Length - off);

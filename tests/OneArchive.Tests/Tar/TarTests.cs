@@ -645,4 +645,40 @@ public class TarTests
         byte[] tar = new RawTar().Entry("a", 'M').End();
         Assert.Throws<ArchiveUnsupportedException>(() => ReadAll(tar));
     }
+
+    [Fact]
+    public void AnEmptyValueInALaterGlobalHeaderRemovesTheRecord()
+    {
+        byte[] tar = new RawTar()
+            .GlobalPax(("uname", "globaluser"), ("comment", "g1"))
+            .Entry("a")
+            .GlobalPax(("uname", ""), ("comment", ""))
+            .Entry("b")
+            .End();
+        using var reader = new TarReader(new MemoryStream(tar));
+        Assert.Equal("globaluser", reader.GetNextEntry()!.UserName);
+        TarEntry b = reader.GetNextEntry()!;
+        Assert.Equal("user", b.UserName);
+        Assert.Empty(b.PaxRecords);
+        Assert.Empty(reader.GlobalPaxRecords);
+    }
+
+    [Fact]
+    public void AnArchiveOfOnlyAGlobalHeaderIsEmpty()
+    {
+        byte[] tar = new RawTar().GlobalPax(("comment", "g1")).End();
+        using var reader = new TarReader(new MemoryStream(tar));
+        Assert.Null(reader.GetNextEntry());
+        Assert.Equal("g1", Assert.Single(reader.GlobalPaxRecords).Value);
+    }
+
+    [Fact]
+    public void HeaderSizeIsTheHeadersOwnField()
+    {
+        byte[] tar = new RawTar().Pax(("size", "700")).Entry("a", data: new byte[700], size: 0).End();
+        (TarEntry entry, byte[] data) = Assert.Single(ReadAll(tar));
+        Assert.Equal(0, entry.HeaderSize);
+        Assert.Equal(700, entry.Size);
+        Assert.Equal(700, data.Length);
+    }
 }

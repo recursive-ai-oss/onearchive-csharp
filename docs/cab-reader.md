@@ -31,10 +31,10 @@ All integers are little-endian.
 
 ## Data blocks
 
-- **Checksum** ([MS-CAB] 3.1): XOR of the little-endian 32-bit words of the data, then the same function continued over `cbData` and
-  `cbUncomp` (four bytes), where a trailing partial word is built from the last byte down. **[tool]** The data reserve is not included,
-  although the specification calls the second part the "header area": with reserve bytes present, only this reading extracts under
-  cabextract. A zero `csum` is not checked. A mismatch raises `CompressionFormatException` at the block's offset unless
+- **Checksum** ([MS-CAB] 2.4 and 3.1): XOR of the little-endian 32-bit words of the data, then the same function continued over
+  `cbData`, `cbUncomp` and the data reserve, where a trailing partial word is built from the last byte down. **[tool]** 7-Zip
+  agrees; cabextract 1.11 leaves the data reserve out, so a checksum over `cbData` and `cbUncomp` alone is accepted too.
+  A zero `csum` is not checked. A mismatch raises `CompressionFormatException` at the block's offset unless
   `VerifyChecksum` is false.
 - **Stored**: `cbData` must equal `cbUncomp`.
 - **MSZIP**: the block is `CK` then a raw deflate stream that ends with a final block and produces exactly `cbUncomp` bytes. Matches may
@@ -49,6 +49,12 @@ All integers are little-endian.
 - The source must be seekable (`Archive` copies a forward-only source into memory first, subject to `MaxTotalSize`).
 - A folder is decoded from its first block. Reading files in table order costs one pass; going back decodes from the start again. At
   most two idle decoders are kept. Entries are listed in table order.
+- A table that lists files out of order (backwards within a folder, or alternating between folders) makes reading it in that order
+  decode data again. That repeated work is added up per file, as if the files were read in table order with one decoder: each
+  restart costs the smaller of 32,768 and the folder's bytes already decoded, plus 1,024 for each block up to the file
+  (at most `min(uoffFolderStart + 1, cCFData)`), and every already decoded byte passed over to reach a file counts once. A file at
+  which the sum exceeds `MaxTotalSize` cannot be opened (`CompressionLimitException`); it is still listed. Empty and continued
+  files cost nothing. A cabinet whose files are in order costs zero.
 - Limits: `MaxEntryCount`, `MaxPathLength`, `MaxPathDepth`, `MaxTotalSize` (declared sizes, checked while listing),
   `MaxExpansionRatio` (compressed bytes counted per block including headers, output per block), `MaxWindowSize` (the LZX window,
   checked when an entry is opened). Errors name the format `cab` and the offset of the field or block at fault; errors from the

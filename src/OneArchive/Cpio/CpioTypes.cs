@@ -64,6 +64,19 @@ public sealed class CpioEntry : ArchiveEntry
     /// Only a reader on a seekable stream can do that; on a forward-only stream a stub reads as empty.
     /// </summary>
     public bool ContentFromLaterLink { get; init; }
+
+    /// <summary>
+    /// Gets the stored bytes of the name when they are not valid UTF-8 (<see cref="ArchiveEntry.Name"/> is then their
+    /// ISO 8859-1 reading); empty otherwise. A writer given the entry stores these bytes as long as they still read as
+    /// <see cref="ArchiveEntry.Name"/>.
+    /// </summary>
+    public ReadOnlyMemory<byte> NameBytes { get; init; }
+
+    /// <summary>
+    /// Gets the stored bytes of a symbolic link's target when they are not valid UTF-8, on the same terms as
+    /// <see cref="NameBytes"/>; empty otherwise.
+    /// </summary>
+    public ReadOnlyMemory<byte> LinkTargetBytes { get; init; }
 }
 
 /// <summary>Options for <see cref="CpioReader"/>.</summary>

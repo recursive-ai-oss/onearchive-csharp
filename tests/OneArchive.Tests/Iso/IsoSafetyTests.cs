@@ -315,4 +315,23 @@ public class IsoSafetyTests
         Assert.False(File.Exists("/abs.txt"));
         Assert.False(File.Exists(temp.Combine("x")));
     }
+
+    [Fact]
+    public void ABlockSizeThatDiffersBetweenTheByteOrdersIsDamage()
+    {
+        byte[] image = RawIso.Image([]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(image.AsSpan(16 * S + 130), 512);
+        Assert.Throws<CompressionFormatException>(() => ReadAll(image));
+    }
+
+    [Fact]
+    public void AContinuationAreaThatCrossesASectorIsRefused()
+    {
+        byte[] image = RawIso.Image(
+            [RawIso.Rec("F.TXT;1", 18, 0, 0, RawIso.Concat(RawIso.Px(0x81A4), RawIso.Ce(19, 2040, 100)))],
+            true,
+            RawIso.Sector([]),
+            RawIso.Sector([]));
+        Assert.Throws<CompressionFormatException>(() => ReadAll(image));
+    }
 }

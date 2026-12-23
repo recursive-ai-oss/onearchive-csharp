@@ -26,6 +26,7 @@ public class RarVolumeTests
         Assert.True(big.ContinuesInNextVolume);
         Assert.True(big.PackedSize < big.Size);
         Assert.Null(big.Crc32);
+        Assert.Null(big.Blake2sp);
         Assert.Equal((UnixFileMode)0b100_111_101_101, big.Mode);
         Assert.Equal(sources["big.bin"], Sha(RarReaderTests.ReadAll(r.OpenEntryStream())));
 
@@ -184,5 +185,28 @@ public class RarVolumeTests
         Assert.True(ex.IsTruncated);
         Assert.Contains("volume 5", ex.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(t.Combine("out/big.bin")));
+    }
+
+    [Fact]
+    public void ABadNextVolumeKeepsGivingItsError()
+    {
+        var options = new RarReaderOptions { Volumes = _ => new MemoryStream("not a volume of this set"u8.ToArray()) };
+        using var r = new RarReader(File.OpenRead(First), options);
+        r.GetNextEntry();
+        Assert.Throws<CompressionFormatException>(() => r.OpenEntryStream().CopyTo(Stream.Null));
+        Assert.Throws<CompressionFormatException>(() => r.GetNextEntry());
+        Assert.Throws<CompressionFormatException>(() => r.GetNextEntry());
+    }
+
+    [Fact]
+    public void AFileWithoutTheSignatureIsNotCalledTruncated()
+    {
+        using var other = new RarReader(new MemoryStream("plain text, longer than a signature"u8.ToArray()));
+        Assert.False(Assert.Throws<CompressionFormatException>(() => other.GetNextEntry()).IsTruncated);
+        Assert.Throws<CompressionFormatException>(() => other.GetNextEntry());
+        using var shortOther = new RarReader(new MemoryStream("text"u8.ToArray()));
+        Assert.False(Assert.Throws<CompressionFormatException>(() => shortOther.GetNextEntry()).IsTruncated);
+        using var cut = new RarReader(new MemoryStream("Rar!"u8.ToArray()));
+        Assert.True(Assert.Throws<CompressionFormatException>(() => cut.GetNextEntry()).IsTruncated);
     }
 }

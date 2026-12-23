@@ -1,4 +1,3 @@
-using System.Text;
 using RecursiveAI.OneArchive.Internal;
 using RecursiveAI.OneCompress;
 
@@ -10,7 +9,7 @@ namespace RecursiveAI.OneArchive.Cpio;
 /// <remarks>
 /// <para>Formats: the GNU cpio manual's "new ASCII" and "crc" formats and POSIX.1's cpio ("odc") format. The old binary
 /// format raises <see cref="ArchiveUnsupportedException"/>. All entries must use the variant of the first one.</para>
-/// <para>Names are decoded as UTF-8. The archive ends with the entry named <c>TRAILER!!!</c>; data after it (the zero padding
+/// <para>Names are decoded as UTF-8 when valid and as ISO 8859-1 otherwise (see <see cref="CpioEntry.NameBytes"/>). The archive ends with the entry named <c>TRAILER!!!</c>; data after it (the zero padding
 /// to a block) is ignored. A symbolic link's data is read as its target, which must not exceed
 /// <see cref="ArchiveLimits.MaxPathLength"/>.</para>
 /// <para>Hard links: newc and crc store a file with a link count above one once, with the last of its names; the earlier
@@ -176,6 +175,7 @@ public sealed class CpioReader : ArchiveReader
         };
 
         string? link = null;
+        byte[]? linkBytes = null;
         long logicalSize = kind == ArchiveEntryKind.File ? h.Size : 0;
         long contentOffset = dataStart;
         bool stub = false;
@@ -198,7 +198,8 @@ public sealed class CpioReader : ArchiveReader
                 throw new CompressionFormatException(CpioHeader.FormatName, dataStart, "a symbolic link target without NUL bytes");
             }
 
-            link = Encoding.UTF8.GetString(target);
+            link = PathRules.DecodeName(target);
+            linkBytes = System.Text.Unicode.Utf8.IsValid(target) ? null : target;
         }
         else if (kind == ArchiveEntryKind.File && variant != CpioFormat.Odc && h.NLink > 1 && h.Size == 0)
         {
@@ -262,6 +263,8 @@ public sealed class CpioReader : ArchiveReader
             Checksum = h.Check,
             IsLinkStub = stub,
             ContentFromLaterLink = fromLater,
+            NameBytes = h.NameBytes,
+            LinkTargetBytes = linkBytes,
         };
         _current = entry;
         return entry;
@@ -325,6 +328,7 @@ public sealed class CpioReader : ArchiveReader
     {
         public bool IsTrailer;
         public string Name;
+        public byte[]? NameBytes;
         public long Ino, Uid, Gid, NLink, MTime, Size, DevMajor, DevMinor, RdevMajor, RdevMinor;
         public uint Mode, Check;
         public long DataStart;
@@ -459,7 +463,8 @@ public sealed class CpioReader : ArchiveReader
             return h;
         }
 
-        h.Name = Encoding.UTF8.GetString(nameBytes);
+        h.Name = PathRules.DecodeName(nameBytes);
+        h.NameBytes = System.Text.Unicode.Utf8.IsValid(nameBytes) ? null : nameBytes.ToArray();
         return h;
     }
 }

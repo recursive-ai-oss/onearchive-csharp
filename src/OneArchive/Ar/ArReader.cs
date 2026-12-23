@@ -35,7 +35,6 @@ public sealed class ArReader : ArchiveReader
     private bool _ended;
     private bool _pad;
     private long _next;
-    private int _hidden;
     private RangeEntryStream? _entryStream;
     private ArEntry? _current;
 
@@ -318,6 +317,7 @@ public sealed class ArReader : ArchiveReader
         ArMemberKind kind = ArMemberKind.Regular;
         ArNameStyle style = ArNameStyle.Inline;
         string name;
+        byte[]? stored = null;
         long contentSize = size;
         if (field.StartsWith("#1/"u8) && AllDigits(field[3..]) && field.Length <= 3 + 12)
         {
@@ -338,11 +338,11 @@ public sealed class ArReader : ArchiveReader
                 throw new CompressionFormatException(Name, dataStart, "the member's name (the archive ended inside it)", true);
             }
 
-            name = Text(nameBytes.AsSpan().TrimEnd((byte)0), dataStart);
+            name = Text(nameBytes.AsSpan().TrimEnd((byte)0), dataStart, out stored);
             style = ArNameStyle.BsdInline;
             dataStart += n;
             contentSize = size - n;
-            if (name is "__.SYMDEF" or "__.SYMDEF SORTED" or "__.SYMDEF_64" or "__.SYMDEF_64 SORTED")
+            if (IsBsdSymbolTable(name))
             {
                 kind = ArMemberKind.SymbolTable;
             }
@@ -400,22 +400,24 @@ public sealed class ArReader : ArchiveReader
                 throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxPathLength), Limits.MaxPathLength, entryName.Length);
             }
 
-            name = Text(entryName, at);
+            name = Text(entryName, at, out stored);
             style = ArNameStyle.GnuTable;
         }
         else
         {
             ReadOnlySpan<byte> inline = field.EndsWith((byte)'/') ? field[..^1] : field;
-            name = Text(inline, at);
+            name = Text(inline, at, out stored);
+
+            // Only the bare form: "__.SYMDEF/" is a file of that name in the variants that close names with '/'.
+            if (!field.EndsWith((byte)'/') && IsBsdSymbolTable(name))
+            {
+                kind = ArMemberKind.SymbolTable;
+            }
         }
 
         if (kind != ArMemberKind.Regular && !_options.IncludeSpecialMembers)
         {
-            if (++_hidden > Limits.MaxEntryCount)
-            {
-                throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxEntryCount), Limits.MaxEntryCount, _hidden);
-            }
-
+            CountMember();
             return null;
         }
 
@@ -434,10 +436,14 @@ public sealed class ArReader : ArchiveReader
             DataOffset = dataStart,
             RawName = rawName,
             RawMode = (uint)mode,
+            NameBytes = stored,
         };
     }
 
-    private static string Text(ReadOnlySpan<byte> bytes, long offset)
+    private static bool IsBsdSymbolTable(string name) => name is "__.SYMDEF" or "__.SYMDEF SORTED" or "__.SYMDEF_64" or "__.SYMDEF_64 SORTED";
+
+    // Decodes a name; 'stored' receives its bytes when the text does not give them back.
+    private static string Text(ReadOnlySpan<byte> bytes, long offset, out byte[]? stored)
     {
         if (bytes.IsEmpty)
         {
@@ -449,6 +455,7 @@ public sealed class ArReader : ArchiveReader
             throw new CompressionFormatException(Name, offset, "a member name without NUL bytes");
         }
 
-        return Encoding.UTF8.GetString(bytes);
+        stored = System.Text.Unicode.Utf8.IsValid(bytes) ? null : bytes.ToArray();
+        return PathRules.DecodeName(bytes);
     }
 }

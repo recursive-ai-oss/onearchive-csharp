@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 
 namespace RecursiveAI.OneArchive.Cpio;
 
@@ -7,12 +8,13 @@ namespace RecursiveAI.OneArchive.Cpio;
 /// Writes cpio archives in the newc, crc or odc format.
 /// </summary>
 /// <remarks>
+/// <para>An entry named <c>TRAILER!!!</c> is refused with <see cref="ArgumentException"/>.</para>
 /// <para>The output depends only on the entries and options: times are written only when the entry has one (zero
 /// otherwise), and inode numbers come from a counter that starts at 1 and increases by one per entry, unless the entry is a
 /// <see cref="CpioEntry"/> with an <see cref="CpioEntry.Inode"/>. The archive ends with a <c>TRAILER!!!</c> entry and is
 /// padded with zeros to <see cref="CpioWriterOptions.BlockSize"/>.</para>
 /// <para>Defaults for missing fields: mode 0644 (files), 0755 (directories), 0777 (symbolic links); link count 2 for a
-/// directory and 1 otherwise. Names are written as UTF-8; a directory's trailing <c>/</c> is dropped.</para>
+/// directory and 1 otherwise. Names are written as UTF-8 (or as the stored bytes of <see cref="CpioEntry.NameBytes"/>); a directory's trailing <c>/</c> is dropped.</para>
 /// <para>Hard links: <see cref="ArchiveEntryKind.HardLink"/> entries are refused, because newc stores the data with the last
 /// name of a file and a streaming writer cannot know which that is. To write links, pass <see cref="CpioEntry"/> values with
 /// the same <see cref="CpioEntry.Inode"/> and <see cref="CpioEntry.NLink"/> set, empty content for every name but the last, and
@@ -102,7 +104,7 @@ public sealed class CpioWriter : ArchiveWriter
                 throw new ArgumentException("A symbolic link needs a link target.", nameof(entry));
             }
 
-            linkBytes = Encoding.UTF8.GetBytes(entry.LinkTarget);
+            linkBytes = Stored((entry as CpioEntry)?.LinkTargetBytes ?? default, entry.LinkTarget);
             size = linkBytes.Length;
         }
         else
@@ -139,7 +141,8 @@ public sealed class CpioWriter : ArchiveWriter
                 ArchiveEntryKind.Symlink => 0x1FF,
                 _ => 0x1A4,
             };
-        long ino = cpio is { Inode: > 0 } ? cpio.Inode : ++_nextInode;
+        // The counter counts every entry, so an entry's number does not depend on which others brought their own.
+        long ino = cpio is { Inode: > 0 } ? cpio.Inode : _nextInode + 1;
         long nlink = cpio is { NLink: > 0 } ? cpio.NLink : entry.Kind == ArchiveEntryKind.Directory ? 2 : 1;
         long mtime = entry.ModifiedTime is { } t ? t.ToUnixTimeSeconds() : 0;
         if (mtime < 0)
@@ -152,7 +155,16 @@ public sealed class CpioWriter : ArchiveWriter
         long rdevMinor = device ? entry.DeviceMinor : 0;
         long devMajor = cpio?.FileSystemDeviceMajor ?? 0;
         long devMinor = cpio?.FileSystemDeviceMinor ?? 0;
-        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        ReadOnlySpan<byte> read = cpio is not null ? cpio.NameBytes.Span : default;
+        byte[] nameBytes = !read.IsEmpty && PathRules.DecodeName(read) == entry.Name
+            ? (entry.Kind == ArchiveEntryKind.Directory && read.Length > 1 ? read.TrimEnd((byte)'/') : read).ToArray()
+            : Encoding.UTF8.GetBytes(name);
+        if (nameBytes.AsSpan().SequenceEqual(CpioHeader.TrailerName))
+        {
+            // A reader would end there and lose this entry and all that follow.
+            throw new ArgumentException("TRAILER!!! is the name that ends a cpio archive; an entry cannot have it.", nameof(entry));
+        }
+
 
         // The crc format puts the byte sum before the data, so it has to be known first.
         uint check = 0;
@@ -179,6 +191,7 @@ public sealed class CpioWriter : ArchiveWriter
             throw;
         }
 
+        _nextInode++;
         try
         {
             await WriteAsync(header, async, cancellationToken).ConfigureAwait(false);
@@ -213,6 +226,9 @@ public sealed class CpioWriter : ArchiveWriter
             buffered?.Dispose();
         }
     }
+
+    private static byte[] Stored(ReadOnlyMemory<byte> read, string text) =>
+        !read.IsEmpty && PathRules.DecodeName(read.Span) == text ? read.ToArray() : Encoding.UTF8.GetBytes(text);
 
     private async ValueTask<(uint Sum, MemoryStream? Buffer)> SumAsync(Stream content, long size, string entryName, bool async, CancellationToken ct)
     {

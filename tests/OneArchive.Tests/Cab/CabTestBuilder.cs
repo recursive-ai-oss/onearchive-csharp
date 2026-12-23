@@ -79,7 +79,7 @@ public sealed class CabTestBuilder
 
     public bool OmitChecksums { get; set; }
 
-    /// <summary>1 (the default): the data is summed first, then cbData and cbUncomp only. 0: the header area also covers the data reserve, which reference tools reject.</summary>
+    /// <summary>1 (the default): the data is summed first, then cbData and cbUncomp only. 0: the header area also covers the data reserve, as [MS-CAB] 2.4 says and cabextract rejects.</summary>
     public int ChecksumVariant { get; set; } = 1;
 
     public byte[]? DataReserveFill { get; set; }

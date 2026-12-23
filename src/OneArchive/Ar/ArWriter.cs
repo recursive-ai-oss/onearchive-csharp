@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 
 namespace RecursiveAI.OneArchive.Ar;
 
@@ -80,6 +81,10 @@ public sealed class ArWriter : ArchiveWriter
         _symbols = table.ToArray();
     }
 
+    // A bare "/123" reads as a reference into the long-name table.
+    private static bool IsTableReference(ReadOnlySpan<byte> name) =>
+        name.Length > 1 && name[0] == (byte)'/' && !name[1..].ContainsAnyExceptInRange((byte)'0', (byte)'9');
+
     private static string Field(string value, int width) => value.PadRight(width, ' ');
 
     private static byte[] BuildHeader(byte[] name, long mtime, long uid, long gid, long mode, long size)
@@ -133,13 +138,17 @@ public sealed class ArWriter : ArchiveWriter
             throw new ArchiveUnsupportedException(ArReader.Name, $"a size, time, uid or gid that does not fit the 60-byte header (entry '{entry.Name}')");
         }
 
-        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        // A name read from an archive keeps its stored bytes, which need not be UTF-8.
+        byte[] nameBytes = entry is ArEntry { NameBytes.IsEmpty: false } read && PathRules.DecodeName(read.NameBytes.Span) == name
+            ? read.NameBytes.ToArray()
+            : Encoding.UTF8.GetBytes(name);
         byte[] nameField;
         byte[]? bsdName = null;
         switch (_options.Format)
         {
             case ArFormat.Bsd:
-                if (nameBytes.Length <= 16 && !name.Contains(' ', StringComparison.Ordinal) && !name.EndsWith('/') && !name.StartsWith("#1/", StringComparison.Ordinal))
+                if (nameBytes.Length <= 16 && !name.Contains(' ', StringComparison.Ordinal) && !name.EndsWith('/') && !name.StartsWith("#1/", StringComparison.Ordinal)
+                    && !IsTableReference(nameBytes))
                 {
                     nameField = nameBytes;
                 }
@@ -165,7 +174,8 @@ public sealed class ArWriter : ArchiveWriter
                 nameField = [.. nameBytes, (byte)'/'];
                 break;
             default:
-                if (nameBytes.Length <= 15 && nameBytes[0] != (byte)'/')
+                // GNU ar ends an inline name at its first '/', so a name with one goes to the table.
+                if (nameBytes.Length <= 15 && !nameBytes.AsSpan().Contains((byte)'/'))
                 {
                     nameField = [.. nameBytes, (byte)'/'];
                 }
@@ -255,10 +265,19 @@ public sealed class ArWriter : ArchiveWriter
                 throw new ArchiveUnsupportedException(ArReader.Name, "writing more than ArWriterOptions.MaxMemoryBuffer bytes in the GNU variant on a platform without temporary files", e);
             }
 
+            // A synchronous write may not await anything that can finish later.
             ms.Position = 0;
-            await ms.CopyToAsync(file, ct).ConfigureAwait(false);
+            if (async)
+            {
+                await ms.CopyToAsync(file, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                ms.CopyTo(file);
+            }
+
             _spool = file;
-            await ms.DisposeAsync().ConfigureAwait(false);
+            ms.Dispose();
         }
 
         await WriteToAsync(_spool, data, async, ct).ConfigureAwait(false);
@@ -331,13 +350,14 @@ public sealed class ArWriter : ArchiveWriter
                 if (async)
                 {
                     await spool.CopyToAsync(_stream, cancellationToken).ConfigureAwait(false);
+                    await spool.DisposeAsync().ConfigureAwait(false);
                 }
                 else
                 {
                     spool.CopyTo(_stream);
+                    spool.Dispose();
                 }
 
-                await spool.DisposeAsync().ConfigureAwait(false);
                 _spool = null;
             }
 

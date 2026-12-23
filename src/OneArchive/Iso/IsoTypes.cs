@@ -95,6 +95,13 @@ public sealed class IsoRockRidge
 /// </remarks>
 public sealed class IsoEntry : ArchiveEntry
 {
+    /// <summary>
+    /// Gets the stored bytes of the whole path when a Rock Ridge name in it is not valid UTF-8 (that component of
+    /// <see cref="ArchiveEntry.Name"/> is then its ISO 8859-1 reading); empty otherwise. A writer given the entry stores
+    /// these bytes as long as they still read as <see cref="ArchiveEntry.Name"/>.
+    /// </summary>
+    public ReadOnlyMemory<byte> NameBytes { get; init; }
+
     /// <summary>Gets the hierarchy this entry was read from.</summary>
     public IsoTree Tree { get; init; }
 
