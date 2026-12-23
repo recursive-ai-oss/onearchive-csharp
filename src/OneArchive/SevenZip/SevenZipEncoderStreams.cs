@@ -72,6 +72,9 @@ internal sealed class EncodeStepStream : WriteOnlyStream
 
     public override bool CanWrite => _buffer is not null && !_finished;
 
+    // Set when the encoder runs jobs on other threads: stops them and makes it drop everything else.
+    public Action? Abandon { get; init; }
+
     public override void Flush()
     {
     }

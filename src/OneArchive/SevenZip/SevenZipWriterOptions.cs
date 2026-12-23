@@ -91,6 +91,24 @@ public sealed class SevenZipWriterOptions
     /// <summary>Gets full LZMA options that replace the ones derived from <see cref="Level"/> and <see cref="DictionarySize"/>. Default <see langword="null"/>.</summary>
     public LzmaOptions? Lzma { get; init; }
 
+    /// <summary>The value of <see cref="JobSize"/> that asks for the method's default job size.</summary>
+    public const int AutoJobSize = -1;
+
+    /// <summary>
+    /// Gets the size in bytes of the jobs each folder is cut into so that several threads can compress it, or 0 (the default)
+    /// for no cutting. Only <see cref="SevenZipMethod.Lzma2"/> and <see cref="SevenZipMethod.Zstd"/> can use it; setting it with
+    /// another method, or with level 0, is an error. <see cref="AutoJobSize"/> picks, for LZMA2, three times the dictionary size
+    /// (at least 1 MiB, at most 1 GiB). The job size decides the bytes written; <see cref="Workers"/> never does. Jobs cost a
+    /// little compression. Any 7z reader can read the result.
+    /// </summary>
+    public int JobSize { get; init; }
+
+    /// <summary>
+    /// Gets the number of threads that compress jobs at once, 1 by default; 0 means one per processor. It changes speed and
+    /// memory, never the output. A value other than 1 needs a <see cref="JobSize"/>. In a browser, jobs run one after another.
+    /// </summary>
+    public int Workers { get; init; } = 1;
+
     /// <summary>Gets whether several files share a folder (one compression stream). Default <see langword="true"/>.</summary>
     public bool Solid { get; init; } = true;
 

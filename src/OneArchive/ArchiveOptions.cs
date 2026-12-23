@@ -7,6 +7,7 @@ using RecursiveAI.OneArchive.Iso;
 using RecursiveAI.OneArchive.Rar;
 using RecursiveAI.OneArchive.SevenZip;
 using RecursiveAI.OneArchive.Zip;
+using RecursiveAI.OneCompress.Xz;
 
 namespace RecursiveAI.OneArchive;
 
@@ -248,4 +249,11 @@ public sealed class ArchiveCreateOptions
 
     /// <summary>Gets the 7z writing options (<see cref="CompressionLevel"/>, when set, overrides <see cref="SevenZipWriterOptions.Level"/>). Default: the 7z defaults (LZMA2, level 5, solid).</summary>
     public SevenZipWriterOptions? SevenZip { get; init; }
+
+    /// <summary>
+    /// Gets the options of the xz layer of an archive compressed with xz (<c>.tar.xz</c>, <c>.xz</c>), for example
+    /// <see cref="XzCompressionOptions.BlockSize"/> and <see cref="XzCompressionOptions.Workers"/> to compress on several threads.
+    /// <see cref="CompressionLevel"/>, when set, replaces the preset. Default <see langword="null"/>. Ignored for other compressions.
+    /// </summary>
+    public XzCompressionOptions? Xz { get; init; }
 }

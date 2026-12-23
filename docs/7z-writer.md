@@ -5,10 +5,37 @@ Sources: `7zFormat.txt` (structures) and `Methods.txt` (method IDs); every point
 archives written by 7-Zip 26.00 (see the reader notes in `7z-reader.md`). `Archive.Create("a.7z")` uses the writer;
 `ArchiveCreateOptions.SevenZip` carries its options and `CompressionLevel` overrides `Level`.
 
+## Several threads
+
+```csharp
+var options = new SevenZipWriterOptions { JobSize = SevenZipWriterOptions.AutoJobSize, Workers = 0 }; // 0: one thread per processor
+Archive.Create("backup.7z", new ArchiveCreateOptions { SevenZip = options }).Add("data/").Save();
+```
+
+`JobSize` cuts the content of each folder into jobs of that many bytes (the last is shorter) and `Workers` (default 1) says how
+many are compressed at once. The job size decides the bytes; the thread count never does. `Workers` other than 1 without a
+`JobSize` is an `ArgumentException`, so threads are never silently unused. Any 7z reader can read the result.
+
+- **LZMA2** (the default method): every job starts with an empty dictionary; jobs follow each other as the chunks of one
+  LZMA2 stream in one folder, so a solid archive of one large file or of many small files both gain. `AutoJobSize` is three
+  times the dictionary, at least 1 MiB: 1, 3, 12, 48, 96, 96, 192, 192 and 192 MiB at levels 1 to 9. An input of one job runs
+  on one thread, so at the higher levels only large inputs gain much; a smaller `JobSize` (the dictionary size, say) runs
+  more in parallel and compresses a little less. Size cost and memory are in `lzma-encoder.md`, "Jobs and threads".
+- **Zstandard**: `JobSize` and `Workers` are those of `ZstdCompressionOptions` (see `zstd-encoder.md`).
+- **LZMA, PPMd, Deflate, Deflate64** and level 0 (Copy) compress on one thread: a `JobSize` with them is an
+  `ArgumentException`. `LzmaOptions.JobSize` and `Workers` inside `Lzma` are refused too; set the writer's.
+
+What does not run in parallel: reading the content, the per-file CRC-32, filters, AES encryption, writing the output and the
+header; these stay on the calling thread. Folders are compressed one after another, and a folder's last job finishes before
+the next folder starts, so non-solid archives, and solid ones that the automatic filter splits into many folders, gain only
+for files larger than a job. In a browser the jobs run one after another. A write that fails or is cancelled stops the running
+jobs; disposing the writer then does not finish them.
+
 ## Determinism
 
-The bytes depend only on the entries (in the order the caller gives them) and `SevenZipWriterOptions`. No clock is read, no
-thread is used, and nothing depends on the platform, the CPU's vector support or how the content streams chunk their reads.
+The bytes depend only on the entries (in the order the caller gives them) and `SevenZipWriterOptions` other than `Workers`. No
+clock is read, and nothing depends on the platform, the CPU's vector support, the number of threads or how the content
+streams chunk their reads.
 
 ## Layout
 

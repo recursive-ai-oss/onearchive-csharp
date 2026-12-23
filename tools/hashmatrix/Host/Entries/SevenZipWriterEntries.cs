@@ -27,6 +27,8 @@ internal static class SevenZipWriterEntries
         Matrix.Add("sevenzip-write", "deflate64-level9", (input, _) => Write(input, new SevenZipWriterOptions { Method = SevenZipMethod.Deflate64, Level = 9 }));
         Matrix.Add("sevenzip-write", "lzma2-level1", (input, _) => Write(input, new SevenZipWriterOptions { Level = 1 }));
         Matrix.Add("sevenzip-write", "lzma2-level9", (input, _) => Write(input, new SevenZipWriterOptions { Level = 9 }));
+        Matrix.Add("sevenzip-write", "lzma2-threads-jobs-64k", (input, ctx) => Write(input, new SevenZipWriterOptions { Level = 1, JobSize = 65_536, Workers = ctx.Threads }));
+        Matrix.Add("sevenzip-write", "zstd-threads-jobs-128k", (input, ctx) => Write(input, new SevenZipWriterOptions { Method = SevenZipMethod.Zstd, JobSize = 1 << 17, Workers = ctx.Threads }));
         foreach (SevenZipFilter filter in Enum.GetValues<SevenZipFilter>())
         {
             SevenZipFilter f = filter;

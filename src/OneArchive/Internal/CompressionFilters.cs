@@ -12,8 +12,8 @@ internal static class CompressionFilters
     /// <summary>True for the layers that can be written.</summary>
     public static bool CanCompress(ArchiveCompression compression) => compression is ArchiveCompression.None or ArchiveCompression.Zstd or ArchiveCompression.Lz4 or ArchiveCompression.Gzip or ArchiveCompression.Bzip2 or ArchiveCompression.Xz or ArchiveCompression.Lzip or ArchiveCompression.Brotli;
 
-    public static Stream OpenCompress(ArchiveCompression compression, Stream sink, int? level, bool leaveOpen) =>
-        Codec(compression).OpenCompress(sink, level, leaveOpen);
+    public static Stream OpenCompress(ArchiveCompression compression, Stream sink, int? level, bool leaveOpen, object? methodOptions = null) =>
+        Codec(compression).OpenCompress(sink, level, leaveOpen, methodOptions);
 
     private static ArchiveCodec Codec(ArchiveCompression compression)
     {

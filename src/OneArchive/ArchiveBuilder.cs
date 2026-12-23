@@ -329,7 +329,7 @@ public sealed class ArchiveBuilder
             bool lazyGzip = _format == ArchiveFormat.SingleStream && _compression == ArchiveCompression.Gzip;
             Stream top = _compression == ArchiveCompression.None || lazyGzip
                 ? sink
-                : CompressionFilters.OpenCompress(_compression, sink, _options.CompressionLevel, leaveSink);
+                : CompressionFilters.OpenCompress(_compression, sink, _options.CompressionLevel, leaveSink, _compression == ArchiveCompression.Xz ? _options.Xz : null);
             ArchiveWriter writer = _format switch
             {
                 ArchiveFormat.Zip => new ZipWriter(sink, ZipOptions(), leaveOpen: leaveSink),
@@ -428,7 +428,7 @@ public sealed class ArchiveBuilder
             Method = z.Method, Level = _options.CompressionLevel ?? z.Level, DictionarySize = z.DictionarySize, Lzma = z.Lzma, Solid = z.Solid, SolidBlockSize = z.SolidBlockSize,
             SolidFileCount = z.SolidFileCount, Filter = z.Filter, DeltaDistance = z.DeltaDistance, EncodeHeader = z.EncodeHeader,
             Password = _options.Password.IsEmpty ? z.Password : _options.Password, EncryptHeader = z.EncryptHeader,
-            KeyDerivationPower = z.KeyDerivationPower, RandomBytes = z.RandomBytes,
+            KeyDerivationPower = z.KeyDerivationPower, RandomBytes = z.RandomBytes, JobSize = z.JobSize, Workers = z.Workers,
         };
     }
 

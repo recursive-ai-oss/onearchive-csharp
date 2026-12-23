@@ -49,7 +49,8 @@ internal sealed class ZstdArchiveCodec : ArchiveCodec
         int level = SevenZipLevels[options.Level];
         // Five bytes as other tools write them: a version (1.5), the level and two zeros. Some refuse a coder without them.
         setProperties([1, 5, (byte)level, 0, 0]);
-        return new ZstdStream(sink, new ZstdCompressionOptions { Level = level }, leaveOpen: true);
+        var zstd = new ZstdCompressionOptions { Level = level, JobSize = options.JobSize, Workers = options.Workers };
+        return new ZstdStream(sink, zstd, leaveOpen: true);
     }
 }
 
@@ -163,6 +164,21 @@ internal sealed class XzArchiveCodec : ArchiveCodec
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new XzEncoderStream(sink, new XzCompressionOptions { Lzma = new LzmaOptions { Preset = level ?? LzmaOptions.DefaultPreset } }, leaveOpen);
 
+    public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen, object? methodOptions)
+    {
+        if (methodOptions is not XzCompressionOptions o)
+        {
+            return OpenCompress(sink, level, leaveOpen);
+        }
+
+        if (level is { } preset)
+        {
+            o = new XzCompressionOptions { Lzma = o.Lzma.With(preset: preset), Check = o.Check, BlockSize = o.BlockSize, Workers = o.Workers, Filters = o.Filters };
+        }
+
+        return new XzEncoderStream(sink, o, leaveOpen);
+    }
+
     public override ZipBlockDecoder CreateZipDecoder(long size, long dataOffset, ArchiveLimits limits) =>
         new(new XzDecoder(new XzDecompressionOptions { MaxDictionarySize = limits.MaxWindowSize, MaxOutputSize = long.MaxValue }).Decompress);
 }
@@ -231,11 +247,25 @@ internal sealed class LzmaArchiveCodec : ArchiveCodec
 
     public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold)
     {
+        if (method == SevenZipMethod.Lzma2 && options.JobSize != 0 && LzmaJobs.Threads(options.Workers) > 1)
+        {
+            // Jobs on other threads size their own memory, so nothing needs to be held back to learn the folder's length.
+            var enc = new Lzma2Encoder(OptionsFor(options).With(jobSize: options.JobSize, workers: options.Workers), knownLength);
+            setProperties([enc.DictionaryProperty]);
+            return new EncodeStepStream(sink, enc.Compress, 0) { Abandon = enc.Abandon };
+        }
+
         if (method == SevenZipMethod.Lzma2)
         {
             return new DeferredCompressorStream(length =>
             {
-                var enc = new Lzma2Encoder(OptionsFor(options), knownLength >= 0 ? knownLength : length);
+                var lzma = OptionsFor(options);
+                if (options.JobSize != 0)
+                {
+                    lzma = lzma.With(jobSize: options.JobSize);
+                }
+
+                var enc = new Lzma2Encoder(lzma, knownLength >= 0 ? knownLength : length);
                 setProperties([enc.DictionaryProperty]);
                 return new EncodeStepStream(sink, enc.Compress, 0);
             }, deferThreshold);
