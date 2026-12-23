@@ -702,4 +702,51 @@ public class ArchiveTests
         Assert.Equal(4, archive.Find("src/one/sub/f")!.Size);
         Assert.Equal(4, archive.Find("src/two/sub/f")!.Size);
     }
+
+    // On Windows only a link of the directory kind opens as a directory; elsewhere there is one kind.
+    [Fact]
+    public void LinksToDirectoriesOpenAsDirectories()
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        byte[] tar = new RawTar()
+            .Entry("early", '2', link: "later/dir")
+            .Entry("chain", '2', link: "early")
+            .Entry("later/dir/f", data: "body"u8.ToArray())
+            .Entry("late", '2', link: "later/dir")
+            .Entry("file", '2', link: "later/dir/f")
+            .End();
+        string target = t.Combine("out");
+
+        // The second run replaces the directory links the first one left.
+        for (int run = 0; run < 2; run++)
+        {
+            Archive.Extract(new MemoryStream(tar), target, new() { Existing = ExistingFilePolicy.Overwrite });
+            foreach (string link in new[] { "early", "chain", "late" })
+            {
+                string path = Path.Combine(target, link);
+                Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint | FileAttributes.Directory), link);
+                Assert.Equal("body", File.ReadAllText(Path.Combine(path, "f")));
+                Assert.Single(Directory.GetFiles(path));
+            }
+
+            Assert.Equal("body", File.ReadAllText(Path.Combine(target, "file")));
+            Assert.False(File.GetAttributes(Path.Combine(target, "file")).HasFlag(FileAttributes.Directory));
+        }
+
+        // Replacing a directory link removes the link and leaves what it led to.
+        Archive.Extract(new MemoryStream(new RawTar().Entry("early", data: "now a file"u8.ToArray()).End()), target, new() { Existing = ExistingFilePolicy.Overwrite });
+        Assert.Equal("now a file", File.ReadAllText(Path.Combine(target, "early")));
+        Assert.Equal("body", File.ReadAllText(Path.Combine(target, "later", "dir", "f")));
+    }
+
+    [Fact]
+    public void ADirectoryLinkIsMadeEvenWhenExtractionStopsEarly()
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("link", '2', link: "dir").Entry("dir/f").Entry("../bad").End();
+        Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out")));
+        Assert.Single(Directory.GetFiles(t.Combine("out/link")));
+    }
 }

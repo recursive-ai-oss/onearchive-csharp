@@ -64,6 +64,10 @@ internal sealed class ArchiveExtractor
     // Where links already followed lead, so that they are not followed again. Emptied whenever a link is made or removed.
     private readonly Dictionary<string, string> _linkLeadsTo = new(StringComparer.Ordinal);
 
+    // On Windows a link says whether it leads to a file or to a directory, and only the right kind can be opened. The
+    // links made, by path, with the target written, to be looked at again once nothing else will be created.
+    private readonly Dictionary<string, string> _windowsLinks = new(StringComparer.Ordinal);
+
     // Links made under the Safe policy, looked at again once nothing else will be created.
     private readonly List<(string Path, string Entry)> _safeLinks = [];
 
@@ -124,6 +128,7 @@ internal sealed class ArchiveExtractor
 
             linksChecked = true;
             var (removed, overBudget) = RemoveStrayLinks();
+            MarkDirectoryLinks();
 
             // Directory permissions and times go last: a read-only directory must not stop its own contents, and
             // writing files changes a directory's time. Every entry is out by now, so they are applied even when a
@@ -153,6 +158,16 @@ internal sealed class ArchiveExtractor
             if (!linksChecked)
             {
                 RemoveStrayLinks();
+                try
+                {
+                    MarkDirectoryLinks();
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
             }
 
             // Nor may it leave a directory open to more than its entry allows.
@@ -346,6 +361,60 @@ internal sealed class ArchiveExtractor
 
         _safeLinks.Clear();
         return (removed, overBudget);
+    }
+
+    // Makes anew, as a directory link, every link made that turns out to lead to a directory: the target may only have
+    // been created after the link. The target text stays, so where the link leads, which is what was checked, does not
+    // change. A link too costly to follow stays as it is.
+    private void MarkDirectoryLinks()
+    {
+        _linkSteps = 0;
+        foreach (var (path, target) in _windowsLinks)
+        {
+            if (Internal.PathRules.ReadLink(path) is null || IsDirectoryEntry(path))
+            {
+                continue;
+            }
+
+            if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _) && real is not null && Directory.Exists(real))
+            {
+                File.Delete(path);
+                Directory.CreateSymbolicLink(path, target);
+            }
+        }
+
+        _windowsLinks.Clear();
+    }
+
+    // Whether the thing at the path, not what it may lead to, is a directory or a directory link.
+    private static bool IsDirectoryEntry(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.Directory) != 0;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // Removes a file or a link, never what a link leads to. Windows removes a directory link as a directory, without
+    // looking inside.
+    private static void Delete(string path)
+    {
+        if (OperatingSystem.IsWindows() && IsDirectoryEntry(path) && Internal.PathRules.ReadLink(path) is not null)
+        {
+            Directory.Delete(path);
+        }
+        else
+        {
+            File.Delete(path);
+        }
     }
 
     private void RemoveLink(string path)
@@ -566,7 +635,7 @@ internal sealed class ArchiveExtractor
                 return false;
             case ExistingFilePolicy.Overwrite:
                 // Replace the link or file itself; never write through a link.
-                File.Delete(dest);
+                Delete(dest);
                 if (link)
                 {
                     _linkLeadsTo.Clear();
@@ -711,7 +780,12 @@ internal sealed class ArchiveExtractor
         try
         {
             // Windows cannot open a link whose stored target is written with '/'.
-            File.CreateSymbolicLink(dest, OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target);
+            string written = OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target;
+            File.CreateSymbolicLink(dest, written);
+            if (OperatingSystem.IsWindows())
+            {
+                _windowsLinks[dest] = written;
+            }
         }
         catch (PlatformNotSupportedException e)
         {
@@ -861,7 +935,7 @@ internal sealed class ArchiveExtractor
     {
         try
         {
-            File.Delete(path);
+            Delete(path);
         }
         catch (IOException)
         {

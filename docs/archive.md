@@ -150,7 +150,9 @@ Other behaviour, fixed:
   (`RestorePermissions`, default true); modification times for files and directories (`RestoreTimes`, default true).
 - A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay. `Extract` and
   `ExtractAsync` check the token after every read.
-- On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link.
+- On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link. A link whose target is a
+  directory when the extraction ends, early or not, is made a directory link, whether the target came before or after it.
+  A link to something that is not there stays a file link, even if a directory appears there later.
 - Races with other processes changing the target while it is extracted are not defended against.
 
 ### Limits (`ArchiveLimits`)
