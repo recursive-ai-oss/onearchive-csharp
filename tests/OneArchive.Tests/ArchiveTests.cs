@@ -678,6 +678,21 @@ public class ArchiveTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => _ = await content.ReadAsync(new byte[100], TestContext.Current.CancellationToken));
     }
 
+    // The check for special files must not refuse an ordinary empty file for its time.
+    [Theory]
+    [InlineData(1960)]
+    [InlineData(2300)]
+    public void AnEmptyFileWithAFarTimeIsAdded(int year)
+    {
+        using var t = new TempDir();
+        File.WriteAllBytes(t.Combine("empty"), []);
+        var time = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(t.Combine("empty"), time);
+        Archive.Create(t.Combine("a.tar")).Add(t.Combine("empty")).Save();
+        using var archive = Archive.Open(t.Combine("a.tar"));
+        Assert.Equal(time, archive.Find("empty")!.ModifiedTime!.Value.UtcDateTime);
+    }
+
     [Theory]
     [InlineData("itself")]
     [InlineData("twice itself")]
