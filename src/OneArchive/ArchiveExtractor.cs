@@ -138,7 +138,10 @@ internal sealed class ArchiveExtractor
 
             linksChecked = true;
             var (removed, overBudget) = RemoveStrayLinks();
-            MarkDirectoryLinks();
+
+            // A link already found wanting is what gets reported, whatever fails while the rest is finished.
+            bool failed = removed is not null || overBudget;
+            BestEffort(MarkDirectoryLinks, failed);
 
             // Directory permissions and times go last: a read-only directory must not stop its own contents, and
             // writing files changes a directory's time. Every entry is out by now, so they are applied even when a
@@ -146,7 +149,7 @@ internal sealed class ArchiveExtractor
             for (int i = _directories.Count - 1; i >= 0; i--)
             {
                 var (path, mode, time) = _directories[i];
-                ApplyMetadata(path, mode, time, isDirectory: true);
+                BestEffort(() => ApplyMetadata(path, mode, time, isDirectory: true), failed);
             }
 
             directoriesApplied = true;
@@ -167,17 +170,8 @@ internal sealed class ArchiveExtractor
             // A link that cannot be checked within the budget is removed as well.
             if (!linksChecked)
             {
-                RemoveStrayLinks();
-                try
-                {
-                    MarkDirectoryLinks();
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
+                BestEffort(() => RemoveStrayLinks(), true);
+                BestEffort(MarkDirectoryLinks, true);
             }
 
             // Nor may it leave a directory open to more than its entry allows.
@@ -195,16 +189,20 @@ internal sealed class ArchiveExtractor
         for (int i = _directories.Count - 1; i >= 0; i--)
         {
             var (path, mode, time) = _directories[i];
-            try
-            {
-                ApplyMetadata(path, mode, time, isDirectory: true);
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            BestEffort(() => ApplyMetadata(path, mode, time, isDirectory: true), true);
+        }
+    }
+
+    // Runs a step of finishing up. With an error already on its way out, whatever the step throws is dropped: it must not
+    // take that error's place.
+    private static void BestEffort(Action step, bool failed)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception) when (failed)
+        {
         }
     }
 
@@ -357,10 +355,25 @@ internal sealed class ArchiveExtractor
                 continue;
             }
 
-            if (!TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out bool loop))
+            bool checkedInTime = false;
+            string? real = null;
+            bool loop = false;
+            try
+            {
+                checkedInTime = TryFollow(Path.GetDirectoryName(path)!, target, out real, out loop);
+            }
+            finally
+            {
+                // A link that could not be checked, for whatever reason, does not stay.
+                if (!checkedInTime)
+                {
+                    RemoveLink(path);
+                }
+            }
+
+            if (!checkedInTime)
             {
                 overBudget = true;
-                RemoveLink(path);
             }
             else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
             {
@@ -741,17 +754,33 @@ internal sealed class ArchiveExtractor
                     file.SetLength(entry.Size);
                 }
 
+                // Written out here, so that a full disk fails while the file still counts as incomplete.
+                if (async)
+                {
+                    await file.FlushAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    file.Flush();
+                }
+
                 complete = true;
             }
             finally
             {
-                if (async)
+                try
                 {
-                    await file.DisposeAsync().ConfigureAwait(false);
+                    if (async)
+                    {
+                        await file.DisposeAsync().ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        file.Dispose();
+                    }
                 }
-                else
+                catch (Exception) when (!complete)
                 {
-                    file.Dispose();
                 }
 
                 if (!complete)
@@ -949,6 +978,10 @@ internal sealed class ArchiveExtractor
             }
             catch (PlatformNotSupportedException)
             {
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // A time the file system cannot hold (before 1601 on Windows) is left out.
             }
         }
     }

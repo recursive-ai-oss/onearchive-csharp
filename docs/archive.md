@@ -150,7 +150,9 @@ Other behaviour, fixed:
   file or link where a directory is. Entries below a skipped directory entry are still refused (`existing-file`).
 - Ownership is not restored (no `chown` from managed code). Permissions are applied where the platform has them
   (`RestorePermissions`, default true); modification times for files and directories (`RestoreTimes`, default true).
-- A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay. `Extract` and
+- A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay.
+- The error that stops an extraction is the one thrown: a failure while links, directories or streams are finished after it
+  is dropped. A modification time the file system cannot hold (before 1601 on Windows) is not applied. `Extract` and
   `ExtractAsync` check the token after every read.
 - On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link. A link whose target is a
   directory when the extraction ends, early or not, is made a directory link, whether the target came before or after it.

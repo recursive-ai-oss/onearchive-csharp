@@ -6,10 +6,6 @@ namespace RecursiveAI.OneArchive.Tests;
 /// <summary>Hostile orders of entries, replaced links, cancellation and failing sources against extraction and reading.</summary>
 public class ExtractionAttackTests
 {
-    // Tests of defects that are still open run only on request.
-    private static void KnownDefect(string what) =>
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("ONEARCHIVE_KNOWN_DEFECTS") == "1", "known defect: " + what);
-
     // Windows takes two spellings for one file. The link that is re-made as a directory link at the end must be the one that
     // is there, not an earlier one under another spelling: that one was not checked again and may lead outside by now.
     [Theory]
@@ -120,14 +116,52 @@ public class ExtractionAttackTests
     [Fact]
     public void TheErrorThatStoppedExtractionIsTheOneReported()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            KnownDefect("Windows cannot hold a time before 1601 (suspected, not yet run there)");
-        }
-
         using var t = new TempDir();
         byte[] tar = new RawTar().Pax(("mtime", "-12000000000")).Entry("d/", '5').Entry("../bad").End();
         Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out")));
+    }
+
+    // A time no file system need hold is applied or left out, never an error.
+    [Fact]
+    public void ATimeTheFileSystemCannotHoldDoesNotStopExtraction()
+    {
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Pax(("mtime", "-12000000000")).Entry("d/", '5').Pax(("mtime", "-12000000000")).Entry("d/f").End();
+        Assert.Equal(2, Archive.Extract(new MemoryStream(tar), t.Combine("out")).EntriesExtracted);
+    }
+
+    private sealed class FailsToClose(byte[] data) : MemoryStream(data, writable: false)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                throw new IOException("closing failed");
+            }
+        }
+    }
+
+    // The archive is asked to close its source with the extraction's own error on the way out.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailureWhileClosingDoesNotReplaceTheError(bool async)
+    {
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("../bad").End();
+        using Archive archive = Archive.Open(new FailsToClose(tar), new() { LeaveOpen = true });
+        await Assert.ThrowsAsync<ArchiveSafetyException>(async () =>
+        {
+            if (async)
+            {
+                await archive.ExtractAsync(t.Combine("out"), null, TestContext.Current.CancellationToken);
+            }
+            else
+            {
+                archive.Extract(t.Combine("out"), null, TestContext.Current.CancellationToken);
+            }
+        });
     }
 
     public static TheoryData<string, bool> Containers => new()
