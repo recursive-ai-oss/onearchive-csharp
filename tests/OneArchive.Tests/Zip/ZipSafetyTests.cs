@@ -69,7 +69,7 @@ public class ZipSafetyTests
             byte[] zip = raw.Finish();
             Assert.Throws<ArchiveSafetyException>(() => Extract(zip, temp.Combine("t")));
             Extract(zip, temp.Combine("u"), new ArchiveExtractOptions { Symlinks = LinkPolicy.Unsafe });
-            Assert.Equal(target, new FileInfo(temp.Combine("u/link")).LinkTarget);
+            Assert.Equal(TestLinks.Stored(target), new FileInfo(temp.Combine("u/link")).LinkTarget);
         }
     }
 

@@ -18,15 +18,23 @@ public class SafetyTests
         Directory.CreateDirectory(target);
         File.WriteAllText(t.Combine("sentinel.txt"), "untouched");
         prepare?.Invoke(t.Root);
-        string[] before = Directory.GetFileSystemEntries(t.Root, "*", SearchOption.AllDirectories).Where(p => !p.StartsWith(target, StringComparison.Ordinal)).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        string[] before = Outside(t.Root, target);
         var ex = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), target, options));
         Assert.Equal(rule, ex.Rule);
         Assert.Equal("tar", ex.Format);
-        string[] after = Directory.GetFileSystemEntries(t.Root, "*", SearchOption.AllDirectories).Where(p => !p.StartsWith(target, StringComparison.Ordinal)).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        string[] after = Outside(t.Root, target);
         Assert.Equal(before, after);
         Assert.Equal("untouched", File.ReadAllText(t.Combine("sentinel.txt")));
         return ex;
     }
+
+    // Everything under root but the target, without going into links: on Windows a recursive listing follows them, and a
+    // link to its own folder, which extraction may rightly leave in the target, then has no end.
+    private static string[] Outside(string root, string target) =>
+        [.. Directory.GetFileSystemEntries(root)
+            .Where(p => p != target)
+            .SelectMany(p => Directory.Exists(p) && new FileInfo(p).LinkTarget is null ? Outside(p, target).Prepend(p) : [p])
+            .Order(StringComparer.Ordinal)];
 
     private static byte[] One(string name, char type = '0', string? link = null, byte[]? data = null) =>
         new RawTar().Entry(name, type, data ?? "evil"u8.ToArray(), link).End();
@@ -97,7 +105,7 @@ public class SafetyTests
         var ex = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out"), options));
         Assert.Equal("link-write-through", ex.Rule);
         Assert.Empty(Directory.GetFileSystemEntries(t.Combine("elsewhere")));
-        Assert.Equal("../elsewhere", new FileInfo(t.Combine("out/escape")).LinkTarget);
+        Assert.Equal(TestLinks.Stored("../elsewhere"), new FileInfo(t.Combine("out/escape")).LinkTarget);
     }
 
     [Fact]
