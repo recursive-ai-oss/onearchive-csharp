@@ -102,8 +102,9 @@ public sealed class Lz4Encoder
         written = 0;
 
         // The frame before is complete and written, so ending a frame with no input asks for an empty one. A call that only
-        // collects the rest of a finished frame still has output waiting here and starts nothing.
-        if (_finished && _stageStart == _stageEnd && source.IsEmpty && isFinalBlock)
+        // collects the rest of a finished frame still has output waiting here and starts nothing. Nor does one with a declared
+        // content size above 0, which an empty frame cannot meet.
+        if (_finished && _stageStart == _stageEnd && source.IsEmpty && isFinalBlock && _options.ContentSize is not > 0)
         {
             StartNewFrame();
         }

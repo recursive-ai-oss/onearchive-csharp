@@ -115,7 +115,8 @@ A dictionary (`Lz4Dictionary`, at most the last 64 KiB) is history in front of a
   size is stored (high bit of the size field). Block checksums are xxHash32 of the stored bytes; the content checksum is
   xxHash32 of all the input.
 - Linked blocks keep the last 64 KiB of the data as history; the encoder moves it to the front of its window between blocks.
-- An empty input is a frame with no blocks. After a frame is complete, the next call to `Lz4Encoder.Compress` starts a new one.
+- An empty input is a frame with no blocks. After a frame is complete, the next call to `Lz4Encoder.Compress` starts a new one
+  (an empty final call writes an empty frame, or does nothing when the declared content size is above 0).
 
 ## Limits
 

@@ -609,4 +609,14 @@ public class Lz4EncoderTests
         Assert.Equal(fresh, sizes[1]);
         Assert.Equal(1500, Lz4Api.Decompress(all.ToArray()).Length);
     }
+
+    [Fact]
+    public void ARedundantFinalCallWithADeclaredSizeDoesNothing()
+    {
+        var encoder = new Lz4Encoder(new Lz4CompressionOptions { ContentSize = 100 });
+        byte[] buffer = new byte[1 << 17];
+        encoder.Compress(new byte[100], buffer, out _, out _, isFinalBlock: true);
+        Assert.Equal(OperationStatus.Done, encoder.Compress([], buffer, out _, out int written, isFinalBlock: true));
+        Assert.Equal(0, written);
+    }
 }

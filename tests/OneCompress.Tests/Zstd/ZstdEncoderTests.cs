@@ -573,4 +573,14 @@ public class ZstdEncoderTests
         Assert.Equal(-1, all.ToArray().AsSpan(4).IndexOf((ReadOnlySpan<byte>)[0x28, 0xB5, 0x2F, 0xFD]));
         Assert.Equal(100, Zstd.Zstd.Decompress(all.ToArray()).Length);
     }
+
+    [Fact]
+    public void ARedundantFinalCallWithADeclaredSizeDoesNothing()
+    {
+        var encoder = new ZstdEncoder(new ZstdCompressionOptions { ContentSize = 100 });
+        byte[] buffer = new byte[4096];
+        encoder.Compress(new byte[100], buffer, out _, out _, isFinalBlock: true);
+        Assert.Equal(OperationStatus.Done, encoder.Compress([], buffer, out _, out int written, isFinalBlock: true));
+        Assert.Equal(0, written);
+    }
 }
