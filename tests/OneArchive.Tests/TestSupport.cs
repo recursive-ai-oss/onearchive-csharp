@@ -29,12 +29,22 @@ internal sealed class TempDir : IDisposable
     }
 }
 
+/// <summary>
+/// Test classes that hold hundreds of megabytes or more. They run one at a time, after the others, so that their peaks do
+/// not add up.
+/// </summary>
+[CollectionDefinition(nameof(LargeMemory), DisableParallelization = true)]
+public sealed class LargeMemory;
+
 /// <summary>Skips a test only where the system refuses to create a symbolic link, probed once.</summary>
 internal static class TestLinks
 {
     public static bool CanCreate { get; } = Probe();
 
     public static void Require() => Assert.SkipUnless(CanCreate, "symbolic links cannot be created here");
+
+    // The text of an extracted link: on Windows it is stored with '\', without which the link cannot be opened.
+    public static string Stored(string target) => OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target;
 
     private static bool Probe()
     {
