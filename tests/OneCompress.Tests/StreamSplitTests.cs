@@ -100,7 +100,19 @@ public class StreamSplitTests
         var allow = new BrotliDecompressionOptions { AllowTrailingData = true };
         foreach (byte[] tail in Tails(brotli))
         {
-            StreamSplit.Outcome(s => new BrotliStream(s), [.. brotli, .. tail]);
+            string strict = StreamSplit.Outcome(s => new BrotliStream(s), [.. brotli, .. tail]);
+            if (tail.Length == 0)
+            {
+                Assert.Equal(s_once, strict);
+            }
+            else
+            {
+                Assert.StartsWith(nameof(CompressionFormatException), strict);
+                Assert.Throws<CompressionFormatException>(() => Brotli.Brotli.Decompress([.. brotli, .. tail]));
+                Assert.Throws<CompressionFormatException>(() => Brotli.Brotli.TryDecompress([.. brotli, .. tail], new byte[s_data.Length], out _));
+            }
+
+            Assert.Equal(s_data, Brotli.Brotli.Decompress([.. brotli, .. tail], allow));
             Assert.Equal(s_once, StreamSplit.Outcome(s => new BrotliStream(s, allow), [.. brotli, .. tail]));
         }
 
