@@ -206,6 +206,18 @@ public class ZstdTrainingTests
         Assert.ThrowsAny<OperationCanceledException>(() => ZstdDictionary.Train(Samples(500), null, cts.Token));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void AFailureInsideALoopReachesTheCallerAsItself(int threads)
+    {
+        var failure = new InvalidOperationException("no memory for the scratch arrays");
+        var options = new ZstdDictionaryTrainingOptions { DictionarySize = 2048, MaxDegreeOfParallelism = threads, ScratchRenting = () => throw failure };
+
+        Assert.Same(failure, Assert.ThrowsAny<Exception>(() => Train(Samples(300), options)));
+        Assert.Same(failure, Assert.ThrowsAny<Exception>(() => ZstdCoverTrainer.SelectContent(Samples(300), options, TestContext.Current.CancellationToken)));
+    }
+
     [Fact]
     public void LargerDictionariesDoNotCompressWorse()
     {
