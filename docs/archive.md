@@ -297,8 +297,8 @@ the options; the hash matrix entries `tar-write/*`, `tar-zst/*`, `tar-lz4/*` and
 sorted by name (ordinal, UTF-16 code units), depth first. Times come from the file system (100 ns), modes from the file
 (`0644`/`0755` where the platform has none), uid and gid are 0 with no names (not readable from managed code), symbolic links are
 stored as links (`FollowSymlinks` stores what they lead to, with its size, times and mode; a link that leads nowhere is
-`FileNotFoundException`). A FIFO, socket or block device is refused (`ArchiveUnsupportedException`) without being opened, and so
-is a character device found inside a directory; one named to `Add` itself is stored as an empty file. Windows and
+`FileNotFoundException`). A FIFO or block device is refused (`ArchiveUnsupportedException`) without being opened, and so is a
+character device found inside a directory, and a socket (`IOException`); one named to `Add` itself is stored as an empty file. Windows and
 browser-wasm have no such files to detect. `Normalize = true` sorts all entries by
 name (stable, ordinal), sets the time to `NormalizedTime` (default the epoch), owners to 0 with no names, drops access and
 change times, and sets modes to 0755 (directories, and files with any execute bit) or 0644 (symbolic links 0777), so equal

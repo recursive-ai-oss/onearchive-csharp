@@ -468,6 +468,27 @@ public class ArchiveTests
     }
 
     [Fact]
+    public void ASocketIsRefusedWhenItIsAdded()
+    {
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "sockets in the file system");
+
+        // A socket's path has a small limit, so it gets a short one.
+        string dir = Directory.CreateTempSubdirectory("s").FullName;
+        try
+        {
+            using var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            string path = Path.Combine(dir, "s");
+            Assert.SkipUnless(path.Length < 100, "the temporary directory's path is too long for a socket");
+            socket.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(path));
+            Assert.Throws<IOException>(() => Archive.Create(new MemoryStream()).Add(dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ACharacterDeviceNamedItselfIsStillAnEmptyFile()
     {
         Assert.SkipUnless(!OperatingSystem.IsWindows(), "device nodes");

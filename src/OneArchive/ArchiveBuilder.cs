@@ -117,7 +117,8 @@ public sealed class ArchiveBuilder
     /// <returns>This builder.</returns>
     /// <exception cref="FileNotFoundException">Nothing exists at <paramref name="path"/>.</exception>
     /// <exception cref="InvalidOperationException">The archive was already saved, or directories nest deeper than 128 levels.</exception>
-    /// <exception cref="ArchiveUnsupportedException">A FIFO, a socket or a block device, or a character device inside a directory.</exception>
+    /// <exception cref="ArchiveUnsupportedException">A FIFO or a block device, or a character device inside a directory.</exception>
+    /// <exception cref="IOException">A socket.</exception>
     public ArchiveBuilder Add(string path, string? entryName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -267,23 +268,18 @@ public sealed class ArchiveBuilder
             return;
         }
 
+        // A socket has no tar type: the writer refuses it with an IOException, which is left to the caller.
         System.Formats.Tar.TarEntryType type;
-        try
+        var header = new MemoryStream();
+        using (var writer = new System.Formats.Tar.TarWriter(header, System.Formats.Tar.TarEntryFormat.Ustar, leaveOpen: true))
         {
-            var header = new MemoryStream();
-            using (var writer = new System.Formats.Tar.TarWriter(header, System.Formats.Tar.TarEntryFormat.Ustar, leaveOpen: true))
-            {
-                writer.WriteEntry(path, "probe");
-            }
-
-            header.Position = 0;
-            using var reader = new System.Formats.Tar.TarReader(header);
-            type = reader.GetNextEntry()!.EntryType;
+            writer.WriteEntry(path, "probe");
         }
-        catch (IOException e) when (e is not FileNotFoundException and not DirectoryNotFoundException)
+
+        header.Position = 0;
+        using (var reader = new System.Formats.Tar.TarReader(header))
         {
-            // Tar has no type for a socket, so the writer refuses it.
-            throw new ArchiveUnsupportedException("archive", $"adding the special file '{path}'", e);
+            type = reader.GetNextEntry()!.EntryType;
         }
 
         bool device = type is System.Formats.Tar.TarEntryType.CharacterDevice;
