@@ -73,7 +73,6 @@ public sealed class LzipOptions
 /// </remarks>
 public sealed class LzipEncoder : IQueuedEncoder
 {
-    private const int PumpBytes = 1 << 20;
     private const int HeaderSize = 6;
     private const int TrailerSize = 20;
 
@@ -217,7 +216,7 @@ public sealed class LzipEncoder : IQueuedEncoder
             return false;
         }
 
-        int n = _core.Encode(drain, PumpBytes);
+        int n = _core.Encode(drain, _core.PumpLimit);
         LzmaRangeEncoder rc = _core.RangeEncoder;
         if (rc.WrittenLength > 0)
         {
