@@ -112,9 +112,8 @@ public sealed class DeflateCodecStream : Stream
                 return written;
             }
 
-            _inputEnd = _inner.Read(input, 0, input.Length);
-            _inputStart = 0;
-            OnInputRead();
+            int kept = KeepUnread(input);
+            OnInputRead(kept, _inner.Read(input, kept, input.Length - kept));
         }
     }
 
@@ -143,9 +142,8 @@ public sealed class DeflateCodecStream : Stream
                 return written;
             }
 
-            _inputEnd = await _inner.ReadAsync(input.AsMemory(0, input.Length), cancellationToken).ConfigureAwait(false);
-            _inputStart = 0;
-            OnInputRead();
+            int kept = KeepUnread(input);
+            OnInputRead(kept, await _inner.ReadAsync(input.AsMemory(kept), cancellationToken).ConfigureAwait(false));
         }
     }
 
@@ -161,12 +159,26 @@ public sealed class DeflateCodecStream : Stream
                 return true;
             }
 
-            // Trailing bytes that are allowed may arrive in a later read than the end of the member.
-            if (_allowTrailing && _sawUnit && _decoder.Format == DeflateFormat.GZip && _decoder.IsAtFrameBoundary && _inputStart < _inputEnd
-                && EndsHere(input.AsSpan(_inputStart, _inputEnd - _inputStart)))
+            // What follows a finished unit may arrive in a later read than its end, and is judged the same way.
+            if (_sawUnit && _decoder.IsAtFrameBoundary && _inputStart < _inputEnd)
             {
-                _finished = true;
-                return true;
+                // A last 1F can be the start of another member or a trailing byte: the byte after it, or the end, tells.
+                if (_allowTrailing && _decoder.Format == DeflateFormat.GZip && _inputEnd - _inputStart == 1 && input[_inputStart] == 0x1F)
+                {
+                    if (!_innerEnded)
+                    {
+                        return written > 0;
+                    }
+
+                    _finished = true;
+                    return true;
+                }
+
+                if (EndsHere(input.AsSpan(_inputStart, _inputEnd - _inputStart)))
+                {
+                    _finished = true;
+                    return true;
+                }
             }
 
             if (_innerEnded && _inputStart == _inputEnd && _decoder.IsAtFrameBoundary)
@@ -186,7 +198,10 @@ public sealed class DeflateCodecStream : Stream
             if (status == OperationStatus.Done)
             {
                 _sawUnit = true;
-                if (_inputStart < _inputEnd && EndsHere(input.AsSpan(_inputStart, _inputEnd - _inputStart)))
+                // A raw or zlib stream is complete here; when trailing bytes are allowed there is nothing more to look at.
+                if (_inputStart < _inputEnd
+                    ? EndsHere(input.AsSpan(_inputStart, _inputEnd - _inputStart))
+                    : _allowTrailing && _decoder.Format != DeflateFormat.GZip)
                 {
                     _finished = true;
                     return true;
@@ -245,9 +260,19 @@ public sealed class DeflateCodecStream : Stream
         throw new CompressionFormatException(FormatName, _decoder.TotalConsumed, "the input to end with the stream");
     }
 
-    private void OnInputRead()
+    // Moves input the decoder has not taken (at most the lone byte above) to the front, so the next read goes behind it.
+    private int KeepUnread(byte[] input)
     {
-        if (_inputEnd == 0)
+        int kept = _inputEnd - _inputStart;
+        input.AsSpan(_inputStart, kept).CopyTo(input);
+        return kept;
+    }
+
+    private void OnInputRead(int kept, int read)
+    {
+        _inputStart = 0;
+        _inputEnd = kept + read;
+        if (read == 0)
         {
             _innerEnded = true;
         }
