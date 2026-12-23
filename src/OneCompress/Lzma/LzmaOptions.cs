@@ -108,6 +108,8 @@ public sealed class LzmaOptions
     /// <summary>
     /// Gets the number of threads that compress jobs at once, 1 by default; 0 means one per processor. It changes speed and
     /// memory, never the output. A value other than 1 needs a <see cref="JobSize"/>. In a browser, jobs run one after another.
+    /// With 0, the count is also lowered, never below one, so that the jobs' memory stays within half of what is available to
+    /// the process; any other value is used as given.
     /// </summary>
     public int Workers { get; init; } = 1;
 

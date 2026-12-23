@@ -121,6 +121,11 @@ At the automatic size, per thread (the `2J + W + M` above), rounded:
 7z levels use other dictionaries: at levels 1 to 9 about 5, 17, 65, 312, 550, 550, 1030, 1030 and 1030 MiB per thread. To
 use less, set `Workers` or a smaller size.
 
+With `Workers` 0, and only then, the number of threads is the number of processors lowered until the bound above is at most
+half of the memory available to the process (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`, which respects container and
+heap limits), and never below one; one thread is used even if that alone is more. An explicit `Workers` is used as given. The
+bytes are the same either way.
+
 ## Window and determinism
 
 The encoder copies input into a window with index 0 reserved (a zero byte before the stream, so the first literal's previous byte is 0).

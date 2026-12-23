@@ -247,7 +247,7 @@ internal sealed class LzmaArchiveCodec : ArchiveCodec
 
     public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold)
     {
-        if (method == SevenZipMethod.Lzma2 && options.JobSize != 0 && LzmaJobs.Threads(options.Workers) > 1)
+        if (method == SevenZipMethod.Lzma2 && options.JobSize != 0 && options.Workers != 1 && !OperatingSystem.IsBrowser())
         {
             // Jobs on other threads size their own memory, so nothing needs to be held back to learn the folder's length.
             var enc = new Lzma2Encoder(OptionsFor(options).With(jobSize: options.JobSize, workers: options.Workers), knownLength);

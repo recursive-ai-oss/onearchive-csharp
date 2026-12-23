@@ -125,7 +125,8 @@ public sealed class XzCompressionOptions
     /// <summary>
     /// Gets the number of threads that compress blocks at once, 1 by default; 0 means one per processor. It changes speed and
     /// memory, never the output. A value other than 1 needs a <see cref="BlockSize"/> (at most 1 GiB), which is what decides the
-    /// bytes written. Each thread holds its own encoder and up to a block of input, so memory grows with the thread count. In a
+    /// bytes written. Each thread holds its own encoder and up to a block of input, so memory grows with the thread count; with 0,
+    /// the count is also lowered, never below one, so that this stays within half of the memory available to the process. In a
     /// browser, blocks are compressed one after another.
     /// </summary>
     public int Workers { get; init; } = 1;

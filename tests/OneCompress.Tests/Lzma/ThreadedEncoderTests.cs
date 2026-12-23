@@ -307,6 +307,30 @@ public class ThreadedEncoderTests
     }
 
     [Fact]
+    public void OnePerProcessorIsHeldToHalfTheAvailableMemory()
+    {
+        LzmaEncoderSettings settings = new LzmaOptions { Preset = 5, DictionarySize = 32 << 20 }.Resolve(); // 7z level 5
+        const long Size = 96L << 20;
+        const long GiB = 1L << 30;
+        Assert.Equal((552L + 192) << 20, LzmaJobs.MemoryBound(1, Size, settings));
+        foreach (long available in (long[])[2 * GiB, 4 * GiB, 16 * GiB, 64 * GiB])
+        {
+            int threads = LzmaJobs.ThreadsWithin(available, 32, Size, settings);
+            Assert.True(threads == 1 || LzmaJobs.MemoryBound(threads, Size, settings) <= available / 2);
+            Assert.True(threads == 32 || LzmaJobs.MemoryBound(threads + 1, Size, settings) > available / 2);
+        }
+
+        Assert.Equal(14, LzmaJobs.ThreadsWithin(16 * GiB, 32, Size, settings));
+        Assert.Equal(4, LzmaJobs.ThreadsWithin(1024 * GiB, 4, Size, settings));
+        Assert.Equal(1, LzmaJobs.ThreadsWithin(100 << 20, 32, Size, settings));
+        Assert.Equal(1, LzmaJobs.ThreadsWithin(0, 32, Size, settings));
+        if (!OperatingSystem.IsBrowser())
+        {
+            Assert.Equal(1000, LzmaJobs.Threads(1000, Size, settings)); // an explicit count is taken as given
+        }
+    }
+
+    [Fact]
     public void OtherEncodersRefuseJobSettings()
     {
         Assert.Throws<ArgumentException>(() => new LzmaEncoder(new LzmaOptions { JobSize = Job }));

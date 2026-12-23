@@ -83,7 +83,7 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
         _check = options.Check;
         LzmaEncoderSettings settings = options.Lzma.Resolve();
         _blockSize = options.BlockSize == XzCompressionOptions.AutoBlockSize ? LzmaJobs.AutoSize(settings.DictionarySize) : options.BlockSize;
-        int threads = _blockSize > 0 ? LzmaJobs.Threads(options.Workers) : 1;
+        int threads = _blockSize > 0 ? LzmaJobs.Threads(options.Workers, _blockSize, settings) : 1;
         if (threads > 1)
         {
             // The block encoders are made as blocks arrive; this one writes the stream header, the index and the footer.

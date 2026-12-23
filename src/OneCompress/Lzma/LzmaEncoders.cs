@@ -44,7 +44,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
         _inputLength = inputLength;
         _jobSize = LzmaJobs.ResolveSize(options.JobSize, options.Workers, _settings.DictionarySize, nameof(LzmaOptions.JobSize), nameof(LzmaOptions.Workers));
         DictionaryProperty = Lzma2Chunker.GetDictionaryProperty(_settings.DictionarySize);
-        int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers);
+        int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers, _jobSize, _settings);
         if (threads > 1)
         {
             if (_settings.Lc + _settings.Lp > 4)

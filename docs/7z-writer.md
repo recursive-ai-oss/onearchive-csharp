@@ -13,7 +13,8 @@ Archive.Create("backup.7z", new ArchiveCreateOptions { SevenZip = options }).Add
 ```
 
 `JobSize` cuts the content of each folder into jobs of that many bytes (the last is shorter) and `Workers` (default 1) says how
-many are compressed at once. The job size decides the bytes; the thread count never does. `Workers` other than 1 without a
+many are compressed at once. The job size decides the bytes; the thread count never does. With `Workers` 0, LZMA2 also uses fewer threads than processors
+if their memory would exceed half of what the process has (`lzma-encoder.md`, "Jobs and threads"). `Workers` other than 1 without a
 `JobSize` is an `ArgumentException`, so threads are never silently unused. Any 7z reader can read the result.
 
 - **LZMA2** (the default method): every job starts with an empty dictionary; jobs follow each other as the chunks of one

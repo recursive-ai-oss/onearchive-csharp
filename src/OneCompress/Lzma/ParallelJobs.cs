@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.ExceptionServices;
 
 namespace RecursiveAI.OneCompress.Lzma;
@@ -32,8 +33,32 @@ internal static class LzmaJobs
         }
     }
 
-    // The threads to use. This changes speed and memory only. A browser has one thread.
-    public static int Threads(int workers) => OperatingSystem.IsBrowser() ? 1 : workers == 0 ? Environment.ProcessorCount : workers;
+    // The threads to use. This changes speed and memory only. A browser has one thread. An explicit count is taken as given;
+    // "one per processor" is also held to what memory allows. The GC's figure respects container and heap limits.
+    public static int Threads(int workers, long jobSize, in LzmaEncoderSettings settings) =>
+        OperatingSystem.IsBrowser() ? 1
+        : workers != 0 ? workers
+        : ThreadsWithin(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, Environment.ProcessorCount, jobSize, settings);
+
+    // The most threads, at least one and at most one per processor, for which MemoryBound stays within half of what is available.
+    public static int ThreadsWithin(long availableBytes, int processors, long jobSize, in LzmaEncoderSettings settings)
+    {
+        long fixedPart = 2 * jobSize;
+        long perThread = MemoryBound(1, jobSize, settings) - fixedPart;
+        return (int)Math.Clamp(((availableBytes / 2) - fixedPart) / perThread, 1, processors);
+    }
+
+    // The documented bound, T x (2J + W + M) + 2J: a job's input and output, the window and the match finder for each thread,
+    // and the job being filled with the output waiting for the caller.
+    public static long MemoryBound(int threads, long jobSize, in LzmaEncoderSettings settings)
+    {
+        long dictionary = Math.Min(settings.DictionarySize, Math.Max(jobSize, LzmaProperties.MinimumDictionarySize));
+        long window = Math.Min(jobSize, dictionary + Math.Min(dictionary, 1 << 23));
+        long heads = Math.Clamp((long)BitOperations.RoundUpToPowerOf2((ulong)dictionary), 1 << 16, 1 << 24);
+        long perByte = settings.MatchFinder >= LzmaMatchFinderKind.BinaryTree2 ? 8 : 4;
+        long finder = (perByte * dictionary) + (4 * heads);
+        return (threads * ((2 * jobSize) + window + finder)) + (2 * jobSize);
+    }
 }
 
 /// <summary>Set to make running jobs return early.</summary>
