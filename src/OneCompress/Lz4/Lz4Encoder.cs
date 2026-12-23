@@ -82,8 +82,10 @@ public sealed class Lz4Encoder
 
     /// <summary>
     /// Compresses <paramref name="source"/> into <paramref name="destination"/>. Input is accepted into the current block, and
-    /// output appears as blocks fill. When the frame is complete (<paramref name="isFinalBlock"/> true and everything written)
-    /// the next call starts a new frame.
+    /// output appears as blocks fill. When the frame is complete (<paramref name="isFinalBlock"/> true and everything written),
+    /// the next call with input starts a new frame. A call with no input, final or not, returns
+    /// <see cref="OperationStatus.Done"/> and writes nothing, so finishing twice is harmless. To write an empty frame after
+    /// another one, call <see cref="Reset"/> and then make an empty final call.
     /// </summary>
     /// <param name="source">The next bytes of the frame; may be empty.</param>
     /// <param name="destination">Receives frame bytes.</param>
@@ -100,14 +102,6 @@ public sealed class Lz4Encoder
     {
         consumed = 0;
         written = 0;
-
-        // The frame before is complete and written, so ending a frame with no input asks for an empty one. A call that only
-        // collects the rest of a finished frame still has output waiting here and starts nothing. Nor does one with a declared
-        // content size above 0, which an empty frame cannot meet.
-        if (_finished && _stageStart == _stageEnd && source.IsEmpty && isFinalBlock && _options.ContentSize is not > 0)
-        {
-            StartNewFrame();
-        }
 
         while (true)
         {
