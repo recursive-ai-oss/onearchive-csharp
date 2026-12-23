@@ -6,10 +6,6 @@ namespace RecursiveAI.OneArchive.Tests;
 /// <summary>Hostile orders of entries, replaced links, cancellation and failing sources against extraction and reading.</summary>
 public class ExtractionAttackTests
 {
-    // Tests of defects that are still open run only on request.
-    private static void KnownDefect(string what) =>
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("ONEARCHIVE_KNOWN_DEFECTS") == "1", "known defect: " + what);
-
     // Windows takes two spellings for one file. The link that is re-made as a directory link at the end must be the one that
     // is there, not an earlier one under another spelling: that one was not checked again and may lead outside by now.
     [Theory]
@@ -17,7 +13,6 @@ public class ExtractionAttackTests
     [InlineData("x", "x.")]
     public void AReplacedLinkIsNotBroughtBackUnderAnotherSpelling(string first, string second)
     {
-        KnownDefect("on Windows a replaced link comes back, leading outside the target");
         Assert.SkipUnless(OperatingSystem.IsWindows(), "two spellings of one file are a Windows matter");
         TestLinks.Require();
         using var t = new TempDir();
@@ -40,18 +35,158 @@ public class ExtractionAttackTests
         Assert.False(File.Exists(Path.Combine(target, "x", "secret")));
     }
 
+    // The same on any platform: the link is changed on disk just before the kinds are settled, as a replacement under
+    // another spelling would change it. The link made anew must keep what is there, not what was first written.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMadeAnewLinkKeepsTheTargetItHasOnDisk(bool stopsEarly)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        string target = t.Combine("target");
+        string link = Path.Combine(target, "x");
+        var hook = new LinkKindHook
+        {
+            BeforeRemaking = () =>
+            {
+                File.Delete(link);
+                File.CreateSymbolicLink(link, "now");
+            },
+        };
+        var tar = new RawTar().Entry("first/", '5').Entry("now/", '5').Entry("x", '2', link: "first");
+        if (stopsEarly)
+        {
+            tar.Entry("../bad");
+        }
+
+        void Run() => Archive.Extract(new MemoryStream(tar.End()), target, new() { LinkKinds = hook });
+        if (stopsEarly)
+        {
+            Assert.Throws<ArchiveSafetyException>(Run);
+        }
+        else
+        {
+            Run();
+        }
+
+        Assert.Equal("x", Path.GetFileName(Assert.Single(hook.Remade)));
+        Assert.Equal("now", new FileInfo(link).LinkTarget);
+    }
+
+    // Looking at a path on another machine contacts it, so a walk held to one root gives up before that.
+    [Fact]
+    public void AWalkHeldToOneRootDoesNotLeaveIt()
+    {
+        using var t = new TempDir();
+        string root = Path.GetPathRoot(t.Root)!;
+        string elsewhere = OperatingSystem.IsWindows() ? @"\\server.invalid\share\dir" : t.Root;
+        string held = OperatingSystem.IsWindows() ? root : "another root";
+        Assert.Null(Internal.PathRules.FollowLinks(root, elsewhere, long.MaxValue, Internal.PathRules.MaxResolvedLength, null, out long steps, out bool loop, held));
+        Assert.False(loop);
+        Assert.InRange(steps, 0, 16 + t.Root.Length);
+        Assert.NotNull(Internal.PathRules.FollowLinks(root, t.Root, long.MaxValue, Internal.PathRules.MaxResolvedLength, null, out _, out _, root));
+    }
+
+    [Fact]
+    public void ALinkOffTheVolumeStaysAFileLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "network shares are a Windows matter");
+        TestLinks.Require();
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("x", '2', link: @"\\server.invalid\share").Entry("y", '2', link: "x").End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"), new() { Symlinks = LinkPolicy.Unsafe });
+        Assert.False(File.GetAttributes(t.Combine("out/x")).HasFlag(FileAttributes.Directory));
+        Assert.False(File.GetAttributes(t.Combine("out/y")).HasFlag(FileAttributes.Directory));
+    }
+
+    // A directory the run made is its own under any spelling of its name the file system takes.
+    [Fact]
+    public void ADirectoryMadeUnderOneSpellingGetsTheTimeOfItsEntryUnderAnother()
+    {
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("probe"));
+        Assert.SkipUnless(Directory.Exists(t.Combine("PROBE")), "a file system that ignores case");
+        byte[] tar = new RawTar().Entry("d/f").Entry("D/", '5').End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime, Directory.GetLastWriteTimeUtc(t.Combine("out/d")));
+    }
+
     // A directory's time that the file system cannot hold must not replace the error that stopped the extraction.
     [Fact]
     public void TheErrorThatStoppedExtractionIsTheOneReported()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            KnownDefect("Windows cannot hold a time before 1601 (suspected, not yet run there)");
-        }
-
         using var t = new TempDir();
         byte[] tar = new RawTar().Pax(("mtime", "-12000000000")).Entry("d/", '5').Entry("../bad").End();
         Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out")));
+    }
+
+    // A time no file system need hold is applied or left out, never an error.
+    [Fact]
+    public void ATimeTheFileSystemCannotHoldDoesNotStopExtraction()
+    {
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Pax(("mtime", "-12000000000")).Entry("d/", '5').Pax(("mtime", "-12000000000")).Entry("d/f").End();
+        Assert.Equal(2, Archive.Extract(new MemoryStream(tar), t.Combine("out")).EntriesExtracted);
+    }
+
+    // A step of finishing up fails after the extraction has already failed, or has found a link to remove.
+    [Theory]
+    [InlineData("../bad", "path-traversal")]
+    [InlineData(null, "link-escape")]
+    public void AFailureWhileFinishingDoesNotReplaceTheError(string? bad, string rule)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("out/sub"));
+        Directory.CreateDirectory(t.Combine("outside"));
+        Directory.CreateSymbolicLink(t.Combine("out/sub/ext"), t.Combine("outside"));
+        var tar = new RawTar();
+        if (bad is null)
+        {
+            tar.Entry("x", '2', link: "y/ext").Entry("y", '2', link: "sub");
+        }
+        else
+        {
+            tar.Entry(bad);
+        }
+
+        var hook = new LinkKindHook { BeforeRemaking = () => throw new IOException("finishing failed") };
+        var e = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar.End()), t.Combine("out"), new() { LinkKinds = hook }));
+        Assert.Equal(rule, e.Rule);
+    }
+
+    // The first link's check fails; the outward one after it must still be found and removed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkThatCannotBeCheckedDoesNotLeaveLaterOnesUnchecked(bool stopsEarly)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("out/sub"));
+        Directory.CreateDirectory(t.Combine("outside"));
+        Directory.CreateSymbolicLink(t.Combine("out/sub/ext"), t.Combine("outside"));
+        var tar = new RawTar().Entry("a", '2', link: "sub").Entry("x", '2', link: "y/ext").Entry("y", '2', link: "sub");
+        if (stopsEarly)
+        {
+            tar.Entry("../bad");
+        }
+
+        var hook = new LinkKindHook
+        {
+            Checking = path =>
+            {
+                if (Path.GetFileName(path) == "a")
+                {
+                    throw new IOException("cannot check");
+                }
+            },
+        };
+        Exception? e = Record.Exception(() => Archive.Extract(new MemoryStream(tar.End()), t.Combine("out"), new() { LinkKinds = hook }));
+        Assert.IsType(stopsEarly ? typeof(ArchiveSafetyException) : typeof(IOException), e);
+        Assert.Null(new FileInfo(t.Combine("out/a")).LinkTarget);
+        Assert.Null(new FileInfo(t.Combine("out/x")).LinkTarget);
     }
 
     public static TheoryData<string, bool> Containers => new()

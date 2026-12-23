@@ -23,8 +23,11 @@ are reachable only from the brotli types, so an application that does not use br
   `CompressionLimitException` after the first header byte(s). Memory for the output ring is bounded by the window and by the
   declared output of the meta-blocks seen so far; the ring grows by doubling until it first wraps.
 - `MaxOutputSize`, default 1 GiB, checked against each meta-block's declared length before any of it is produced.
-- `AllowTrailingData`, default false: bytes after the last meta-block are an error naming their offset. The
-  span decoder returns `Done` with those bytes unconsumed and throws if it is then offered them.
+- `AllowTrailingData`, default false: `Brotli.Decompress`, `Brotli.TryDecompress` and `BrotliStream` refuse bytes after the
+  last meta-block with a `CompressionFormatException` naming their offset; true makes them ignore those bytes.
+- The incremental `BrotliDecoder` does not refuse them, whatever the option says: it returns `Done` and leaves them
+  unconsumed for the caller, who can tell from `consumed` that there is trailing data. Further calls return `Done` again,
+  consume nothing and do not throw.
 
 ## Choices
 

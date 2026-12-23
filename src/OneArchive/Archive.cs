@@ -702,6 +702,7 @@ public sealed class Archive : IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrEmpty(targetDirectory);
         options ??= new ArchiveExtractOptions { Limits = _options.Limits };
         ArchiveReader reader = NewReader();
+        bool done = false;
         try
         {
             if (reader is Zip.ZipReader zip)
@@ -711,17 +712,26 @@ public sealed class Archive : IDisposable, IAsyncDisposable
 
             var extractor = new ArchiveExtractor(targetDirectory, options, reader.Format.ToString().ToLowerInvariant(), canHaveHardLinks: reader.Format is ArchiveFormat.Tar or ArchiveFormat.Rar or ArchiveFormat.Cpio);
             // The extractor reads to the end of the entries, where a compressed stream's own checks run.
-            return await extractor.RunAsync(reader, async, ct).ConfigureAwait(false);
+            ArchiveExtractResult result = await extractor.RunAsync(reader, async, ct).ConfigureAwait(false);
+            done = true;
+            return result;
         }
         finally
         {
-            if (async)
+            try
             {
-                await reader.DisposeAsync().ConfigureAwait(false);
+                if (async)
+                {
+                    await reader.DisposeAsync().ConfigureAwait(false);
+                }
+                else
+                {
+                    reader.Dispose();
+                }
             }
-            else
+            catch (Exception) when (!done)
             {
-                reader.Dispose();
+                // The error that stopped the extraction is the one to report.
             }
         }
     }

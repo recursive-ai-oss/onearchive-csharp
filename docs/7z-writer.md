@@ -65,6 +65,14 @@ An archive with no entries is just the 32-byte start header with next-header siz
 - Attributes: `0x20` (archive) for files and symbolic links, `0x10` for directories; when the entry has a `Mode`, or is a
   symbolic link, `0x8000` is added and the high 16 bits hold `st_mode` (type `0x8000`, `0x4000` or `0xA000` plus the low 12
   permission bits). A symbolic link without a mode gets `0777`.
+- A `SevenZipEntry` with `Attributes` set keeps that word in place of the `0x20` or `0x10` above, changed only where it
+  would contradict the entry:
+  - the directory bit `0x10` is set for directories and cleared for everything else;
+  - a set `Mode` adds `0x8000` and replaces the 12 permission bits; without `Mode`, a word with `0x8000` keeps its own;
+  - in a word with `0x8000`, a type that fits the kind is kept (a symbolic link needs `0xA000`; a directory `0x4000` or
+    none; a file anything that is not a link, directory, device or FIFO), any other is replaced by the kind's type;
+  - a symbolic link without `0x8000` gets it, with `st_mode` `0xA1FF` (or `0xA000` plus `Mode`);
+  - otherwise (no `0x8000`, no `Mode`, not a link) every other bit is written as given.
 - Symbolic links are files whose content is the UTF-8 link target. Hard links, devices and FIFOs raise
   `ArchiveUnsupportedException`. Anti-items are not written. Times before 1601 raise `ArgumentException`.
 
@@ -124,6 +132,7 @@ knowing the size, otherwise without; the output is a function of the data either
 File content is read sequentially from the caller's stream (any `Stream`, seekable or not) in 64 KiB pieces and must be
 exactly `Size` bytes; a shorter or longer stream raises `ArgumentException` and the writer refuses further writes. Content
 for a file of size 0, or for a directory, is refused the same way, before anything is written, so the writer stays usable.
+So is content for a symbolic link, unless it is empty or the link's target (`archive.md`, "Content a writer cannot store").
 Disposing a failed writer drops the folder that was open, without finishing its coders, and does not report errors from
 closing the output, so that the first error is the one the caller sees. Each piece
 goes through the CRC, the filter and the compressor straight to the output, so memory is bounded by the compressor's tables

@@ -143,6 +143,7 @@ public sealed partial class ZipWriter : ArchiveWriter
 
         cancellationToken.ThrowIfCancellationRequested();
         Prepared p = Prepare(entry);
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
         try
         {
             await WriteCoreAsync(entry, p, content, async, cancellationToken).ConfigureAwait(false);

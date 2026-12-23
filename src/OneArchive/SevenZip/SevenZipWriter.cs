@@ -17,7 +17,8 @@ namespace RecursiveAI.OneArchive.SevenZip;
 /// cannot, the whole archive is built in memory and copied out by <see cref="ArchiveWriter.Finish()"/>.</para>
 /// <para>Files with content go into folders (solid: several files in one compression stream, up to the limits in
 /// <see cref="SevenZipWriterOptions"/>); directories and empty files only appear in the header. Symbolic links are
-/// files whose content is the UTF-8 target and whose attributes carry the Unix type. Documented in <c>docs/7z-writer.md</c>.</para>
+/// files whose content is the UTF-8 target and whose attributes carry the Unix type; a content stream passed with one
+/// must be empty or hold that target (UTF-8 or Latin-1), else <see cref="ArgumentException"/>. Documented in <c>docs/7z-writer.md</c>.</para>
 /// </remarks>
 public sealed class SevenZipWriter : ArchiveWriter
 {
@@ -146,20 +147,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         FileRecord record = Prepare(entry, out byte[]? linkBytes);
 
         // Content that would be dropped is refused before anything is written, so the writer stays usable.
-        if (content is { CanRead: true } && (entry.Kind == ArchiveEntryKind.Directory || (entry.Kind == ArchiveEntryKind.File && entry.Size == 0)))
-        {
-            byte[] probe = new byte[1];
-            int extra = async ? await content.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content.Read(probe, 0, 1);
-            if (extra > 0)
-            {
-                throw new ArgumentException(
-                    entry.Kind == ArchiveEntryKind.Directory
-                        ? $"'{entry.Name}' is a directory, which has no content."
-                        : $"The content of '{entry.Name}' is longer than the entry's size of 0.",
-                    nameof(entry));
-            }
-        }
-
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
         try
         {
             long size = linkBytes?.Length ?? (entry.Kind == ArchiveEntryKind.File ? entry.Size : 0);
@@ -238,25 +226,45 @@ public sealed class SevenZipWriter : ArchiveWriter
             linkBytes = Encoding.UTF8.GetBytes(entry.LinkTarget);
         }
 
-        uint attrib = entry.Kind == ArchiveEntryKind.Directory ? 0x10u : 0x20u;
-        if (entry.Mode is { } mode)
-        {
-            uint type = entry.Kind switch { ArchiveEntryKind.Directory => 0x4000u, ArchiveEntryKind.Symlink => 0xA000u, _ => 0x8000u };
-            attrib |= 0x8000 | ((type | ((uint)mode & 0xFFFu)) << 16);
-        }
-        else if (entry.Kind == ArchiveEntryKind.Symlink)
-        {
-            attrib |= 0x8000 | ((0xA000u | 0x1FFu) << 16);
-        }
-
         return new FileRecord
         {
             Name = nameBytes,
             CTime = FileTime(entry is SevenZipEntry { CreationTime: { } created } ? created : entry.ChangeTime),
             ATime = FileTime(entry.AccessTime),
             MTime = FileTime(entry.ModifiedTime),
-            Attributes = attrib,
+            Attributes = Attributes(entry),
         };
+    }
+
+    // The attribute word: SevenZipEntry.Attributes when set, else archive or directory. Kind and Mode overrule the bits that
+    // would contradict them, so that what is read back is the entry that was written.
+    private static uint Attributes(ArchiveEntry entry)
+    {
+        bool directory = entry.Kind == ArchiveEntryKind.Directory;
+        uint attrib = (entry as SevenZipEntry)?.Attributes ?? (directory ? 0x10u : 0x20u);
+        attrib = directory ? attrib | 0x10 : attrib & ~0x10u;
+
+        // 0x8000: the high 16 bits are the Unix st_mode.
+        uint? unix = (attrib & 0x8000) != 0 ? attrib >> 16 : null;
+        if (unix is null && entry.Mode is null && entry.Kind != ArchiveEntryKind.Symlink)
+        {
+            return attrib;
+        }
+
+        uint type = (unix ?? 0) & 0xF000;
+        bool agrees = unix is not null && entry.Kind switch
+        {
+            ArchiveEntryKind.Symlink => type == 0xA000,
+            ArchiveEntryKind.Directory => type is 0 or 0x4000,
+            _ => type is not (0xA000 or 0x4000 or 0x2000 or 0x6000 or 0x1000),
+        };
+        if (!agrees)
+        {
+            type = entry.Kind switch { ArchiveEntryKind.Directory => 0x4000u, ArchiveEntryKind.Symlink => 0xA000u, _ => 0x8000u };
+        }
+
+        uint permissions = entry.Mode is { } mode ? (uint)mode & 0xFFF : unix is { } u ? u & 0xFFF : 0x1FF;
+        return (attrib & 0x7FFF) | 0x8000 | ((type | permissions) << 16);
     }
 
     private static long? FileTime(DateTimeOffset? t)

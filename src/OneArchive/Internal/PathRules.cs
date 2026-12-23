@@ -179,15 +179,17 @@ internal static class PathRules
     /// done is proportional to the count, each step costing no more than <paramref name="maxLength"/>.
     /// <paramref name="known"/>, if given, remembers where each link followed leads and is used instead of following it
     /// again: the caller empties it whenever a link is made or removed.
+    /// <paramref name="onlyRoot"/>, if given, is the one root (a drive, or a share) the path may stay on: a link's target that
+    /// names another ends the walk with no answer, before anything there is looked at, so no other machine is contacted.
     /// </summary>
-    public static string? FollowLinks(string start, string path, long budget, int maxLength, IDictionary<string, string>? known, out long steps, out bool loop)
+    public static string? FollowLinks(string start, string path, long budget, int maxLength, IDictionary<string, string>? known, out long steps, out bool loop, string? onlyRoot = null)
     {
         loop = false;
         int components = 0;
         long deep = 0;
         var pending = new Stack<string>();
         string current = start;
-        if (!TryPush(pending, ref current, path, (int)Math.Min(MaxLinkSteps, budget), ref components))
+        if (!TryPush(pending, ref current, path, (int)Math.Min(MaxLinkSteps, budget), ref components, onlyRoot))
         {
             steps = components;
             return null;
@@ -286,7 +288,7 @@ internal static class PathRules
                 pending.Push(LinkEnd + next);
             }
 
-            if (!TryPush(pending, ref current, target, (int)Math.Min(MaxLinkSteps, budget - deep), ref components))
+            if (!TryPush(pending, ref current, target, (int)Math.Min(MaxLinkSteps, budget - deep), ref components, onlyRoot))
             {
                 steps = components + deep;
                 return null;
@@ -300,8 +302,8 @@ internal static class PathRules
     }
 
     // Queues the components of a path ahead of those still pending, moving current to the root the path names, if any.
-    // False, with nothing split, when there are more components than steps left.
-    private static bool TryPush(Stack<string> pending, ref string current, string path, int maxSteps, ref int steps)
+    // False, with nothing split, when there are more components than steps left or the path leaves the one root allowed.
+    private static bool TryPush(Stack<string> pending, ref string current, string path, int maxSteps, ref int steps, string? onlyRoot)
     {
         // A junction to a volume is reported without its prefix, which would read as a relative path.
         if (OperatingSystem.IsWindows() && path.StartsWith("Volume{", StringComparison.OrdinalIgnoreCase))
@@ -323,6 +325,10 @@ internal static class PathRules
         {
             string root = System.IO.Path.GetPathRoot(path)!;
             current = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(root, current))!;
+            if (onlyRoot is not null && !string.Equals(current, onlyRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
             path = path[root.Length..];
 
             // Drive letters are compared as text later.

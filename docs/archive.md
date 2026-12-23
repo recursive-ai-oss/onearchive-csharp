@@ -108,6 +108,19 @@ plus wherever it checks the token itself. After a call cancelled partway the rea
 BlockDevice, Fifo), `Size`, `ModifiedTime`/`AccessTime`/`ChangeTime` (`DateTimeOffset?`, 100 ns), `Mode` (`UnixFileMode?`, 12 bits),
 `Uid`, `Gid`, `UserName`, `GroupName`, `LinkTarget`, `DeviceMajor`, `DeviceMinor`, `Extras`.
 
+**Content a writer cannot store.** Only a regular file of a `Size` above 0 has content. Content passed with any other entry is
+never dropped:
+`WriteEntry` throws `ArgumentException` before writing anything, and the writer stays usable. Empty content is accepted, and
+so is, for a symbolic link, content that is the link's target itself (UTF-8, or Latin-1 as some zip files store it); what is
+written is always `LinkTarget`. One exception: data under a directory entry that `ZipReader` returned (APPNOTE 4.3.8 forbids
+it) is left behind without an error, so that such a zip can still be copied. A format that cannot store the kind at all
+raises `ArchiveUnsupportedException` as before.
+
+Several sources report `Size` 0 for a length they do not know: a compressed single file, and a zip entry read forward-only
+whose sizes follow its data. To copy one, read the content first and set `Size` to its length. Raw zip entry copy is not
+affected. `ArchiveBuilder` takes a file from disk that reports a length of 0 (those under `/proc`, for one) as empty; for a
+single compressed file, which would then hold nothing, it raises `ArgumentException` naming the file.
+
 ## Safety defaults
 
 Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`.
@@ -152,9 +165,14 @@ Other behaviour, fixed:
   (`RestorePermissions`, default true); modification times for files and directories (`RestoreTimes`, default true).
 - A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay. `Extract` and
   `ExtractAsync` check the token after every read.
+- The error that stops an extraction is the one thrown: a failure while links, directories or streams are finished after it
+  is dropped. A modification time the file system cannot hold (before 1601 on Windows) is not applied.
 - On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link. A link whose target is a
   directory when the extraction ends, early or not, is made a directory link, whether the target came before or after it.
-  A link to something that is not there stays a file link, even if a directory appears there later.
+  A link to something that is not there stays a file link, even if a directory appears there later, and so does a
+  link whose target leads off the volume of the target directory (another drive, or a network share, possible only with
+  `Symlinks = Unsafe` or through a link already there): it is not looked up, so no other machine is contacted. A link is made a
+  directory link with the target it has on disk at that moment, so it leads where it led when it was checked.
 - Races with other processes changing the target while it is extracted are not defended against.
 
 ### Limits (`ArchiveLimits`)

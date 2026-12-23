@@ -151,7 +151,7 @@ every platform.
   components separated by `/` (empty components are skipped; `.` and `..` components are rejected). Missing parent storages are created with
   zero CLSID, state bits and times. An explicit directory entry for a storage that was only implied sets its properties; a second explicit
   entry, or a stream and a storage with the same name, is a duplicate.
-- `Size` is the stream's length. Content beyond a `Size` of 0, or any content for a storage, is an `ArgumentException`.
+- `Size` is the stream's length. Content that is shorter or longer than it, or any content for a storage, is an `ArgumentException`; nothing is added and the writer stays usable.
 - An entry with an empty name and kind directory describes the root storage: its CLSID, state bits and times. The root's stored name is
   `Root Entry`.
 - Properties: a `CfbEntry` supplies `ClassId`, `StateBits` and the raw FILETIMEs (`CreationFileTime`, `ModifiedFileTime`; a zero raw value

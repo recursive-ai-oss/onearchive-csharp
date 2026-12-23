@@ -397,7 +397,7 @@ public sealed class ArchiveBuilder
     /// <summary>Writes the archive. It can be called once.</summary>
     /// <param name="cancellationToken">A token that cancels the write; a partly written file is deleted.</param>
     /// <exception cref="InvalidOperationException">The archive was already saved.</exception>
-    /// <exception cref="ArgumentException">A file changed size since it was added.</exception>
+    /// <exception cref="ArgumentException">A file changed size since it was added, or a single compressed file was made from one that reports a length of 0 but has content.</exception>
     public void Save(CancellationToken cancellationToken = default) => Internal.Sync.Result(SaveCoreAsync(false, cancellationToken));
 
     /// <summary>Writes the archive. It can be called once.</summary>
@@ -557,6 +557,24 @@ public sealed class ArchiveBuilder
             if (content.Length != item.Entry.Size)
             {
                 throw new ArgumentException($"The file '{file}' changed size after it was added (was {item.Entry.Size}, now {content.Length}).");
+            }
+
+            // Some files, those under /proc among them, report a length of 0 whatever they hold. An archive stores such a
+            // file as empty. A single compressed file is nothing but its content, so there it is an error.
+            if (item.Entry.Size == 0)
+            {
+                if (writer is SingleStreamWriter)
+                {
+                    byte[] probe = new byte[1];
+                    int n = async ? await content.ReadAsync(probe, ct).ConfigureAwait(false) : content.Read(probe, 0, 1);
+                    if (n > 0)
+                    {
+                        throw new ArgumentException($"The file '{file}' reports a length of 0 but has content; read it and add the bytes with Add(ArchiveEntry, byte[]).");
+                    }
+                }
+
+                await WriteAsync(writer, item.Entry, null, async, ct).ConfigureAwait(false);
+                return;
             }
 
             await WriteAsync(writer, item.Entry, content, async, ct).ConfigureAwait(false);

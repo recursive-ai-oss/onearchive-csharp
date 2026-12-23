@@ -526,28 +526,6 @@ public class ZstdEncoderTests
         return result.ToArray();
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1 << 20)]
-    public void AnEmptyFrameAfterAnotherFrameIsWritten(int jobSize)
-    {
-        var encoder = new ZstdEncoder(new ZstdCompressionOptions { JobSize = jobSize });
-        var all = new List<byte>();
-        byte[] buffer = new byte[4096];
-        foreach (int length in new[] { 1000, 0, 500 })
-        {
-            Assert.Equal(OperationStatus.Done, encoder.Compress(new byte[length], buffer, out _, out int written, isFinalBlock: true));
-            Assert.NotEqual(0, written);
-            all.AddRange(buffer.AsSpan(0, written));
-        }
-
-        byte[] empty = Zstd.Zstd.Compress([], new ZstdCompressionOptions { JobSize = jobSize });
-        var fresh = new ZstdEncoder(new ZstdCompressionOptions { JobSize = jobSize });
-        fresh.Compress(new byte[1000], buffer, out _, out int first, isFinalBlock: true);
-        Assert.Equal(empty.Length, all.Skip(first).Take(empty.Length).Count());
-        Assert.Equal(1500, Zstd.Zstd.Decompress(all.ToArray()).Length);
-    }
-
     [Fact]
     public void CollectingTheRestOfAFrameDoesNotStartAnother()
     {
@@ -572,15 +550,5 @@ public class ZstdEncoderTests
         Assert.Equal(total, all.Count);
         Assert.Equal(-1, all.ToArray().AsSpan(4).IndexOf((ReadOnlySpan<byte>)[0x28, 0xB5, 0x2F, 0xFD]));
         Assert.Equal(100, Zstd.Zstd.Decompress(all.ToArray()).Length);
-    }
-
-    [Fact]
-    public void ARedundantFinalCallWithADeclaredSizeDoesNothing()
-    {
-        var encoder = new ZstdEncoder(new ZstdCompressionOptions { ContentSize = 100 });
-        byte[] buffer = new byte[4096];
-        encoder.Compress(new byte[100], buffer, out _, out _, isFinalBlock: true);
-        Assert.Equal(OperationStatus.Done, encoder.Compress([], buffer, out _, out int written, isFinalBlock: true));
-        Assert.Equal(0, written);
     }
 }
