@@ -22,6 +22,45 @@ public class SevenZipWriterTests
         return b;
     }
 
+    [Fact]
+    public void ZstdIsWrittenUnderTheIdOtherToolsUse()
+    {
+        using var r = new SevenZipReader(new MemoryStream(Write(new SevenZipWriterOptions { Method = SevenZipMethod.Zstd })));
+        Assert.Equal(0x04F71101UL, r.Folders[0].Coders[0].MethodId);
+        Assert.Equal(new byte[] { 1, 5, 7, 0, 0 }, r.Folders[0].Coders[0].Properties.ToArray()); // 7z level 5 is zstd level 7
+    }
+
+    [Theory]
+    [InlineData(ArchiveEntryKind.File)]
+    [InlineData(ArchiveEntryKind.Directory)]
+    public void ContentThatWouldBeDroppedIsRefused(ArchiveEntryKind kind)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new SevenZipWriter(ms, leaveOpen: true))
+        {
+            var entry = new ArchiveEntry { Name = "e", Kind = kind };
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, new byte[] { 1, 2, 3, 4, 5 }));
+            w.WriteEntry(entry, Array.Empty<byte>()); // Nothing was written: the writer goes on.
+        }
+
+        using var r = new SevenZipReader(new MemoryStream(ms.ToArray()));
+        Assert.Equal("e", Assert.Single(r.Items).Name);
+    }
+
+    [Fact]
+    public void CreationTimeIsWritten()
+    {
+        var created = new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.Zero);
+        using var ms = new MemoryStream();
+        using (var w = new SevenZipWriter(ms, leaveOpen: true))
+        {
+            w.WriteEntry(new SevenZipEntry { Name = "e", CreationTime = created });
+        }
+
+        using var r = new SevenZipReader(new MemoryStream(ms.ToArray()));
+        Assert.Equal(created, r.Items[0].CreationTime);
+    }
+
     internal static Dictionary<string, byte[]> Content() => new()
     {
         ["hello.txt"] = "hello\n"u8.ToArray(),
@@ -338,7 +377,7 @@ public class SevenZipWriterInteropTests
         Assert.SkipUnless(Tools.InteropEnabled, "set ONEARCHIVE_INTEROP=1 to run interop tests");
         if (variant == "zstd")
         {
-            return; // The F7 11 01 method is not in standard 7-Zip builds.
+            return; // Standard 7-Zip builds have no Zstandard decoder.
         }
 
         using var tmp = new TempDir();

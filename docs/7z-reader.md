@@ -26,7 +26,7 @@ documents do not settle was fixed by a black-box run of 7-Zip 26.00 (`testdata/7
 | Substream CRCs | A folder with exactly one file and a folder CRC takes that CRC; digests are stored only for the other files, in folder order. |
 | Directory | An empty-stream entry that is not marked empty-file, or any entry whose attributes carry `0x10`. Its size is 0 and any data stream is ignored. |
 | Unix mode | Attribute bit `0x8000` says the high 16 bits are `st_mode`. The permission bits (`& 0xFFF`) become `Mode`; the type bits choose symlink (`0xA000`), directory, device or FIFO. Without the bit, `Mode` is null. |
-| Symbolic link | A file of type symlink whose content is the target; `LinkTarget` is read when the header is read (at most 4 × `MaxPathLength` bytes). |
+| Symbolic link | A file of type symlink whose content is the target; `LinkTarget` is read when the header is read (at most 4 × `MaxPathLength` bytes) and checked against the file's CRC-32. |
 | Anti-items | Listed in `Items` with `IsAnti`; `GetNextEntry` skips them, so extraction never sees a deletion marker. |
 | Names | Kept exactly as stored, without a trailing `/`. Extraction applies the shared path rules. |
 | Coder order | Coders are kept in header order. BCJ2 (four inputs) is parsed and its graph checked, but not decoded. |
@@ -38,8 +38,9 @@ Decoded: Copy (`00`), Deflate (`04 01 08`), Deflate64 (`04 01 09`, raw blocks, n
 dictionary size; the unpack size comes from the header, an end marker is optional), LZMA2 (`21`, one property byte, the
 dictionary size code, at most 40), Delta (`03`, one property byte: distance minus one), the branch filters x86, PowerPC,
 IA-64, ARM, ARM Thumb, SPARC, ARM64 and RISC-V (short IDs `04`–`0B`; the older long IDs `03 03 xx xx` for the first six;
-an optional 4-byte start offset as property), and Zstandard under the ID `F7 11 01` that `Methods.txt` lists for external
-codecs (the frame is self-describing, so the coder's properties are ignored). Any other coder, or one with several
+an optional 4-byte start offset as property), and Zstandard under the ID `04 F7 11 01` that other 7z tools write (observed by
+running them), as well as `F7 11 01`, which this library wrote up to 1.2.2 (the frame is self-describing, so the coder's
+properties are ignored). Any other coder, or one with several
 streams (BCJ2), raises `ArchiveUnsupportedException` naming the method ID, when the content is opened;
 listing works. Each coder's output is cut to the unpack size the header gives; a coder that ends early is a truncated-data
 error naming the folder's first packed stream offset.
@@ -53,6 +54,9 @@ error naming the folder's first packed stream offset.
   own default dictionary is 16 MiB. The zip LZMA and xz entries use `MaxWindowSize`.
 - `MaxCodersPerFolder` (default 32) and 64 streams per folder; every count read from the header is checked against the
   remaining header bytes or the limit before an array is allocated.
+- `MaxPathLength` and `MaxPathDepth` apply to every name: `GetNextEntry` checks each entry as it returns it, and `Items`
+  checks all records at once. `GetNextEntry` also holds a link's target to `MaxPathLength`; `Items` leaves targets to the
+  4 × `MaxPathLength` byte bound.
 - File count against `ArchiveLimits.MaxEntryCount`; each folder's unpack size against `MaxTotalSize` before any decoding;
   the declared entry sizes through the shared `Admit` check; the expansion ratio over the bytes read from packed streams
   and bytes produced.
@@ -60,6 +64,10 @@ error naming the folder's first packed stream offset.
   (a loop is refused).
 - Packed stream positions are checked against the file length when the header is read.
 - A file's CRC-32 is checked when it has been read to its end (`VerifyChecksum`, default on). The header CRCs always are.
+  A folder CRC is checked when the folder has been decoded to its end and some file in it has no CRC of its own.
+- In an encrypted folder these checks cannot be turned off: they are the only thing that tells a wrong password from the
+  right one. A read that stops before the end of a file has not been checked, and an archive that stores no CRC for a file
+  (and none for its folder) cannot be checked at all.
 - The 7z header is at the end of the file, so the source must seek. `Archive.Open` copies a non-seekable source into
   memory first, up to `MaxTotalSize`.
 
@@ -69,8 +77,8 @@ error naming the folder's first packed stream offset.
 reader keeps the two most recently used idle decoders, so opening a solid folder's entries in archive order decodes the
 folder once, while going back to an earlier entry decodes from the folder's start. A decoder that threw is discarded and
 the next use starts the folder over. In sequential reading the reader keeps the folder's decoder open, so an
-archive read in order decodes each folder once. An entry stream can seek; seeking backwards re-decodes, and a seek turns
-off the CRC check for that stream.
+archive read in order decodes each folder once. An entry stream can seek; seeking backwards re-decodes. A seek does not turn off
+the CRC check: bytes skipped over are decoded and checked too, and the check happens when the end of the file is read.
 
 ## Not done yet
 

@@ -58,6 +58,9 @@ The whole structure is checked the first time the reader is used, before any str
   anything is read.
 - `MaxEntryCount` and `MaxPathDepth` are checked during the tree walk, so a hostile file fails before names are built; `MaxPathLength` and
   `MaxTotalSize` are checked per entry as it is returned. Depth counts storages from the root (a stream directly under the root has depth 1).
+- With `CutAtMaxDepth` (default false) a tree deeper than `MaxPathDepth` does not fail the file: a storage at that depth is
+  listed, what it holds is not read (nor validated), listed or found, and `Damage` holds one `DepthCut` record for each such
+  storage, whether or not `Recovery` is set. The entry is not flagged `IsDamaged`, and `IsRecovered` is unaffected.
 - There is no expansion ratio: nothing is decompressed, and the exclusive-sector rule bounds the output by the file's size.
 - Memory is proportional to the file: the FAT and mini FAT are held as arrays (4 bytes per sector), the directory as a struct array.
 
@@ -90,7 +93,8 @@ The whole structure is checked the first time the reader is used, before any str
 bytes examined while searching for lost directory sectors. Without the option nothing changes: the same checks, the same exceptions, the same listing.
 
 **When it runs.** The strict loader runs first. Only if it raises `CompressionFormatException` does recovery start over from the bytes, so a file that passes
-is read exactly as before and `Damage` is empty. Limit exceptions (`MaxDirectoryEntries`, `MaxEntryCount`, `MaxPathDepth`, `MaxRecoveryBytes`) are never recovered from.
+is read exactly as before and `Damage` is empty. Limit exceptions (`MaxDirectoryEntries`, `MaxEntryCount`, `MaxPathDepth`, `MaxRecoveryBytes`) are never recovered from
+(for depth, see `CutAtMaxDepth` under Limits).
 `Damage` lists `CfbDamage` records (kind, file offset, length, directory entry ID and stored name when an entry is involved, reason); it holds at most `MaxEntryCount` records.
 
 **One rule keeps it bounded.** A sector belongs to the first structure that reaches it, in this order: FAT and DIFAT sectors, the directory, the mini FAT, the mini
@@ -107,6 +111,7 @@ stream, then streams in tree order. A chain that reaches a claimed sector ends t
 - Directory chain (2.6): when the first directory sector is outside the file or claimed, sectors are scanned for an entry of type 5 named `Root Entry` (a sector the FAT marks free is the second choice, since writers leave old directories behind).
   When the chain is cut short, the sectors that follow its last one are taken while each looks like a directory sector (every entry unallocated, or a storage or stream with a valid name length and colour) and the FAT does not mark it free.
 - Directory entries (2.6.1): an object type other than 1 or 2 ignores the entry (type 5 anywhere but entry 0 included); colour above 1 becomes black; an odd or oversize name length is rounded or cut to 64 bytes, a name is cut at its first null,
+  a name with no null at its declared end is read on to the next null within the 64-byte field when there is one,
   and an empty name becomes `unnamed-<id>`; a size at 2^63 or above becomes `long.MaxValue` (and is then limited by the chain). Entry 0 of type 1 serves as the root; if it is neither, an empty root is made up, which has no mini stream.
 - Tree (2.6.4): a sibling or child link that is out of range, points at an unallocated entry or the root, or reaches an entry already reached, is dropped with its branch. Entries no walk reaches (allocated, types 1 and 2) are attached to the root,
   in directory order, and a storage brings its own subtree along. Siblings out of name order, or with equal names, are sorted by the 2.6.4 comparison, then by entry ID. A stream with a child ignores the child.
@@ -146,11 +151,14 @@ every platform.
   components separated by `/` (empty components are skipped; `.` and `..` components are rejected). Missing parent storages are created with
   zero CLSID, state bits and times. An explicit directory entry for a storage that was only implied sets its properties; a second explicit
   entry, or a stream and a storage with the same name, is a duplicate.
+- `Size` is the stream's length. Content beyond a `Size` of 0, or any content for a storage, is an `ArgumentException`.
 - An entry with an empty name and kind directory describes the root storage: its CLSID, state bits and times. The root's stored name is
   `Root Entry`.
 - Properties: a `CfbEntry` supplies `ClassId`, `StateBits` and the raw FILETIMEs (`CreationFileTime`, `ModifiedFileTime`; a zero raw value
   falls back to the time below). Any entry supplies `ModifiedTime` (modified) and `ChangeTime` (created) as FILETIMEs, exact to 100 ns; no
   time gives 0, "not recorded". A time before 1601-01-01 is an `ArgumentException`.
+- MS-CFB 2.6.1 and 2.6.2 require some of these fields to be zero, and the writer writes zero whatever the entry says: a
+  stream's CLSID, creation and modified time, and the root's creation time. So a stream does not keep a modification time.
 - **Names [choice].** Each path component is the reader's `SanitizeName` form of the stored name, and the writer inverts it
   (`UnsanitizeName`): `%` followed by exactly four uppercase hex digits is that UTF-16 code unit; any other `%` is itself. So the entry
   names the reader returns can be fed straight back to the writer, and a rewrite keeps every stored name. A literal `%` followed by four
@@ -171,7 +179,7 @@ order, FAT, DIFAT. Each sector chain is contiguous.
   (shorter name first, then `char.ToUpperInvariant` per UTF-16 code unit, as the reader does). The unused tail of the last directory sector
   holds free entries (type 0, all-zero except left, right and child = `NOSTREAM`). Version 4 files store the directory sector count in the
   header; version 3 files store 0. Storages have start sector 0 and size 0; empty streams have start sector `ENDOFCHAIN` and size 0. Times, CLSID
-  and state bits are written as given. The root's start sector and size describe the mini stream (`ENDOFCHAIN` and 0 when there is none).
+  and state bits are written as given, except those that must be zero (see Entries). The root's start sector and size describe the mini stream (`ENDOFCHAIN` and 0 when there is none).
 - **Siblings (2.6.4).** The children of a storage are linked as a binary search tree by repeatedly taking the middle of the sorted run (the
   upper middle for an even count) as the node; `Child` of the storage is the top node. Colors keep the tree a valid red-black tree: all nodes
   are black when the count is 2^k - 1, otherwise the nodes on the deepest level, which is not full, are red. Every path then has the same number of

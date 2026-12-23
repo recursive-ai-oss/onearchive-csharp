@@ -21,7 +21,7 @@ public sealed partial class CompoundFileReader
 
     /// <summary>
     /// Gets what recovery skipped, fixed or found damaged, in the order it was found. Always empty unless <see cref="CompoundFileReaderOptions.Recovery"/>
-    /// is set, and empty when the file passes every strict check. The list is complete once the file is loaded, which this property does.
+    /// or <see cref="CompoundFileReaderOptions.CutAtMaxDepth"/> is set; without a cut it is empty when the file passes every strict check. The list is complete once the file is loaded, which this property does.
     /// </summary>
     /// <exception cref="CompressionFormatException">The file is malformed beyond what recovery repairs.</exception>
     public IReadOnlyList<CfbDamage> Damage
@@ -35,14 +35,27 @@ public sealed partial class CompoundFileReader
 
     /// <summary>Gets a value indicating whether recovery had to skip or fix anything. See <see cref="Damage"/>.</summary>
     /// <exception cref="CompressionFormatException">The file is malformed beyond what recovery repairs.</exception>
-    public bool IsRecovered => Damage.Count > 0;
+    public bool IsRecovered => Damage.Count > 0 && _recovered;
 
-    private void Note(CfbDamageKind kind, long offset, long length, int sid, string reason)
+    // A depth cut is the caller's choice, not damage to the entry, so the entry is not flagged.
+    private void NoteDepthCut(int sid)
+    {
+        CheckDamageCount();
+        _damage.Add(new CfbDamage(CfbDamageKind.DepthCut, DirOffset(sid) + 0x4C, 4, sid, sid == 0 ? string.Empty : _dir[sid].Name,
+            $"storages nested at most {Limits.MaxPathDepth} deep (MaxPathDepth); what this storage holds is not listed"));
+    }
+
+    private void CheckDamageCount()
     {
         if (_damage.Count >= Limits.MaxEntryCount)
         {
             throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxEntryCount), Limits.MaxEntryCount, _damage.Count + 1L);
         }
+    }
+
+    private void Note(CfbDamageKind kind, long offset, long length, int sid, string reason)
+    {
+        CheckDamageCount();
 
         string? name = null;
         if (sid >= 0 && sid < _dir.Length)
@@ -610,6 +623,26 @@ public sealed partial class CompoundFileReader
                 }
             }
 
+            // A declared length that stops short of the null: take the name up to the null, if the field has one.
+            if (units < 32 && BinaryPrimitives.ReadUInt16LittleEndian(b[(units * 2)..]) != 0 && units == chars.Length)
+            {
+                Flag(at + (units * 2), "a null at the name's declared end");
+                int end = units;
+                while (end < 32 && BinaryPrimitives.ReadUInt16LittleEndian(b[(end * 2)..]) != 0)
+                {
+                    end++;
+                }
+
+                if (end < 32)
+                {
+                    Array.Resize(ref chars, end);
+                    for (; units < end; units++)
+                    {
+                        chars[units] = (char)BinaryPrimitives.ReadUInt16LittleEndian(b[(units * 2)..]);
+                    }
+                }
+            }
+
             if (units == 0)
             {
                 Flag(at + 0x40, "a name of at least one character");
@@ -824,7 +857,15 @@ public sealed partial class CompoundFileReader
         var frames = new Stack<(int[] Kids, int Index, int Depth)>();
         if (rootKids.Count > 0)
         {
-            frames.Push((_children[0], 0, 1));
+            if (_options.CutAtMaxDepth && Limits.MaxPathDepth < 1)
+            {
+                NoteDepthCut(0);
+                _children.Remove(0);
+            }
+            else
+            {
+                frames.Push((_children[0], 0, 1));
+            }
         }
 
         while (frames.Count > 0)
@@ -850,7 +891,15 @@ public sealed partial class CompoundFileReader
             order.Add(sid);
             if (_children.TryGetValue(sid, out int[]? sub))
             {
-                frames.Push((sub, 0, depth + 1));
+                if (_options.CutAtMaxDepth && depth >= Limits.MaxPathDepth)
+                {
+                    NoteDepthCut(sid);
+                    _children.Remove(sid);
+                }
+                else
+                {
+                    frames.Push((sub, 0, depth + 1));
+                }
             }
         }
 

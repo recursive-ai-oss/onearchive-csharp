@@ -44,8 +44,13 @@ internal sealed class ZstdArchiveCodec : ArchiveCodec
 
     private static ReadOnlySpan<int> SevenZipLevels => [0, 1, 2, 3, 5, 7, 9, 12, 16, 19];
 
-    public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold) =>
-        new ZstdStream(sink, new ZstdCompressionOptions { Level = SevenZipLevels[options.Level] }, leaveOpen: true);
+    public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold)
+    {
+        int level = SevenZipLevels[options.Level];
+        // Five bytes as other tools write them: a version (1.5), the level and two zeros. Some refuse a coder without them.
+        setProperties([1, 5, (byte)level, 0, 0]);
+        return new ZstdStream(sink, new ZstdCompressionOptions { Level = level }, leaveOpen: true);
+    }
 }
 
 internal sealed class Lz4ArchiveCodec : ArchiveCodec

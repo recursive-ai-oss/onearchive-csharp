@@ -372,6 +372,7 @@ public sealed partial class CompoundFileReader : ArchiveReader
     // [MS-CFB] 2.2: the header, then 2.5, 2.3, 2.6 in the order the structures depend on each other.
     private void Load()
     {
+        _damage.Clear(); // An earlier attempt that failed may have noted depth cuts.
         if (!_options.Recovery)
         {
             LoadStrict();
@@ -820,8 +821,15 @@ public sealed partial class CompoundFileReader : ArchiveReader
         int[] rootKids = SiblingsOf(0, visited, parents);
         if (rootKids.Length > 0)
         {
-            _children[0] = rootKids;
-            frames.Push((0, rootKids, 0, 1));
+            if (_options.CutAtMaxDepth && Limits.MaxPathDepth < 1)
+            {
+                NoteDepthCut(0);
+            }
+            else
+            {
+                _children[0] = rootKids;
+                frames.Push((0, rootKids, 0, 1));
+            }
         }
 
         while (frames.Count > 0)
@@ -852,6 +860,12 @@ public sealed partial class CompoundFileReader : ArchiveReader
 
             if (_dir[sid].Type == (byte)CfbObjectType.Storage)
             {
+                if (_options.CutAtMaxDepth && depth >= Limits.MaxPathDepth && _dir[sid].Child != NoStream)
+                {
+                    NoteDepthCut(sid);
+                    continue;
+                }
+
                 int[] sub = SiblingsOf(sid, visited, parents);
                 if (sub.Length > 0)
                 {

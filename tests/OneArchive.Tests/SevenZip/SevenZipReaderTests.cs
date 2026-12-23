@@ -446,7 +446,7 @@ public class SevenZipReaderTests
 
         byte[] many = Cat(0x07, 0x0B, 1UL, 0, 40UL, coders.ToArray());
         byte[] h2 = Header(Cat(0x06, 0UL, 1UL, 0x09, 3UL, 0x00, many), 1, Names("a"));
-        Assert.Throws<CompressionFormatException>(() => new SevenZipReader(new MemoryStream(Build("abc"u8.ToArray(), h2))).GetNextEntry());
+        Assert.Equal("MaxCodersPerFolder", Assert.Throws<CompressionLimitException>(() => new SevenZipReader(new MemoryStream(Build("abc"u8.ToArray(), h2))).GetNextEntry()).LimitName);
     }
 
     [Fact]
@@ -519,18 +519,148 @@ public class SevenZipReaderTests
         Assert.False(File.Exists(Path.Combine(tmp.Root, "evil.txt")));
     }
 
-    [Fact]
-    public void ZstdCoderDecodes()
+    [Theory]
+    [InlineData(new byte[] { 0x04, 0xF7, 0x11, 0x01 })]
+    [InlineData(new byte[] { 0xF7, 0x11, 0x01 })]
+    public void ZstdCoderDecodes(byte[] id)
     {
         byte[] plain = Repeat("zstd in 7z ", 100);
         byte[] frame = RecursiveAI.OneCompress.Zstd.Zstd.Compress(plain);
         byte[] streams = Cat(0x06, 0UL, 1UL, 0x09, (ulong)frame.Length, 0x00,
-            0x07, 0x0B, 1UL, 0, 1UL, Cat(0x03, 0xF7, 0x11, 0x01), 0x0C, (ulong)plain.Length, 0x00,
+            0x07, 0x0B, 1UL, 0, 1UL, Cat((byte)id.Length, id), 0x0C, (ulong)plain.Length, 0x00,
             0x08, 0x0D, 1UL, 0x0A, 1, Crc32.Compute(plain), 0x00, 0x00);
         byte[] h = Header(streams, 1, Names("z"));
         using var r = new SevenZipReader(new MemoryStream(Build(frame, h)));
         r.GetNextEntry();
         Assert.Equal(plain, ReadAll(r.OpenEntryStream()));
+    }
+
+    [Theory]
+    [InlineData("py7zr", 0x04F71101UL)]
+    [InlineData("onearchive-1.2.2", 0xF71101UL)]
+    public void ZstdArchivesFromBothIdsRead(string name, ulong id)
+    {
+        using var fs = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "testdata", "zstd", name + ".7z"));
+        using var r = new SevenZipReader(fs);
+        Assert.Equal("z.txt", r.GetNextEntry()!.Name);
+        Assert.Equal(Repeat("zstd in 7z, a small file. ", 40), ReadAll(r.OpenEntryStream()));
+        Assert.Equal(id, r.Folders[0].Coders[0].MethodId);
+    }
+
+    [Theory]
+    [InlineData("a/b/c.txt", 2, 100, "MaxPathDepth")]
+    [InlineData("abcdef.txt", 64, 5, "MaxPathLength")]
+    public void PathLimitsApplyToItemsAndToSequentialReading(string path, int depth, int length, string limit)
+    {
+        byte[] a = CopyArchive("abc"u8.ToArray(), path);
+        var options = new SevenZipReaderOptions { Limits = new ArchiveLimits { MaxPathDepth = depth, MaxPathLength = length } };
+        using var r = new SevenZipReader(new MemoryStream(a), options);
+        Assert.Equal(limit, Assert.Throws<CompressionLimitException>(() => r.Items).LimitName);
+        Assert.Equal(limit, Assert.Throws<CompressionLimitException>(() => r.Items).LimitName);
+        using var r2 = new SevenZipReader(new MemoryStream(a), options);
+        Assert.Equal(limit, Assert.Throws<CompressionLimitException>(() => r2.GetNextEntry()).LimitName);
+    }
+
+    [Fact]
+    public void TooManyCodersAndTooManyFilesAreLimitErrors()
+    {
+        byte[] data = "abc"u8.ToArray();
+        byte[] three = Cat(0x06, 0UL, 1UL, 0x09, 3UL, 0x00, 0x07, 0x0B, 1UL, 0, 3UL, Cat(0x01, 0x00));
+        var coders = new SevenZipReaderOptions { MaxCodersPerFolder = 2 };
+        var ex = Assert.Throws<CompressionLimitException>(() => new SevenZipReader(new MemoryStream(Build(data, Header(three, 1, Names("a")))), coders).Items);
+        Assert.Equal("MaxCodersPerFolder", ex.LimitName);
+
+        byte[] many = Cat(0x06, 0UL, 1UL, 0x09, 3UL, 0x00, 0x07, 0x0B, 1UL, 0, 1UL, Cat(0x01, 0x00), 0x0C, 3UL, 0x00, 0x08, 0x0D, 5UL);
+        var files = new SevenZipReaderOptions { Limits = new ArchiveLimits { MaxEntryCount = 4 } };
+        var ex2 = Assert.Throws<CompressionLimitException>(() => new SevenZipReader(new MemoryStream(Build(data, Header(many, 1, Names("a")))), files).Items);
+        Assert.Equal("MaxEntryCount", ex2.LimitName);
+    }
+
+    [Theory]
+    [InlineData("names: one byte left over")]
+    [InlineData("names: more names than files")]
+    [InlineData("times: longer than the values")]
+    public void APropertyLongerThanItsContentIsRefused(string kind)
+    {
+        byte[] data = "abc"u8.ToArray();
+        byte[] streams = CopyStreams(data, data);
+        byte[] name = [(byte)'a', 0, 0, 0];
+        byte[][] properties = kind switch
+        {
+            "names: one byte left over" => [Cat(0x11, 6UL, 0, name, 0)],
+            "names: more names than files" => [Names("a", "b")],
+            _ => [Names("a"), Cat(0x14, 11UL, 1, 0, new byte[9])],
+        };
+        byte[] header = Header(streams, 1, properties);
+        var ex = Assert.Throws<CompressionFormatException>(() => new SevenZipReader(new MemoryStream(Build(data, header))).Items);
+        Assert.Contains("after its content", ex.Message, StringComparison.Ordinal);
+    }
+
+    private static byte[] Stored(ArchivePassword password, params (ArchiveEntry Entry, byte[]? Data)[] entries)
+    {
+        using var ms = new MemoryStream();
+        var options = new SevenZipWriterOptions { Method = SevenZipMethod.Copy, Password = password, EncryptHeader = false, EncodeHeader = false, KeyDerivationPower = 4 };
+        using (var w = new SevenZipWriter(ms, options, leaveOpen: true))
+        {
+            foreach ((ArchiveEntry e, byte[]? d) in entries)
+            {
+                w.WriteEntry(e, d is null ? null : new MemoryStream(d));
+            }
+        }
+
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void AWrongPasswordOnAStoredFolderNeverYieldsContent()
+    {
+        byte[] data = Lcg(3, 200_000);
+        byte[] a = Stored(
+            "right",
+            (new ArchiveEntry { Name = "link", Kind = ArchiveEntryKind.Symlink, LinkTarget = "some/target" }, null),
+            (new ArchiveEntry { Name = "f", Size = data.Length }, data));
+        var wrong = new SevenZipReaderOptions { Password = "wrong", VerifyChecksum = false };
+        using var r = new SevenZipReader(new MemoryStream(a), wrong);
+        Assert.Equal(string.Empty, r.Items[0].LinkTarget);
+        Assert.Throws<ArchivePasswordException>(() => ReadAll(r.OpenEntryStream(r.Items[1])));
+
+        // Seeking to the end of the file does not turn the check off.
+        using Stream s = r.OpenEntryStream(r.Items[1]);
+        s.Seek(-10, SeekOrigin.End);
+        Assert.Throws<ArchivePasswordException>(() => s.ReadExactly(new byte[10]));
+
+        using var ok = new SevenZipReader(new MemoryStream(a), new SevenZipReaderOptions { Password = "right" });
+        Assert.Equal("some/target", ok.Items[0].LinkTarget);
+        using Stream good = ok.OpenEntryStream(ok.Items[1]);
+        good.Seek(150_000, SeekOrigin.Begin);
+        Assert.Equal(data[150_000..], ReadAll(good));
+        good.Seek(5, SeekOrigin.Begin);
+        Assert.Equal(data[5..], ReadAll(good));
+    }
+
+    [Fact]
+    public void ADamagedStoredLinkTargetIsAnError()
+    {
+        byte[] a = Stored(default, (new ArchiveEntry { Name = "link", Kind = ArchiveEntryKind.Symlink, LinkTarget = "some/target" }, null));
+        a[32] ^= 1;
+        Assert.Throws<CompressionFormatException>(() => new SevenZipReader(new MemoryStream(a)).Items);
+        using var unchecked_ = new SevenZipReader(new MemoryStream(a), new SevenZipReaderOptions { VerifyChecksum = false });
+        Assert.Equal("rome/target", unchecked_.Items[0].LinkTarget);
+    }
+
+    [Fact]
+    public void AFolderCrcIsCheckedWhenItsFilesHaveNone()
+    {
+        byte[] data = "abcdef"u8.ToArray();
+        byte[] streams = Cat(0x06, 0UL, 1UL, 0x09, 6UL, 0x00,
+            0x07, 0x0B, 1UL, 0, 1UL, Cat(0x01, 0x00), 0x0C, 6UL, 0x0A, 1, Crc32.Compute(data), 0x00,
+            0x08, 0x0D, 2UL, 0x09, 3UL, 0x00, 0x00);
+        byte[] header = Header(streams, 2, Names("a", "b"));
+        byte[] damaged = "abcdeX"u8.ToArray();
+        using var r = new SevenZipReader(new MemoryStream(Build(damaged, header)));
+        Assert.Throws<CompressionFormatException>(() => ReadAll(r.OpenEntryStream(r.Items[1])));
+        using var ok = new SevenZipReader(new MemoryStream(Build(data, header)));
+        Assert.Equal("def"u8.ToArray(), ReadAll(ok.OpenEntryStream(ok.Items[1])));
     }
 }
 

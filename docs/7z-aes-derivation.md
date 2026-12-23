@@ -22,7 +22,8 @@ reference archives; the experiments themselves used a small Python script with `
 - **Padding** (experiment 4): the encoder pads the last block with zero bytes.
 - **Wrong password**: there is no verifier. A wrong key decrypts to noise, which fails the CRC or the next coder. The reader
   reports that as `ArchivePasswordException` (`Problem = Incorrect`) for folders that have an AES coder, and says in the message
-  that 7z cannot tell it from damage.
+  that 7z cannot tell it from damage. A stored (Copy) folder has no coder to fail, so the CRC is the only check; it is applied
+  to encrypted content even when `VerifyChecksum` is off.
 - **Encrypted header** (experiment 5): the signature header's next-header record is an EncodedHeader (0x17) whose single folder
   is `[AES, LZMA]`: the AES coder first, its output bound to the LZMA coder's input; unpack sizes `[LZMA packed size, header size]`.
 
