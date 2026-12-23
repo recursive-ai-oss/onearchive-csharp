@@ -48,6 +48,9 @@ internal abstract class ArchiveCodec
     /// <summary>Single-stream layer: compress.</summary>
     public virtual Stream OpenCompress(Stream sink, int? level, bool leaveOpen) => throw NoRole("compressing a stream");
 
+    /// <summary>The same, with the codec's own options object (or null).</summary>
+    public virtual Stream OpenCompress(Stream sink, int? level, bool leaveOpen, object? methodOptions) => OpenCompress(sink, level, leaveOpen);
+
     /// <summary>A gzip layer's stored name and modification time, once the decompressor has read the header.</summary>
     public virtual bool TryGetGZipHeader(Stream decompressor, out string? name, out uint modificationTime)
     {

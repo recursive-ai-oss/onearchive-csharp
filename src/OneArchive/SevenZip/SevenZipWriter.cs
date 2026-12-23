@@ -1,8 +1,9 @@
-using RecursiveAI.OneArchive.Internal;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 using RecursiveAI.OneCompress.Checksums;
+using RecursiveAI.OneCompress.Lzma;
 
 namespace RecursiveAI.OneArchive.SevenZip;
 
@@ -66,6 +67,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         public long Pack;
         public List<long> Sizes = [];
         public List<uint> Crcs = [];
+        public Action? Abandon;
     }
 
     /// <summary>Creates a writer that writes to <paramref name="stream"/>.</summary>
@@ -94,6 +96,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         ArgumentOutOfRangeException.ThrowIfGreaterThan(_options.KeyDerivationPower, 24);
         _encrypt = !_options.Password.IsEmpty;
         _method = _options.Level == 0 ? SevenZipMethod.Copy : _options.Method;
+        CheckJobs(_options, _method);
         _target = stream;
         _leaveOpen = leaveOpen;
         _buffered = !stream.CanSeek;
@@ -104,6 +107,25 @@ public sealed class SevenZipWriter : ArchiveWriter
 
     /// <inheritdoc />
     public override ArchiveFormat Format => ArchiveFormat.SevenZip;
+
+    // Threads that would do nothing are refused rather than ignored.
+    private static void CheckJobs(SevenZipWriterOptions options, SevenZipMethod method)
+    {
+        if (options.Lzma is { HasJobSettings: true })
+        {
+            throw new ArgumentException("For 7z, set SevenZipWriterOptions.JobSize and Workers, not LzmaOptions.JobSize and Workers.", nameof(options));
+        }
+
+        LzmaJobs.CheckWorkers(options.Workers, options.JobSize, nameof(SevenZipWriterOptions.JobSize), nameof(SevenZipWriterOptions.Workers));
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.JobSize, SevenZipWriterOptions.AutoJobSize);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.JobSize, LzmaJobs.MaxJobSize);
+        if (options.JobSize != 0 && method is not (SevenZipMethod.Lzma2 or SevenZipMethod.Zstd))
+        {
+            throw new ArgumentException(
+                $"JobSize and Workers work with the Lzma2 and Zstd methods; {(options.Level == 0 ? "level 0 stores files without compressing" : $"the {method} method compresses on one thread")}. Leave JobSize 0 and Workers 1.",
+                nameof(options));
+        }
+    }
 
     /// <inheritdoc />
     protected override async ValueTask WriteEntryAsync(ArchiveEntry entry, Stream? content, bool async, CancellationToken cancellationToken)
@@ -423,6 +445,10 @@ public sealed class SevenZipWriter : ArchiveWriter
             ? CodecRegistry.Require(known, SevenZipFormat.Name, $"writing the {_method} method")
                 .OpenSevenZipCompress(_method, codecSink, _options, knownLength, props => folder.CompressorProperties = props, DeferThreshold(knownLength))
             : codecSink;
+        if (top is EncodeStepStream { Abandon: { } abandon })
+        {
+            folder.Abandon = abandon;
+        }
 
         if (filter != SevenZipFilter.None)
         {
@@ -464,6 +490,10 @@ public sealed class SevenZipWriter : ArchiveWriter
         }
 
         folder.Pack = folder.Sink.Count;
+
+        // The header needs the sizes only; keeping the coders would keep every folder's tables and job buffers.
+        folder.Top = null!;
+        folder.Abandon = null;
         _folders.Add(folder);
         _ = ct;
     }
@@ -939,7 +969,7 @@ public sealed class SevenZipWriter : ArchiveWriter
             _disposed = true;
             if (disposing)
             {
-                _cur?.Top.Dispose();
+                DiscardOpenFolder();
                 if (_buffered)
                 {
                     _out.Dispose();
@@ -947,7 +977,7 @@ public sealed class SevenZipWriter : ArchiveWriter
 
                 if (!_leaveOpen)
                 {
-                    _target.Dispose();
+                    Cleanup.Close(_target, _failed);
                 }
             }
         }
@@ -971,11 +1001,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         finally
         {
             _disposed = true;
-            if (_cur is { } c)
-            {
-                await c.Top.DisposeAsync().ConfigureAwait(false);
-            }
-
+            DiscardOpenFolder();
             if (_buffered)
             {
                 await _out.DisposeAsync().ConfigureAwait(false);
@@ -983,8 +1009,20 @@ public sealed class SevenZipWriter : ArchiveWriter
 
             if (!_leaveOpen)
             {
-                await _target.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_target, _failed).ConfigureAwait(false);
             }
+        }
+    }
+
+    // A folder still open here belongs to a failed write. Finishing its coders would compress and write what no header will
+    // ever describe, and could fail in its turn and hide the first error, so they are dropped.
+    private void DiscardOpenFolder()
+    {
+        if (_cur is { } folder)
+        {
+            _cur = null;
+            folder.Abandon?.Invoke();
+            folder.Aes?.Discard();
         }
     }
 

@@ -352,6 +352,13 @@ internal sealed class SevenZipAesEncryptStream : Stream
         _fill = 0;
     }
 
+    // Releases the key and buffers without writing the last blocks, for output that is being thrown away.
+    public void Discard()
+    {
+        _completed = true;
+        Dispose();
+    }
+
     // Disposing finishes the stream like any buffered stream; the chain of encoders above may dispose it before the writer asks.
     protected override void Dispose(bool disposing)
     {

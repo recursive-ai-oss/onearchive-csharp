@@ -72,6 +72,9 @@ internal sealed class EncodeStepStream : WriteOnlyStream
 
     public override bool CanWrite => _buffer is not null && !_finished;
 
+    // Set when the encoder runs jobs on other threads: stops them and makes it drop everything else.
+    public Action? Abandon { get; init; }
+
     public override void Flush()
     {
     }
@@ -284,8 +287,10 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
-                _next.Dispose();
             }
+
+            // Only after a good write: finishing the next coder after a failed one would hide the first error.
+            _next.Dispose();
         }
 
         base.Dispose(disposing);
@@ -306,8 +311,9 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
-                await _next.DisposeAsync().ConfigureAwait(false);
             }
+
+            await _next.DisposeAsync().ConfigureAwait(false);
         }
 
         await base.DisposeAsync().ConfigureAwait(false);

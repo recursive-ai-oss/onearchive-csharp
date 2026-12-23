@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 
 namespace RecursiveAI.OneArchive.Tar;
 
@@ -484,7 +485,7 @@ public sealed class TarWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                _stream.Dispose();
+                Cleanup.Close(_stream, _faulted);
             }
         }
     }
@@ -509,7 +510,7 @@ public sealed class TarWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_stream, _faulted).ConfigureAwait(false);
             }
         }
     }

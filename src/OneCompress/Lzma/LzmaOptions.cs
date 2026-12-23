@@ -90,6 +90,41 @@ public sealed class LzmaOptions
     /// </summary>
     public bool WriteEndMarker { get; init; }
 
+    /// <summary>The value of <see cref="JobSize"/> that asks for the default job size.</summary>
+    public const int AutoJobSize = -1;
+
+    /// <summary>
+    /// Gets the size in bytes of the jobs an LZMA2 stream is cut into so that several threads can compress it, or 0 (the default)
+    /// for no cutting. <see cref="AutoJobSize"/> picks three times the dictionary size, at least 1 MiB and at most 1 GiB; a size
+    /// below 4 KiB is rounded up to it. Each job starts with an empty dictionary, so smaller jobs run more in parallel and
+    /// compress less. The job size decides the bytes written; <see cref="Workers"/> never does.
+    /// </summary>
+    /// <remarks>
+    /// Used by <see cref="Lzma2Encoder"/> and <see cref="Lzma2.Compress"/>. <see cref="LzmaEncoder"/> refuses it, and so does the
+    /// xz encoder, whose jobs are blocks (<c>XzCompressionOptions.BlockSize</c>).
+    /// </remarks>
+    public int JobSize { get; init; }
+
+    /// <summary>
+    /// Gets the number of threads that compress jobs at once, 1 by default; 0 means one per processor. It changes speed and
+    /// memory, never the output. A value other than 1 needs a <see cref="JobSize"/>. In a browser, jobs run one after another.
+    /// With 0, the count is also lowered, never below one, so that the jobs' memory stays within half of what is available to
+    /// the process; any other value is used as given.
+    /// </summary>
+    public int Workers { get; init; } = 1;
+
+    // Called with each job's number as it starts on a thread of its own; tests use it to fail a job.
+    internal Action<int>? JobStarting { get; init; }
+
+    internal bool HasJobSettings => JobSize != 0 || Workers != 1;
+
+    internal LzmaOptions With(int? preset = null, int? jobSize = null, int? workers = null) => new()
+    {
+        Preset = preset ?? Preset, Extreme = Extreme, Lc = Lc, Lp = Lp, Pb = Pb, DictionarySize = DictionarySize,
+        NiceLength = NiceLength, Depth = Depth, Mode = Mode, MatchFinder = MatchFinder, WriteEndMarker = WriteEndMarker,
+        JobSize = jobSize ?? JobSize, Workers = workers ?? Workers, JobStarting = JobStarting,
+    };
+
     /// <summary>Resolves the preset and the overrides into the values an encoder runs with.</summary>
     /// <returns>The effective settings.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A value is out of its range.</exception>

@@ -34,7 +34,10 @@ calls. Byte-identical output with the `xz` and `lzip` tools is not a goal: the s
 | `MatchFinder` | preset's | `HashChain3`, `HashChain4`, `BinaryTree2`, `BinaryTree3`, `BinaryTree4`. |
 | `WriteEndMarker` | false | `.lzma` only; a stream of unknown length always gets the marker. |
 
-`XzCompressionOptions`: `Lzma`, `Check` (default CRC-64), `BlockSize` (default 0 = one block), `Filters` (at most three before LZMA2).
+| `JobSize` | 0 = off | LZMA2 only: the size of the jobs, see "Jobs and threads". |
+| `Workers` | 1 | Threads that compress jobs; 0 = one per processor. |
+
+`XzCompressionOptions`: `Lzma`, `Check` (default CRC-64), `BlockSize` (default 0 = one block), `Workers` (default 1), `Filters` (at most three before LZMA2).
 `LzipOptions`: `Level` (6), `DictionarySize`, `MatchLength`, `MemberSize` (0 = one member).
 
 ## Presets
@@ -66,6 +69,62 @@ length 273; the depth is at least 512 (binary tree) or 100 (hash chain).
 Lzip levels (`lzip` manual, "Invoking lzip"): the dictionary size and match length of level 0 to 9 are 64 KiB/16, 1 MiB/5, 1.5 MiB/6,
 2 MiB/8, 3 MiB/12, 4 MiB/20, 8 MiB/36, 16 MiB/68, 24 MiB/132 and 32 MiB/273. Level 0 uses `HashChain4` and the fast parser, the
 others `BinaryTree4` and the normal parser. lc, lp and pb are 3, 0, 2.
+
+## Jobs and threads
+
+Compression can be spread over several threads by cutting the input into pieces of a fixed size:
+
+```csharp
+byte[] xz = Xz.Compress(data, new XzCompressionOptions { BlockSize = XzCompressionOptions.AutoBlockSize, Workers = 0 });
+byte[] lzma2 = Lzma2.Compress(data, out byte property, new LzmaOptions { JobSize = LzmaOptions.AutoJobSize, Workers = 0 });
+Archive.Create("a.tar.xz", new ArchiveCreateOptions { Xz = new XzCompressionOptions { BlockSize = XzCompressionOptions.AutoBlockSize, Workers = 0 } }).Add("data/").Save();
+```
+
+- **xz**: the jobs are blocks (`BlockSize`), each decodable by any xz decoder. The bytes are those of the same `BlockSize` on
+  one thread. `Workers` other than 1 allows a `BlockSize` of at most 1 GiB.
+- **LZMA2**: `JobSize` (4 KiB to 1 GiB; smaller values are rounded up) cuts the input; each job is coded as an LZMA2 stream
+  of its own without the end byte, so its first chunk resets the dictionary, and the jobs are written in order, followed by
+  one end byte. `Flush` ends the current job; later jobs are counted from there.
+- The automatic size (-1) of both is three times the dictionary, at least 1 MiB and at most 1 GiB: the block size the `xz`
+  manual documents for its threaded mode.
+- The size decides the bytes; `Workers` never does, nor does how the input is split into calls. A `Workers` other than 1
+  without a size is an `ArgumentException`. `LzmaEncoder` (`.lzma`) refuses both settings, and the xz encoder refuses them on
+  its `Lzma` options. lzip has its own `MemberSize` and runs on one thread.
+- In a browser, jobs run one after another. Decompression is not parallel.
+
+**No shared dictionary between jobs.** A job does not see the end of the one before it. Priming a binary-tree match finder
+with that data would cost about as much as compressing it, and could win back no more than the size cost below. Measured on
+a 24 MiB mix of API documentation and compiled code (48 MB at preset 6), size compared with one stream:
+
+| Job size | Preset 1 | Preset 3 | Preset 6 |
+|---|---|---|---|
+| 1 x dictionary | +1.5% | +1.0% | +1.6% |
+| 2 x dictionary | +1.0% | +0.4% | |
+| 3 x dictionary (automatic) | +0.4% | +0.03% | +0.45% |
+
+**Memory.** With one thread, the encoder's usual memory (tables sized for at most one job). With `T` threads and jobs of `J`
+bytes, at most about
+
+    T x (2J + W + M) + 2J
+
+where `2J` is a job's input and its output (the output is usually far smaller), `W = min(J, D + min(D, 8 MiB))` is the window
+for a dictionary of `D` bytes, and `M` is the match finder: about `4D + 4H` for presets 0 to 3 and `8D + 4H` for 4 to 9, with
+`H` the hash heads (`D` rounded up to a power of two, 64 Ki to 16 Mi). The trailing `2J` is the job being filled and the
+output waiting for the caller. It does not grow with the input or with a slow output: no input is taken while output waits.
+At the automatic size, per thread (the `2J + W + M` above), rounded:
+
+| Preset (xz, LZMA2) | 0 | 1 | 2 | 3 | 4 | 5, 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Job | 1 MiB | 3 MiB | 6 MiB | 12 MiB | 12 MiB | 24 MiB | 48 MiB | 96 MiB | 192 MiB |
+| Per thread | 5 MiB | 17 MiB | 33 MiB | 65 MiB | 81 MiB | 161 MiB | 313 MiB | 552 MiB | 1 GiB |
+
+7z levels use other dictionaries: at levels 1 to 9 about 5, 17, 65, 312, 550, 550, 1030, 1030 and 1030 MiB per thread. To
+use less, set `Workers` or a smaller size.
+
+With `Workers` 0, and only then, the number of threads is the number of processors lowered until the bound above is at most
+half of the memory available to the process (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`, which respects container and
+heap limits), and never below one; one thread is used even if that alone is more. An explicit `Workers` is used as given. The
+bytes are the same either way.
 
 ## Window and determinism
 

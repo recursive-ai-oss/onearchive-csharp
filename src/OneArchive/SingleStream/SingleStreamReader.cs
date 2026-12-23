@@ -137,6 +137,7 @@ internal sealed class SingleStreamWriter : ArchiveWriter
     public SingleStreamWriter(Func<ArchiveEntry?, Stream> open) => _open = open;
 
     private bool _written;
+    private bool _failed;
     private bool _finished;
     private bool _disposed;
 
@@ -162,6 +163,19 @@ internal sealed class SingleStreamWriter : ArchiveWriter
         }
 
         _written = true;
+        try
+        {
+            await CopyAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            _failed = true;
+            throw;
+        }
+    }
+
+    private async ValueTask CopyAsync(ArchiveEntry entry, Stream? content, bool async, CancellationToken cancellationToken)
+    {
         Stream compressed = _compressed ??= _open!(entry);
         long total = 0;
         if (content is not null)
@@ -220,7 +234,10 @@ internal sealed class SingleStreamWriter : ArchiveWriter
         _disposed = true;
         if (disposing)
         {
-            _compressed?.Dispose();
+            if (_compressed is not null)
+            {
+                Cleanup.Close(_compressed, _failed);
+            }
         }
     }
 
@@ -234,7 +251,7 @@ internal sealed class SingleStreamWriter : ArchiveWriter
         _disposed = true;
         if (_compressed is not null)
         {
-            await _compressed.DisposeAsync().ConfigureAwait(false);
+            await Cleanup.CloseAsync(_compressed, _failed).ConfigureAwait(false);
         }
     }
 }

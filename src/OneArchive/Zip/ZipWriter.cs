@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
-using RecursiveAI.OneCompress.Checksums;
 using RecursiveAI.OneArchive.Internal;
+using RecursiveAI.OneCompress.Checksums;
 
 namespace RecursiveAI.OneArchive.Zip;
 
@@ -851,7 +851,7 @@ public sealed partial class ZipWriter : ArchiveWriter
             _disposed = true;
             if (disposing && !_leaveOpen)
             {
-                _stream.Dispose();
+                Cleanup.Close(_stream, _failed);
             }
         }
     }
@@ -876,7 +876,7 @@ public sealed partial class ZipWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_stream, _failed).ConfigureAwait(false);
             }
         }
     }
