@@ -130,7 +130,7 @@ Everything below is on by default; each loosening is an option on `ArchiveExtrac
 | Name leaves the target (`..`, including after `\` is read as `/`) | `ArchiveSafetyException`, rule `path-traversal` | `UnsafePaths = Sanitize` removes `.`/`..` components |
 | Absolute name: leading `/` or `\` (UNC included) or a drive letter | rule `absolute-path` | `UnsafePaths = Sanitize` drops the root |
 | NUL in a name | rule `invalid-name` (always) | |
-| On Windows, a component of a name or of a link's target that is only dots and spaces (`...`, `.. `), other than `.` and `..` | rule `invalid-name` (always) | |
+| On Windows, a component of a name or of a link's target that is only dots and spaces (`...`, `.. `), other than `.` and `..` | rule `invalid-name`; in a hard link target, rule `hardlink-target` with this reason in the message | Nothing, but a link left out by `Symlinks = Skip` or `HardLinks = Skip` is not looked at, so nothing is thrown for it |
 | Symbolic link whose target is absolute, or has a `..` after a name, or climbs above the folder it is really created in, or leads outside through a link already in the target | rule `link-escape` | `Symlinks = Unsafe` (create anyway) or `Skip` |
 | Entry written under a path component that is a symbolic link (from the archive or already on disk) | rule `link-write-through` | `AllowWriteThroughSymlinks = true` follows a link only if it leads to a folder inside the target; links that lead out also need `Symlinks = Unsafe` |
 | Hard link whose target is not a safe relative name of a file extracted earlier from this archive | rule `hardlink-target` | `HardLinks = Skip` |
