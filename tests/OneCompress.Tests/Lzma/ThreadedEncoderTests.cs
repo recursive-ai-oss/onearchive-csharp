@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using RecursiveAI.OneCompress.Lzma;
 using RecursiveAI.OneCompress.Xz;
 
@@ -127,11 +128,29 @@ public class ThreadedEncoderTests
     }
 
     [Fact]
-    public void AutomaticSizesAreThreeDictionaries()
+    public void AutomaticSizesFollowTheDictionary()
     {
-        byte[] input = Data((3 << 20) + 5);
-        byte[] auto = Lzma2.Compress(input, out _, Lzma(2, LzmaOptions.AutoJobSize));
-        Assert.Equal(Lzma2.Compress(input, out _, Lzma(1, 3 << 20)), auto); // preset 1 has a 1 MiB dictionary
+        Assert.Equal(4 << 20, LzmaJobs.AutoJobSize(1 << 12));
+        Assert.Equal(4 << 20, LzmaJobs.AutoJobSize(1 << 20));
+        Assert.Equal(12 << 20, LzmaJobs.AutoJobSize((1 << 20) + 1));
+        Assert.Equal(12 << 20, LzmaJobs.AutoJobSize(1u << 29));
+        Assert.Equal(3 << 20, LzmaJobs.AutoBlockSize(1 << 20));
+
+        byte[] input = Data((9 << 20) + 5);
+        byte[] auto = Lzma2.Compress(input, out byte property, Lzma(4, LzmaOptions.AutoJobSize));
+        Assert.Equal(input, Lzma2.Decompress(auto, property));
+        Assert.Equal(Lzma2.Compress(input, out _, Lzma(1, 4 << 20)), auto); // preset 1 has a 1 MiB dictionary
+        foreach (int workers in (int[])[0, 2, 8])
+        {
+            Assert.Equal(auto, Lzma2.Compress(input, out _, new LzmaOptions { Preset = 1, Workers = workers }));
+        }
+
+        Assert.Equal(auto, Feed(new Lzma2Encoder(Lzma(1, LzmaOptions.AutoJobSize)).Compress, input, 100_003));
+        Assert.Equal(auto, Feed(new Lzma2Encoder(Lzma(3, LzmaOptions.AutoJobSize)).Compress, input, 100_003));
+
+        // The same bytes on every platform and with or without vector instructions.
+        Assert.Equal("7D4D7370D44E85A277C586F5670E1A17CF34E879A5387E132B238F31447526F4", Convert.ToHexString(SHA256.HashData(auto)));
+
         var lzma = new LzmaOptions { Preset = 1 };
         Assert.Equal(
             Xz.Xz.Compress(input, new XzCompressionOptions { Lzma = lzma, BlockSize = 3 << 20 }),
@@ -203,6 +222,11 @@ public class ThreadedEncoderTests
             given += written;
             Assert.InRange(jobs.BuffersCreated, 1, Workers + 1);
             Assert.InRange(jobs.Running, 0, Workers);
+            // What MemoryBound counts: a match finder per thread and no more, a job and its overlap per buffer, and two
+            // overlaps of history.
+            Assert.InRange(jobs.WorkersCreated, 0, Workers);
+            Assert.InRange(jobs.LargestInput, 0, Job + (Job / 4));
+            Assert.InRange(jobs.HistoryCapacity, 0, 2 * (Job / 4));
             Assert.InRange(encoder.QueuedBytes, 0, Job + 1024); // never more than one job's output waiting
             if (status == OperationStatus.Done)
             {
@@ -296,8 +320,8 @@ public class ThreadedEncoderTests
     [Fact]
     public void WorkersAloneTakesTheAutomaticSize()
     {
-        // Preset 0: a 256 KiB dictionary, so the automatic size is the 1 MiB floor.
-        byte[] input = Data((3 << 20) + 5);
+        // Preset 0: a 256 KiB dictionary, so an LZMA2 job is 4 MiB and an xz block 1 MiB.
+        byte[] input = Data((5 << 20) + 5);
         var lzma = new LzmaOptions { Preset = 0 };
         byte[] unsplit = Lzma2.Compress(input, out _, lzma);
         byte[] split = Lzma2.Compress(input, out _, new LzmaOptions { Preset = 0, JobSize = LzmaOptions.AutoJobSize });
@@ -313,49 +337,63 @@ public class ThreadedEncoderTests
     }
 
     [Theory]
-    [InlineData(1, 4096)]
-    [InlineData(1, 30_001)]
-    [InlineData(1, Job)]
-    [InlineData(6, 30_001)]
-    public void OverlappingJobsDecodeAndDoNotDependOnThreadsOrWriteSplits(int preset, int overlap)
+    [InlineData(1, Job + 5, 0)] // a quarter of the job
+    [InlineData(1, Job, 4096)] // the dictionary
+    [InlineData(1, 4096, 0)] // the smallest job
+    [InlineData(6, 30_001, 0)] // the binary tree
+    public void JobsMatchIntoTheOneBeforeAndDoNotDependOnThreadsOrWriteSplits(int preset, int job, int dictionary)
     {
-        // The data repeats every 40000 bytes, so matches into the job before are worth having.
-        byte[] input = new byte[(7 * Job) + 123];
-        byte[] unit = Data(40_000);
+        // The data repeats every 500 bytes, so every job can use what precedes it.
+        byte[] input = new byte[(7 * job) + 123];
+        var unit = new byte[500];
+        new Random(5).NextBytes(unit);
         for (int at = 0; at < input.Length; at += unit.Length)
         {
             unit.AsSpan(0, Math.Min(unit.Length, input.Length - at)).CopyTo(input.AsSpan(at));
         }
 
-        LzmaOptions Options(int workers, int lap) => new() { Preset = preset, JobSize = Job + 5, Workers = workers, JobOverlap = lap };
-        byte[] expected = Lzma2.Compress(input, out byte property, Options(1, overlap));
+        LzmaOptions Options(int workers, int size) =>
+            new() { Preset = preset, DictionarySize = (uint)dictionary, JobSize = size, Workers = workers };
+        byte[] expected = Lzma2.Compress(input, out byte property, Options(1, job));
         Assert.Equal(input, Lzma2.Decompress(expected, property));
-        if (overlap >= 30_000)
+        foreach (int workers in (int[])[2, 3, 8, 0])
         {
-            Assert.True(expected.Length < Lzma2.Compress(input, out _, Options(1, 0)).Length);
+            Assert.Equal(expected, Lzma2.Compress(input, out _, Options(workers, job)));
         }
 
-        foreach (int workers in (int[])[1, 3, 8])
+        foreach (int workers in (int[])[1, 3])
         {
             foreach (int piece in (int[])[1009, 70001])
             {
-                Assert.Equal(expected, Feed(new Lzma2Encoder(Options(workers, overlap)).Compress, input, piece));
+                Assert.Equal(expected, Feed(new Lzma2Encoder(Options(workers, job)).Compress, input, piece));
             }
+
+            // A wrong announced length only sizes memory: the overlap still fits.
+            byte[] short1 = Lzma2.Decompress(Feed(new Lzma2Encoder(Options(workers, job), 1).Compress, input, 5000), property);
+            Assert.Equal(input, short1);
         }
 
-        // Flushes end jobs at odd places; the position bits must still agree with the decoder's.
+        // Jobs that share nothing would each pay for the first 500 bytes again.
+        int alone = 0;
+        for (int at = 0; at < input.Length; at += job)
+        {
+            alone += Lzma2.Compress(input.AsSpan(at, Math.Min(job, input.Length - at)), out _, Options(1, 0)).Length;
+        }
+
+        Assert.InRange(expected.Length, 1, alone - 1000);
+
+        // A flush ends a job; the next one reaches back across it.
         byte[] Flushed(int workers)
         {
-            var encoder = new Lzma2Encoder(Options(workers, overlap));
+            var encoder = new Lzma2Encoder(Options(workers, job));
             var output = new MemoryStream();
             byte[] buffer = new byte[1 << 20];
             int at = 0;
-            foreach (int upTo in (int[])[7, 10, 5001, 100_003, 100_004, input.Length])
+            foreach (int upTo in (int[])[7, 30, job, (2 * job) + 100, input.Length])
             {
-                encoder.Compress(input.AsSpan(at, upTo - at), buffer, out int consumed, out int written, false);
+                Assert.Equal(OperationStatus.NeedMoreData, encoder.Compress(input.AsSpan(at, upTo - at), buffer, out int consumed, out int written, false));
                 output.Write(buffer, 0, written);
                 at += consumed;
-                Assert.Equal(upTo, at);
                 Assert.Equal(OperationStatus.Done, encoder.Flush(buffer, out written));
                 output.Write(buffer, 0, written);
             }
@@ -368,6 +406,35 @@ public class ThreadedEncoderTests
         byte[] flushed = Flushed(1);
         Assert.Equal(input, Lzma2.Decompress(flushed, property));
         Assert.Equal(flushed, Flushed(3));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(6)]
+    [Trait("Category", "Interop")]
+    public void XzReadsOverlappedJobs(int preset)
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("ONEARCHIVE_INTEROP") == "1", "set ONEARCHIVE_INTEROP=1 to run interop tests");
+        byte[] input = Data((9 * Job) + 7);
+        var options = new LzmaOptions { Preset = preset, JobSize = Job, Workers = 4 };
+        AssertXzDecodes(Lzma2.Compress(input, out _, options), input, ["--format=raw", $"--lzma2=preset={preset}"]);
+    }
+
+    private static void AssertXzDecodes(byte[] compressed, byte[] expected, string[] format)
+    {
+        var start = new ProcessStartInfo("xz", ["-dc", .. format]) { RedirectStandardInput = true, RedirectStandardOutput = true };
+        using Process xz = Process.Start(start)!;
+        Task feed = Task.Run(() =>
+        {
+            using Stream input = xz.StandardInput.BaseStream;
+            input.Write(compressed);
+        });
+        var decoded = new MemoryStream();
+        xz.StandardOutput.BaseStream.CopyTo(decoded);
+        xz.WaitForExit();
+        feed.GetAwaiter().GetResult();
+        Assert.Equal(0, xz.ExitCode);
+        Assert.Equal(expected, decoded.ToArray());
     }
 
     [Fact]
@@ -384,20 +451,25 @@ public class ThreadedEncoderTests
     public void OnePerProcessorIsHeldToHalfTheAvailableMemory()
     {
         LzmaEncoderSettings settings = new LzmaOptions { Preset = 5, DictionarySize = 32 << 20 }.Resolve(); // 7z level 5
-        const long Size = 96L << 20;
+        const long Size = 12L << 20;
+        const int Overlap = 3 << 20;
         const long GiB = 1L << 30;
-        Assert.Equal((552L + 192) << 20, LzmaJobs.MemoryBound(1, Size, settings));
+        Assert.Equal(Overlap, LzmaJobs.Overlap((int)Size, settings.DictionarySize));
+        // 226 MiB a thread, and 33 MiB for the job being filled, the waiting output and the history.
+        Assert.Equal((226L + 33) << 20, LzmaJobs.MemoryBound(1, Size, settings, Overlap));
+        Assert.Equal(((4 * 226L) + 33) << 20, LzmaJobs.MemoryBound(4, Size, settings, Overlap));
         foreach (long available in (long[])[2 * GiB, 4 * GiB, 16 * GiB, 64 * GiB])
         {
-            int threads = LzmaJobs.ThreadsWithin(available, 32, Size, settings);
-            Assert.True(threads == 1 || LzmaJobs.MemoryBound(threads, Size, settings) <= available / 2);
-            Assert.True(threads == 32 || LzmaJobs.MemoryBound(threads + 1, Size, settings) > available / 2);
+            int threads = LzmaJobs.ThreadsWithin(available, 32, Size, settings, Overlap);
+            Assert.True(threads == 1 || LzmaJobs.MemoryBound(threads, Size, settings, Overlap) <= available / 2);
+            Assert.True(threads == 32 || LzmaJobs.MemoryBound(threads + 1, Size, settings, Overlap) > available / 2);
         }
 
-        Assert.Equal(14, LzmaJobs.ThreadsWithin(16 * GiB, 32, Size, settings));
-        Assert.Equal(4, LzmaJobs.ThreadsWithin(1024 * GiB, 4, Size, settings));
-        Assert.Equal(1, LzmaJobs.ThreadsWithin(100 << 20, 32, Size, settings));
-        Assert.Equal(1, LzmaJobs.ThreadsWithin(0, 32, Size, settings));
+        Assert.Equal(32, LzmaJobs.ThreadsWithin(16 * GiB, 32, Size, settings, Overlap));
+        Assert.Equal(17, LzmaJobs.ThreadsWithin(8 * GiB, 32, Size, settings, Overlap));
+        Assert.Equal(4, LzmaJobs.ThreadsWithin(1024 * GiB, 4, Size, settings, Overlap));
+        Assert.Equal(1, LzmaJobs.ThreadsWithin(100 << 20, 32, Size, settings, Overlap));
+        Assert.Equal(1, LzmaJobs.ThreadsWithin(0, 32, Size, settings, Overlap));
         if (!OperatingSystem.IsBrowser())
         {
             Assert.Equal(1000, LzmaJobs.Threads(1000, Size, settings)); // an explicit count is taken as given

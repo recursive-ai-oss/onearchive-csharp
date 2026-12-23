@@ -95,9 +95,11 @@ public sealed class LzmaOptions
 
     /// <summary>
     /// Gets the size in bytes of the jobs an LZMA2 stream is cut into so that several threads can compress it. 0 (the default)
-    /// means no cutting while <see cref="Workers"/> is 1, and the automatic size otherwise. <see cref="AutoJobSize"/> picks three times the dictionary size, at least 1 MiB and at most 1 GiB; a size
-    /// below 4 KiB is rounded up to it. Each job starts with an empty dictionary, so smaller jobs run more in parallel and
-    /// compress less. The job size decides the bytes written; <see cref="Workers"/> never does.
+    /// means no cutting while <see cref="Workers"/> is 1, and the automatic size otherwise. <see cref="AutoJobSize"/> picks 4 MiB
+    /// for a dictionary of up to 1 MiB and 12 MiB for a larger one; a size below 4 KiB is rounded up to it. Each job can match into
+    /// the last quarter of a job's length before it (never more than the dictionary), and no further, so a dictionary much larger
+    /// than a job gains little. Smaller jobs run more in parallel and compress less: at the automatic size the output is usually
+    /// under 1% larger than one stream. The job size decides the bytes written; <see cref="Workers"/> never does.
     /// </summary>
     /// <remarks>
     /// Used by <see cref="Lzma2Encoder"/> and <see cref="Lzma2.Compress"/>. <see cref="LzmaEncoder"/> refuses it, and so does the
@@ -111,13 +113,11 @@ public sealed class LzmaOptions
     /// differ from those of the default and are a little larger, and are the same for every such value. 1 with a
     /// <see cref="JobSize"/> of <see cref="AutoJobSize"/> gives those same bytes on one thread. In a browser, jobs run one after
     /// another. With 0, the count is also lowered, never below one, so that the jobs' memory stays within half of what is
-    /// available to the process; any other value is used as given.
+    /// available to the process; any other value is used as given. Each thread holds its own match finder and buffers: at the
+    /// automatic size about 19 MiB with preset 1, 140 MiB with preset 6 and 230 MiB with presets 7 to 9.
     /// </summary>
     /// <remarks>Zstandard differs: there <c>ZstdCompressionOptions.Workers</c> does nothing without a job size.</remarks>
     public int Workers { get; init; } = 1;
-
-    // How many bytes before an LZMA2 job it may match into; 0 (every job starts afresh) unless a test or measurement sets it.
-    internal int JobOverlap { get; init; }
 
     // Called with each job's number as it starts on a thread of its own; tests use it to fail a job.
     internal Action<int>? JobStarting { get; init; }
@@ -128,7 +128,7 @@ public sealed class LzmaOptions
     {
         Preset = preset ?? Preset, Extreme = Extreme, Lc = Lc, Lp = Lp, Pb = Pb, DictionarySize = DictionarySize,
         NiceLength = NiceLength, Depth = Depth, Mode = Mode, MatchFinder = MatchFinder, WriteEndMarker = WriteEndMarker,
-        JobSize = jobSize ?? JobSize, Workers = workers ?? Workers, JobStarting = JobStarting, JobOverlap = JobOverlap,
+        JobSize = jobSize ?? JobSize, Workers = workers ?? Workers, JobStarting = JobStarting,
     };
 
     /// <summary>Resolves the preset and the overrides into the values an encoder runs with.</summary>

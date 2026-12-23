@@ -10,8 +10,13 @@ internal static class LzmaJobs
     public const int MinJobSize = 1 << 12;
     public const int MaxJobSize = 1 << 30;
 
-    // Three dictionaries and at least 1 MiB, the block size the xz tool's manual documents for its threaded mode.
-    public static int AutoSize(uint dictionarySize) => (int)Math.Min(Math.Max(1L << 20, 3L * dictionarySize), MaxJobSize);
+    // LZMA2 jobs: small enough that tens of megabytes keep several threads busy. A job matches into the one before it, so a
+    // small job costs little; dictionaries of up to 1 MiB lose next to nothing with the smaller one.
+    public static int AutoJobSize(uint dictionarySize) => dictionarySize <= 1 << 20 ? 4 << 20 : 12 << 20;
+
+    // xz blocks are independent: three dictionaries and at least 1 MiB, the block size the xz tool's manual documents for its
+    // threaded mode.
+    public static int AutoBlockSize(uint dictionarySize) => (int)Math.Min(Math.Max(1L << 20, 3L * dictionarySize), MaxJobSize);
 
     // The job size in bytes an LZMA2 stream is cut into, or 0 for none. Asking for any number of threads but one without
     // naming a size takes the automatic one, whatever the machine can then run, so the bytes depend on the options alone.
@@ -21,12 +26,11 @@ internal static class LzmaJobs
         jobSize = jobSize == 0 && workers != 1 ? Auto : jobSize;
         ArgumentOutOfRangeException.ThrowIfLessThan(jobSize, Auto, sizeName);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(jobSize, MaxJobSize, sizeName);
-        return jobSize == Auto ? AutoSize(dictionarySize) : jobSize == 0 ? 0 : Math.Max(jobSize, MinJobSize);
+        return jobSize == Auto ? AutoJobSize(dictionarySize) : jobSize == 0 ? 0 : Math.Max(jobSize, MinJobSize);
     }
 
-    // The overlap a job really gets: never more than the dictionary or a job.
-    public static int Overlap(int requested, int jobSize, uint dictionarySize) =>
-        jobSize == 0 || requested <= 0 ? 0 : Math.Max((int)LzmaProperties.MinimumDictionarySize, (int)Math.Min(Math.Min(requested, jobSize), dictionarySize));
+    // How many bytes before an LZMA2 job it may match into: a quarter of the job, and no more than the dictionary reaches.
+    public static int Overlap(int jobSize, uint dictionarySize) => (int)Math.Min(jobSize / 4, dictionarySize);
 
     // The threads to use. This changes speed and memory only. A browser has one thread. An explicit count is taken as given;
     // "one per processor" is also held to what memory allows. The GC's figure respects container and heap limits.
@@ -43,8 +47,9 @@ internal static class LzmaJobs
         return (int)Math.Clamp(((availableBytes / 2) - fixedPart) / perThread, 1, processors);
     }
 
-    // The documented bound, T x (2J + W + M) + 2J: a job's input and output, the window and the match finder for each thread,
-    // and the job being filled with the output waiting for the caller.
+    // The documented bound, T x (2J + O + W + M) + 2J + 3O: for each thread a job's input (with its overlap O) and output, the
+    // window and the match finder; then the job being filled, the output waiting for the caller and the last bytes of the stream,
+    // kept (in up to 2O) to prime the next job.
     public static long MemoryBound(int threads, long jobSize, in LzmaEncoderSettings settings, int overlap = 0)
     {
         long unit = jobSize + overlap;
@@ -78,6 +83,8 @@ internal sealed class JobHistory(int overlap)
     private byte[] _data = [];
     private int _length;
     private long _total;
+
+    public int Capacity => _data.Length;
 
     public void Add(ReadOnlySpan<byte> data)
     {
@@ -145,6 +152,9 @@ internal sealed class ParallelJobs<TWorker>
     private readonly Action<int>? _starting;
     private readonly Queue<Job> _running = new();
     private readonly Stack<Job> _spare = new();
+    private readonly Stack<(TWorker Worker, int Capacity)> _idle = new();
+    private int _workersHeld;
+    private int _largestInput;
     private readonly JobStop _stop = new();
     private readonly JobHistory _history;
     private readonly int _overlap;
@@ -180,6 +190,13 @@ internal sealed class ParallelJobs<TWorker>
 
     public int Running => _running.Count;
 
+    // How many workers were made (each holds a window and a match finder), the longest input buffer and the history buffer.
+    public int WorkersCreated => Volatile.Read(ref _workersHeld);
+
+    public int LargestInput => _largestInput;
+
+    public int HistoryCapacity => _history.Capacity;
+
     // Copies input into the job being filled; returns 0 when it is full and Pump must run.
     public int Append(ReadOnlySpan<byte> source)
     {
@@ -198,6 +215,7 @@ internal sealed class ParallelJobs<TWorker>
             {
                 int grown = (int)Math.Min((long)_jobSize + _overlap, Math.Max(1 << 16, 2L * job.Input.Length));
                 Array.Resize(ref job.Input, Math.Max(needed, grown));
+                _largestInput = Math.Max(_largestInput, job.Input.Length);
             }
 
             source[..n].CopyTo(job.Input.AsSpan(job.Length));
@@ -222,6 +240,11 @@ internal sealed class ParallelJobs<TWorker>
             _filling = null;
             job.Index = _index++;
             _history.Add(job.Input.AsSpan(job.Prefix, job.Length - job.Prefix));
+            if (_idle.TryPop(out (TWorker Worker, int Capacity) idle))
+            {
+                (job.Worker, job.Capacity) = idle;
+            }
+
             if (drain && _running.Count == 0)
             {
                 // Nothing to run beside it, so no thread is needed.
@@ -285,6 +308,7 @@ internal sealed class ParallelJobs<TWorker>
         if (job.Input.Length < history.Length)
         {
             job.Input = new byte[history.Length];
+            _largestInput = Math.Max(_largestInput, job.Input.Length);
         }
 
         history.CopyTo(job.Input);
@@ -296,6 +320,12 @@ internal sealed class ParallelJobs<TWorker>
     {
         job.Length = 0;
         job.Task = null;
+        if (job.Worker is { } worker)
+        {
+            _idle.Push((worker, job.Capacity));
+            job.Worker = null;
+        }
+
         _spare.Push(job);
     }
 
@@ -322,9 +352,16 @@ internal sealed class ParallelJobs<TWorker>
             _starting?.Invoke(job.Index);
             if (job.Worker is null || job.Capacity < job.Length)
             {
+                if (job.Worker is null)
+                {
+                    Interlocked.Increment(ref _workersHeld);
+                }
+
                 job.Worker = null;
-                job.Worker = _create(job.Length);
-                job.Capacity = job.Length;
+                // A full job is sized for the overlap too, which the first one does not have but the next ones will.
+                int capacity = job.Length - job.Prefix == _jobSize ? _jobSize + _overlap : job.Length;
+                job.Worker = _create(capacity);
+                job.Capacity = capacity;
             }
 
             job.Worker.Run(job.Input.AsSpan(0, job.Length), job.Prefix, _stop);
@@ -397,7 +434,10 @@ internal sealed class ParallelJobs<TWorker>
     }
 }
 
-/// <summary>Encodes one job of an LZMA2 stream: chunks that start with a dictionary reset, with no end byte.</summary>
+/// <summary>
+/// Encodes one job of an LZMA2 stream, with no end byte. A job with a history starts with new properties and state and matches
+/// into it; one without starts with a dictionary reset.
+/// </summary>
 internal sealed class Lzma2JobWorker(Lzma2Chunker chunker) : IJobWorker
 {
     public OutputQueue Output { get; } = new();

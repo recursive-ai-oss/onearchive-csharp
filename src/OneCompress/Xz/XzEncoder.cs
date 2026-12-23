@@ -83,7 +83,7 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
         _check = options.Check;
         LzmaEncoderSettings settings = options.Lzma.Resolve();
         bool automatic = options.BlockSize == XzCompressionOptions.AutoBlockSize || (options.BlockSize == 0 && options.Workers != 1);
-        _blockSize = automatic ? LzmaJobs.AutoSize(settings.DictionarySize) : options.BlockSize;
+        _blockSize = automatic ? LzmaJobs.AutoBlockSize(settings.DictionarySize) : options.BlockSize;
         int threads = _blockSize > 0 ? LzmaJobs.Threads(options.Workers, _blockSize, settings) : 1;
         if (threads > 1)
         {

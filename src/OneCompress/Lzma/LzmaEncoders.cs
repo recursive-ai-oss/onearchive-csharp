@@ -46,7 +46,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
         _inputLength = inputLength;
         _jobSize = LzmaJobs.ResolveSize(options.JobSize, options.Workers, _settings.DictionarySize, nameof(LzmaOptions.JobSize), nameof(LzmaOptions.Workers));
         DictionaryProperty = Lzma2Chunker.GetDictionaryProperty(_settings.DictionarySize);
-        _overlap = LzmaJobs.Overlap(options.JobOverlap, _jobSize, _settings.DictionarySize);
+        _overlap = LzmaJobs.Overlap(_jobSize, _settings.DictionarySize);
         _history = new JobHistory(_overlap);
         int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers, _jobSize, _settings, _overlap);
         if (threads > 1)
@@ -78,14 +78,16 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 
     bool IQueuedEncoder.IsFailureReported => _jobs?.FailureReported ?? false;
 
-    // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job.
+    // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job and its
+    // overlap.
     private Lzma2Chunker NewChunker(int jobLength)
     {
         long hint = _inputLength;
         long unit = (long)_jobSize + _overlap;
         if (_jobSize > 0)
         {
-            hint = hint < 0 ? jobLength : Math.Min(hint, unit);
+            // The window has to take the overlap even if the announced length is too small.
+            hint = hint < 0 ? jobLength : Math.Max(Math.Min(hint, unit), _overlap);
         }
 
         return new Lzma2Chunker(_settings, hint, unit);
@@ -124,7 +126,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     /// <returns><see cref="OperationStatus.Done"/> when all output was written; <see cref="OperationStatus.DestinationTooSmall"/> when more is waiting (call again).</returns>
     public OperationStatus Flush(Span<byte> destination, out int written)
     {
-        // With jobs, a flush ends the current job, and the next one starts with an empty dictionary.
+        // With jobs, a flush ends the current job, and the next one is counted from there.
         if (_jobSize > 0)
         {
             return EncodeLoop.Flush(this, destination, out written);
