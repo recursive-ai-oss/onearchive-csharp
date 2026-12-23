@@ -108,6 +108,95 @@ public class ZipRecoveryTests
 
     public static TheoryData<bool, bool> Modes => new() { { true, false }, { false, false }, { true, true }, { false, true } };
 
+    // Two descriptor entries and no directory. The descriptor is signature (4), CRC-32 (4), compressed size (4), size (4).
+    private static (byte[] Zip, long FirstDescriptor, long SecondDescriptor) Described()
+    {
+        var raw = new RawZip();
+        RawZip.Entry a = Make("a.txt", s_a, deflate: true, descriptor: true), c = Make("c.txt", s_c, deflate: true, descriptor: true);
+        raw.Add(a);
+        long first = raw.Position - 16;
+        raw.Add(c);
+        return (raw.WithoutDirectory(), first, raw.Position - 16);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(5, false)]
+    [InlineData(8, true)]
+    [InlineData(9, true)]
+    [InlineData(15, true)]
+    public void ACutDescriptorKeepsTheWholeContent(int kept, bool verified)
+    {
+        var (zip, _, second) = Described();
+        foreach (bool seekable in new[] { true, false })
+        {
+            var (got, damage) = Run(zip.AsSpan(0, (int)second + kept).ToArray(), seekable);
+            AssertEntries(got, ("a.txt", s_a), ("c.txt", s_c));
+            ZipDamage d = Assert.Single(damage, x => x.EntryName == "c.txt");
+            Assert.Equal(ZipDamageKind.Truncated, d.Kind);
+            Assert.Equal(verified, !d.Reason.Contains("no CRC-32", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void ADescriptorWithADamagedSizeIsReportedAndTheContentKept()
+    {
+        var (zip, first, _) = Described();
+        zip[first + 8] ^= 0x40;
+        var (got, damage) = Run(zip, true);
+        AssertEntries(got, ("a.txt", s_a), ("c.txt", s_c));
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.DamagedEntry && d.EntryName == "a.txt" && d.Offset == 0);
+    }
+
+    [Fact]
+    public void ACrcThatDisagreesIsNeverAccepted()
+    {
+        var (zip, first, second) = Described();
+        byte[] whole = [.. zip];
+        whole[first + 4] ^= 1;
+        var (got, _) = Run(whole, true);
+        Assert.NotNull(got[0].Error);
+
+        // Cut inside the CRC-32, and the byte that is left is wrong.
+        byte[] cut = zip.AsSpan(0, (int)second + 5).ToArray();
+        cut[^1] ^= 1;
+        var (partial, _) = Run(cut, true);
+        Assert.NotNull(partial[1].Error);
+    }
+
+    [Fact]
+    public void ExtractionRefusesContentThatNothingVerified()
+    {
+        var (zip, _, second) = Described();
+        using var temp = new TempDir();
+        var options = new ArchiveExtractOptions { Zip = new ZipReaderOptions { Recovery = true } };
+        Assert.Throws<CompressionFormatException>(() => Archive.Extract(new MemoryStream(zip, 0, (int)second + 5), temp.Combine("a"), options));
+        Assert.False(File.Exists(temp.Combine("a/c.txt")));
+        Archive.Extract(new MemoryStream(zip, 0, (int)second + 9), temp.Combine("b"), options);
+        Assert.Equal(s_c, File.ReadAllBytes(temp.Combine("b/c.txt")));
+    }
+
+    [Theory]
+    [InlineData(false, false, 200)]
+    [InlineData(true, false, 200)]
+    [InlineData(false, true, 200)]
+    [InlineData(false, false, 5)]
+    [InlineData(false, true, 5)]
+    public void AWrongExtraLengthInALocalHeaderDoesNotLoseTheEntry(bool lazy, bool noDirectory, int length)
+    {
+        var raw = new RawZip();
+        RawZip.Entry a = Make("a.txt", s_a, deflate: true), b = Make("b.txt", s_b, deflate: true), c = Make("c.txt", s_c, deflate: true);
+        b.LocalExtra = RawZip.Extra(0xCAFE, [1, 2, 3, 4, 5]);
+        raw.Add(a).Add(b).Add(c);
+        byte[] zip = noDirectory ? raw.WithoutDirectory() : raw.Finish();
+        zip[b.LocalOffset + 28] = (byte)length;
+
+        var (got, damage) = Run(zip, true, new ZipReaderOptions { Recovery = true, LazyDirectory = lazy });
+        AssertEntries(got, ("a.txt", s_a), ("b.txt", s_b), ("c.txt", s_c));
+        Assert.Single(damage, d => d.Kind == ZipDamageKind.DamagedEntry && d.EntryName == "b.txt" && d.Offset == b.LocalOffset);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

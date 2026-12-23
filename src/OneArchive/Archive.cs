@@ -650,6 +650,11 @@ public sealed class Archive : IDisposable, IAsyncDisposable
         ArchiveReader reader = NewReader();
         try
         {
+            if (reader is Zip.ZipReader zip)
+            {
+                zip.RequireVerifiedContent = true;
+            }
+
             var extractor = new ArchiveExtractor(targetDirectory, options, reader.Format.ToString().ToLowerInvariant(), canHaveHardLinks: reader.Format is ArchiveFormat.Tar or ArchiveFormat.Rar or ArchiveFormat.Cpio);
             // The extractor reads to the end of the entries, where a compressed stream's own checks run.
             return await extractor.RunAsync(reader, async, ct).ConfigureAwait(false);

@@ -219,7 +219,11 @@ public enum ZipDamageKind
     /// <summary>The end record or central directory is missing or unusable; the archive was read through its local headers.</summary>
     DirectoryUnusable = 1,
 
-    /// <summary>An entry's data is damaged: it does not decode, or its size or CRC-32 is wrong.</summary>
+    /// <summary>
+    /// Something of an entry is damaged. Its data may not decode, or have the wrong size or CRC-32, and then reading it raises
+    /// <see cref="OneCompress.CompressionFormatException"/>; or a header field or data descriptor is damaged and the content
+    /// is still delivered (see <see cref="ZipDamage.Reason"/>).
+    /// </summary>
     DamagedEntry = 2,
 
     /// <summary>The archive ends inside an entry, or before the central directory.</summary>
