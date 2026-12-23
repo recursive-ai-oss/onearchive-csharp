@@ -29,7 +29,7 @@ What does not run in parallel: reading the content, the per-file CRC-32, filters
 header; these stay on the calling thread. Folders are compressed one after another, and a folder's last job finishes before
 the next folder starts, so non-solid archives, and solid ones that the automatic filter splits into many folders, gain only
 for files larger than a job. In a browser the jobs run one after another. A write that fails or is cancelled stops the running
-jobs; disposing the writer then does not finish them.
+jobs.
 
 ## Determinism
 
@@ -119,7 +119,9 @@ knowing the size, otherwise without; the output is a function of the data either
 
 File content is read sequentially from the caller's stream (any `Stream`, seekable or not) in 64 KiB pieces and must be
 exactly `Size` bytes; a shorter or longer stream raises `ArgumentException` and the writer refuses further writes. Content
-for a file of size 0, or for a directory, is refused the same way, before anything is written, so the writer stays usable. Each piece
+for a file of size 0, or for a directory, is refused the same way, before anything is written, so the writer stays usable.
+Disposing a failed writer drops the folder that was open, without finishing its coders, and does not report errors from
+closing the output, so that the first error is the one the caller sees. Each piece
 goes through the CRC, the filter and the compressor straight to the output, so memory is bounded by the compressor's tables
 (plus the first 16 MiB of a solid folder and the entry names and CRCs until `Finish`).
 

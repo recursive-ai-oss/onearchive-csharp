@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 using RecursiveAI.OneCompress;
 
 namespace RecursiveAI.OneArchive.Cfb;
@@ -747,7 +748,7 @@ public sealed class CompoundFileWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                _stream.Dispose();
+                Cleanup.Close(_stream, _faulted);
             }
         }
     }
@@ -772,7 +773,7 @@ public sealed class CompoundFileWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_stream, _faulted).ConfigureAwait(false);
             }
         }
     }

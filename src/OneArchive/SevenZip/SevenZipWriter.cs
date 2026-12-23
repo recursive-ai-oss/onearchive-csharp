@@ -1,9 +1,8 @@
-using RecursiveAI.OneArchive.Internal;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using RecursiveAI.OneArchive.Internal;
 using RecursiveAI.OneCompress.Checksums;
-
 using RecursiveAI.OneCompress.Lzma;
 
 namespace RecursiveAI.OneArchive.SevenZip;
@@ -969,12 +968,7 @@ public sealed class SevenZipWriter : ArchiveWriter
             _disposed = true;
             if (disposing)
             {
-                if (_failed)
-                {
-                    _cur?.Abandon?.Invoke();
-                }
-
-                _cur?.Top.Dispose();
+                DiscardOpenFolder();
                 if (_buffered)
                 {
                     _out.Dispose();
@@ -982,7 +976,7 @@ public sealed class SevenZipWriter : ArchiveWriter
 
                 if (!_leaveOpen)
                 {
-                    _target.Dispose();
+                    Cleanup.Close(_target, _failed);
                 }
             }
         }
@@ -1006,16 +1000,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         finally
         {
             _disposed = true;
-            if (_cur is { } c)
-            {
-                if (_failed)
-                {
-                    c.Abandon?.Invoke();
-                }
-
-                await c.Top.DisposeAsync().ConfigureAwait(false);
-            }
-
+            DiscardOpenFolder();
             if (_buffered)
             {
                 await _out.DisposeAsync().ConfigureAwait(false);
@@ -1023,8 +1008,20 @@ public sealed class SevenZipWriter : ArchiveWriter
 
             if (!_leaveOpen)
             {
-                await _target.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_target, _failed).ConfigureAwait(false);
             }
+        }
+    }
+
+    // A folder still open here belongs to a failed write. Finishing its coders would compress and write what no header will
+    // ever describe, and could fail in its turn and hide the first error, so they are dropped.
+    private void DiscardOpenFolder()
+    {
+        if (_cur is { } folder)
+        {
+            _cur = null;
+            folder.Abandon?.Invoke();
+            folder.Aes?.Discard();
         }
     }
 

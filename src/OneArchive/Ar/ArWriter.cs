@@ -398,7 +398,7 @@ public sealed class ArWriter : ArchiveWriter
             _spool?.Dispose();
             if (!_leaveOpen)
             {
-                _stream.Dispose();
+                Cleanup.Close(_stream, _faulted);
             }
         }
     }
@@ -428,7 +428,7 @@ public sealed class ArWriter : ArchiveWriter
 
             if (!_leaveOpen)
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_stream, _faulted).ConfigureAwait(false);
             }
         }
     }

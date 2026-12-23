@@ -456,7 +456,7 @@ public sealed class CpioWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                _stream.Dispose();
+                Cleanup.Close(_stream, _faulted);
             }
         }
     }
@@ -481,7 +481,7 @@ public sealed class CpioWriter : ArchiveWriter
             _disposed = true;
             if (!_leaveOpen)
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                await Cleanup.CloseAsync(_stream, _faulted).ConfigureAwait(false);
             }
         }
     }
