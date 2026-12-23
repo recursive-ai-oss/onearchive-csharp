@@ -147,24 +147,15 @@ public sealed class SevenZipWriter : ArchiveWriter
         FileRecord record = Prepare(entry, out byte[]? linkBytes);
 
         // Content that would be dropped is refused before anything is written, so the writer stays usable.
-        if (content is { CanRead: true } && (entry.Kind == ArchiveEntryKind.Directory || (entry.Kind == ArchiveEntryKind.File && entry.Size == 0)))
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+        if (content is { CanRead: true } && entry.Kind == ArchiveEntryKind.File && entry.Size == 0)
         {
             byte[] probe = new byte[1];
             int extra = async ? await content.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content.Read(probe, 0, 1);
             if (extra > 0)
             {
-                throw new ArgumentException(
-                    entry.Kind == ArchiveEntryKind.Directory
-                        ? $"'{entry.Name}' is a directory, which has no content."
-                        : $"The content of '{entry.Name}' is longer than the entry's size of 0.",
-                    nameof(entry));
+                throw new ArgumentException($"The content of '{entry.Name}' is longer than the entry's size of 0.", nameof(content));
             }
-        }
-
-        // A link's data is its target, taken from LinkTarget. Content that is not that same target would be lost.
-        if (content is { CanRead: true } && linkBytes is not null && !await IsTargetOrEmptyAsync(content, entry.LinkTarget!, linkBytes.Length, async, cancellationToken).ConfigureAwait(false))
-        {
-            throw new ArgumentException($"'{entry.Name}' is a symbolic link; its only content is the target given in LinkTarget.", nameof(content));
         }
 
         try
@@ -198,25 +189,6 @@ public sealed class SevenZipWriter : ArchiveWriter
             _failed = true;
             throw;
         }
-    }
-
-    // Another format's reader may hand over a link's target as its content, in UTF-8 or (in zip) Latin-1.
-    private static async ValueTask<bool> IsTargetOrEmptyAsync(Stream content, string target, int utf8Length, bool async, CancellationToken ct)
-    {
-        byte[] data = new byte[utf8Length + 1]; // no encoding of the target is longer than its UTF-8 form
-        int got = 0;
-        while (got < data.Length)
-        {
-            int n = async ? await content.ReadAsync(data.AsMemory(got), ct).ConfigureAwait(false) : content.Read(data, got, data.Length - got);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            got += n;
-        }
-
-        return got == 0 || (got <= utf8Length && PathRules.DecodeName(data.AsSpan(0, got)) == target);
     }
 
     private static FileRecord Prepare(ArchiveEntry entry, out byte[]? linkBytes)

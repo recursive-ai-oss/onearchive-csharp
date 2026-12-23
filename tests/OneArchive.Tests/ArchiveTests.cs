@@ -749,4 +749,91 @@ public class ArchiveTests
         Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out")));
         Assert.Single(Directory.GetFiles(t.Combine("out/link")));
     }
+
+    [Theory]
+    [InlineData(ArchiveFormat.Zip, ArchiveEntryKind.Directory)]
+    [InlineData(ArchiveFormat.Zip, ArchiveEntryKind.Symlink)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.Directory)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.Symlink)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.HardLink)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.CharacterDevice)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.BlockDevice)]
+    [InlineData(ArchiveFormat.Tar, ArchiveEntryKind.Fifo)]
+    [InlineData(ArchiveFormat.Cpio, ArchiveEntryKind.Directory)]
+    [InlineData(ArchiveFormat.Cpio, ArchiveEntryKind.Symlink)]
+    [InlineData(ArchiveFormat.Cpio, ArchiveEntryKind.CharacterDevice)]
+    [InlineData(ArchiveFormat.Cpio, ArchiveEntryKind.BlockDevice)]
+    [InlineData(ArchiveFormat.Cpio, ArchiveEntryKind.Fifo)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.Directory)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.Symlink)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.HardLink)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.CharacterDevice)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.BlockDevice)]
+    [InlineData(ArchiveFormat.Iso, ArchiveEntryKind.Fifo)]
+    public void WritersRefuseContentTheyWouldDrop(ArchiveFormat format, ArchiveEntryKind kind)
+    {
+        var entry = new ArchiveEntry
+        {
+            Name = "e",
+            Kind = kind,
+            LinkTarget = kind is ArchiveEntryKind.Symlink or ArchiveEntryKind.HardLink ? "t" : null,
+        };
+        byte[] harmless = kind == ArchiveEntryKind.Symlink ? "t"u8.ToArray() : [];
+
+        byte[] Write(bool offerContent)
+        {
+            var output = new MemoryStream();
+            using (ArchiveWriter w = format switch
+            {
+                ArchiveFormat.Zip => new Zip.ZipWriter(output, leaveOpen: true),
+                ArchiveFormat.Tar => new Tar.TarWriter(output, leaveOpen: true),
+                ArchiveFormat.Cpio => new Cpio.CpioWriter(output, leaveOpen: true),
+                _ => new Iso.IsoWriter(output, leaveOpen: true),
+            })
+            {
+                w.WriteEntry(new ArchiveEntry { Name = "t", Size = 1 }, new byte[] { 7 });
+                if (offerContent)
+                {
+                    Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, "lost"u8.ToArray()));
+                }
+
+                w.WriteEntry(entry, offerContent ? new MemoryStream(harmless) : null);
+            }
+
+            return output.ToArray();
+        }
+
+        Assert.Equal(Write(false), Write(true));
+    }
+
+    [Fact]
+    public void AZipDirectoryThatHoldsDataCanStillBeCopied()
+    {
+        byte[] data = "odd"u8.ToArray();
+        var zip = new MemoryStream();
+        using (var w = new Zip.ZipWriter(zip, leaveOpen: true))
+        {
+            var raw = new Zip.ZipRawEntry
+            {
+                RawName = "d/"u8.ToArray(),
+                Method = Zip.ZipMethod.Store,
+                CompressedSize = data.Length,
+                UncompressedSize = data.Length,
+                Crc32 = RecursiveAI.OneCompress.Checksums.Crc32.Compute(data),
+            };
+            w.WriteRawEntry(raw, new MemoryStream(data));
+        }
+
+        using var r = new Zip.ZipReader(new MemoryStream(zip.ToArray()));
+        ArchiveEntry directory = r.GetNextEntry()!;
+        Assert.Equal(ArchiveEntryKind.Directory, directory.Kind);
+        using (Stream check = r.OpenEntryStream())
+        {
+            Assert.Equal(data[0], check.ReadByte()); // the reader does hand the data over
+        }
+
+        using var tar = new Tar.TarWriter(new MemoryStream());
+        using Stream content = r.OpenEntryStream();
+        tar.WriteEntry(directory, content);
+    }
 }

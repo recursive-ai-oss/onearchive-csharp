@@ -122,6 +122,8 @@ public sealed class CpioWriter : ArchiveWriter
             throw new ArgumentException("A file entry with a size needs content.", nameof(entry));
         }
 
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+
         var cpio = entry as CpioEntry;
         uint type = entry.Kind switch
         {

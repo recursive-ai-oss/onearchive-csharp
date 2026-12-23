@@ -108,6 +108,13 @@ plus wherever it checks the token itself. After a call cancelled partway the rea
 BlockDevice, Fifo), `Size`, `ModifiedTime`/`AccessTime`/`ChangeTime` (`DateTimeOffset?`, 100 ns), `Mode` (`UnixFileMode?`, 12 bits),
 `Uid`, `Gid`, `UserName`, `GroupName`, `LinkTarget`, `DeviceMajor`, `DeviceMinor`, `Extras`.
 
+**Content a writer cannot store.** Only a regular file has content. Content passed with any other entry is never dropped:
+`WriteEntry` throws `ArgumentException` before writing anything, and the writer stays usable. Empty content is accepted, and
+so is, for a symbolic link, content that is the link's target itself (UTF-8, or Latin-1 as some zip files store it); what is
+written is always `LinkTarget`. One exception: data under a directory entry that `ZipReader` returned (APPNOTE 4.3.8 forbids
+it) is left behind without an error, so that such a zip can still be copied. A format that cannot store the kind at all
+raises `ArchiveUnsupportedException` as before.
+
 ## Safety defaults
 
 Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`.

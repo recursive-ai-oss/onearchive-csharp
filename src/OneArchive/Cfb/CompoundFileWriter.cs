@@ -258,15 +258,14 @@ public sealed class CompoundFileWriter : ArchiveWriter
         }
 
         // Content that would be dropped (a stream of declared size 0, or a storage) is refused, not ignored.
-        if ((!isStream || size == 0) && content is { CanRead: true })
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+        if (isStream && size == 0 && content is { CanRead: true })
         {
             byte[] probe = new byte[1];
             int extra = async ? await content.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content.Read(probe, 0, 1);
             if (extra > 0)
             {
-                throw new ArgumentException(
-                    isStream ? $"The content of '{path}' is longer than the entry's size of 0; set Size to the content's length." : $"'{path}' is a storage, which has no content.",
-                    nameof(content));
+                throw new ArgumentException($"The content of '{path}' is longer than the entry's size of 0; set Size to the content's length.", nameof(content));
             }
         }
 

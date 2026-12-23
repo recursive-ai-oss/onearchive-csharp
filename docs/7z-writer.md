@@ -132,8 +132,7 @@ knowing the size, otherwise without; the output is a function of the data either
 File content is read sequentially from the caller's stream (any `Stream`, seekable or not) in 64 KiB pieces and must be
 exactly `Size` bytes; a shorter or longer stream raises `ArgumentException` and the writer refuses further writes. Content
 for a file of size 0, or for a directory, is refused the same way, before anything is written, so the writer stays usable.
-So is content for a symbolic link, unless it is empty or is the link's target itself (in UTF-8, or Latin-1 as some zip
-files store it): what is written is always the UTF-8 form of `LinkTarget`.
+So is content for a symbolic link, unless it is empty or the link's target (`archive.md`, "Content a writer cannot store").
 Disposing a failed writer drops the folder that was open, without finishing its coders, and does not report errors from
 closing the output, so that the first error is the one the caller sees. Each piece
 goes through the CRC, the filter and the compressor straight to the output, so memory is bounded by the compressor's tables
