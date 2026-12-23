@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.ExceptionServices;
 using RecursiveAI.OneArchive.Tar;
 using RecursiveAI.OneCompress;
 
@@ -34,6 +35,18 @@ public sealed class ArchiveExtractResult
     public long BytesWritten { get; }
 }
 
+// Lets tests run the handling of Windows' two kinds of link on any platform: with it set, every link made counts as a
+// file link.
+internal sealed class LinkKindHook
+{
+    public Action? BeforeRemaking { get; init; }
+
+    // Runs as each link made under the Safe policy is checked at the end.
+    public Action<string>? Checking { get; init; }
+
+    public List<string> Remade { get; } = [];
+}
+
 /// <summary>
 /// The extraction engine shared by every container: turns the entries of an <see cref="ArchiveReader"/> into files
 /// under a target directory, applying the safety rules in <see cref="ArchiveExtractOptions"/>.
@@ -65,8 +78,9 @@ internal sealed class ArchiveExtractor
     private readonly Dictionary<string, string> _linkLeadsTo = new(StringComparer.Ordinal);
 
     // On Windows a link says whether it leads to a file or to a directory, and only the right kind can be opened. The
-    // links made, by path, with the target written, to be looked at again once nothing else will be created.
-    private readonly Dictionary<string, string> _windowsLinks = new(StringComparer.Ordinal);
+    // paths where links were made, to be looked at again once nothing else will be created. Only the path is kept: the file
+    // system takes several spellings for one name, so what is at a path by then may have been made under another one.
+    private readonly HashSet<string> _windowsLinks = new(StringComparer.Ordinal);
 
     // Links made under the Safe policy, looked at again once nothing else will be created.
     private readonly List<(string Path, string Entry)> _safeLinks = [];
@@ -78,7 +92,7 @@ internal sealed class ArchiveExtractor
 
     // The topmost directories this run made: whatever lies under one of them was made by this run too. Only these get an
     // entry's mode and time, unless existing files are being overwritten.
-    private readonly HashSet<string> _made = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _made = new(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private int _extracted;
     private int _skipped;
     private long _bytes;
@@ -128,7 +142,10 @@ internal sealed class ArchiveExtractor
 
             linksChecked = true;
             var (removed, overBudget) = RemoveStrayLinks();
-            MarkDirectoryLinks();
+
+            // A link already found wanting is what gets reported, whatever fails while the rest is finished.
+            bool failed = removed is not null || overBudget;
+            BestEffort(MarkDirectoryLinks, failed);
 
             // Directory permissions and times go last: a read-only directory must not stop its own contents, and
             // writing files changes a directory's time. Every entry is out by now, so they are applied even when a
@@ -136,7 +153,7 @@ internal sealed class ArchiveExtractor
             for (int i = _directories.Count - 1; i >= 0; i--)
             {
                 var (path, mode, time) = _directories[i];
-                ApplyMetadata(path, mode, time, isDirectory: true);
+                BestEffort(() => ApplyMetadata(path, mode, time, isDirectory: true), failed);
             }
 
             directoriesApplied = true;
@@ -157,17 +174,8 @@ internal sealed class ArchiveExtractor
             // A link that cannot be checked within the budget is removed as well.
             if (!linksChecked)
             {
-                RemoveStrayLinks();
-                try
-                {
-                    MarkDirectoryLinks();
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
+                BestEffort(() => RemoveStrayLinks(), true);
+                BestEffort(MarkDirectoryLinks, true);
             }
 
             // Nor may it leave a directory open to more than its entry allows.
@@ -185,16 +193,20 @@ internal sealed class ArchiveExtractor
         for (int i = _directories.Count - 1; i >= 0; i--)
         {
             var (path, mode, time) = _directories[i];
-            try
-            {
-                ApplyMetadata(path, mode, time, isDirectory: true);
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            BestEffort(() => ApplyMetadata(path, mode, time, isDirectory: true), true);
+        }
+    }
+
+    // Runs a step of finishing up. With an error already on its way out, whatever the step throws is dropped: it must not
+    // take that error's place.
+    private static void BestEffort(Action step, bool failed)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception) when (failed)
+        {
         }
     }
 
@@ -323,10 +335,10 @@ internal sealed class ArchiveExtractor
     private CompressionLimitException LinkStepsExceeded() => new(_format, LinkStepsLimit, LinkStepsAllowed, _linkSteps, runningTotal: true);
 
     // Follows a path within what is left of the budget. False when that ran out before there was an answer.
-    private bool TryFollow(string start, string path, out string? real, out bool loop)
+    private bool TryFollow(string start, string path, out string? real, out bool loop, string? onlyRoot = null)
     {
         long left = Math.Max(0, LinkStepsAllowed - _linkSteps);
-        real = Internal.PathRules.FollowLinks(start, path, left, _maxResolvedLength, _linkLeadsTo, out long steps, out loop);
+        real = Internal.PathRules.FollowLinks(start, path, left, _maxResolvedLength, _linkLeadsTo, out long steps, out loop, onlyRoot);
         _linkSteps += steps;
         return steps <= left;
     }
@@ -339,47 +351,79 @@ internal sealed class ArchiveExtractor
         string? removed = null;
         bool overBudget = false;
         _linkSteps = 0;
+        // Every link is looked at, whatever goes wrong with one of them: the first error waits for the others.
+        ExceptionDispatchInfo? error = null;
         foreach (var (path, name) in _safeLinks)
         {
-            // Something else may have replaced the link since.
-            if (Internal.PathRules.ReadLink(path) is not { } target)
+            try
             {
-                continue;
-            }
+                // Something else may have replaced the link since.
+                if (Internal.PathRules.ReadLink(path) is not { } target)
+                {
+                    continue;
+                }
 
-            if (!TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out bool loop))
-            {
-                overBudget = true;
-                RemoveLink(path);
+                bool checkedInTime = false;
+                string? real = null;
+                bool loop = false;
+                try
+                {
+                    _options.LinkKinds?.Checking?.Invoke(path);
+                    checkedInTime = TryFollow(Path.GetDirectoryName(path)!, target, out real, out loop);
+                }
+                catch (Exception e)
+                {
+                    error ??= ExceptionDispatchInfo.Capture(e);
+                }
+
+                // A link that could not be checked, for whatever reason, does not stay.
+                if (!checkedInTime)
+                {
+                    overBudget = true;
+                    RemoveLink(path);
+                }
+                else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
+                {
+                    removed ??= name;
+                    RemoveLink(path);
+                }
             }
-            else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
+            catch (Exception e)
             {
-                removed ??= name;
-                RemoveLink(path);
+                error ??= ExceptionDispatchInfo.Capture(e);
             }
         }
 
         _safeLinks.Clear();
+        error?.Throw();
         return (removed, overBudget);
     }
 
     // Makes anew, as a directory link, every link made that turns out to lead to a directory: the target may only have
-    // been created after the link. The target text stays, so where the link leads, which is what was checked, does not
-    // change. A link too costly to follow stays as it is.
+    // been created after the link. The new link gets the target the old one has on disk now, so it leads where the old one
+    // led, which is what was checked. A link too costly to follow stays as it is, and so does one that leads off the
+    // volume of the target directory: looking there could contact another machine.
     private void MarkDirectoryLinks()
     {
+        LinkKindHook? hook = _options.LinkKinds;
+        hook?.BeforeRemaking?.Invoke();
         _linkSteps = 0;
-        foreach (var (path, target) in _windowsLinks)
+
+        // What was remembered was followed anywhere.
+        _linkLeadsTo.Clear();
+        string volume = Path.GetPathRoot(_root)!;
+        foreach (string path in _windowsLinks)
         {
-            if (Internal.PathRules.ReadLink(path) is null || IsDirectoryEntry(path))
+            if (Internal.PathRules.ReadLink(path) is not { } target || (hook is null && IsDirectoryEntry(path)))
             {
                 continue;
             }
 
-            if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _) && real is not null && Directory.Exists(real))
+            if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _, volume) && real is not null && Directory.Exists(real))
             {
-                File.Delete(path);
+                Delete(path);
                 Directory.CreateSymbolicLink(path, target);
+                hook?.Remade.Add(path);
             }
         }
 
@@ -521,14 +565,18 @@ internal sealed class ArchiveExtractor
         Directory.CreateDirectory(path);
         if (!underOurs)
         {
-            _made.Add(path);
+            _made.Add(Spelling(path));
         }
     }
 
+    // Windows drops trailing dots and spaces from names, so they are dropped before names are compared.
+    private static string Spelling(string path) => OperatingSystem.IsWindows() ? Path.GetFullPath(path) : path;
+
     // Whether the directory, or one above it, is one this run made.
-    private bool WasMade(ReadOnlySpan<char> directory)
+    private bool WasMade(string? path)
     {
         var made = _made.GetAlternateLookup<ReadOnlySpan<char>>();
+        ReadOnlySpan<char> directory = path is null ? default : Spelling(path);
         for (; !directory.IsEmpty && _made.Count > 0; directory = Path.GetDirectoryName(directory))
         {
             if (made.Contains(directory))
@@ -719,17 +767,33 @@ internal sealed class ArchiveExtractor
                     file.SetLength(entry.Size);
                 }
 
+                // Written out here, so that a full disk fails while the file still counts as incomplete.
+                if (async)
+                {
+                    await file.FlushAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    file.Flush();
+                }
+
                 complete = true;
             }
             finally
             {
-                if (async)
+                try
                 {
-                    await file.DisposeAsync().ConfigureAwait(false);
+                    if (async)
+                    {
+                        await file.DisposeAsync().ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        file.Dispose();
+                    }
                 }
-                else
+                catch (Exception) when (!complete)
                 {
-                    file.Dispose();
                 }
 
                 if (!complete)
@@ -782,9 +846,9 @@ internal sealed class ArchiveExtractor
             // Windows cannot open a link whose stored target is written with '/'.
             string written = OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target;
             File.CreateSymbolicLink(dest, written);
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || _options.LinkKinds is not null)
             {
-                _windowsLinks[dest] = written;
+                _windowsLinks.Add(dest);
             }
         }
         catch (PlatformNotSupportedException e)
@@ -927,6 +991,10 @@ internal sealed class ArchiveExtractor
             }
             catch (PlatformNotSupportedException)
             {
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // A time the file system cannot hold (before 1601 on Windows) is left out.
             }
         }
     }
