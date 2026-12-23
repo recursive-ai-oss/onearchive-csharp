@@ -69,8 +69,9 @@ internal sealed class EncoderPump<T> : IDisposable
 
     public void Finish()
     {
-        // After a failed job there is nothing to finish: the caller already has the exception, and the stream stays incomplete.
-        if (_finished || _output is null || _encoder.IsFaulted)
+        // Once the caller has a job's exception there is nothing to finish, and the stream stays incomplete. A job that failed
+        // without anyone having seen it is finished like any other stream, so that the loop below throws.
+        if (_finished || _output is null || _encoder.IsFailureReported)
         {
             return;
         }
@@ -90,7 +91,7 @@ internal sealed class EncoderPump<T> : IDisposable
 
     public async ValueTask FinishAsync(CancellationToken cancellationToken)
     {
-        if (_finished || _output is null || _encoder.IsFaulted)
+        if (_finished || _output is null || _encoder.IsFailureReported)
         {
             return;
         }

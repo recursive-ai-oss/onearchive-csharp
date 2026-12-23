@@ -163,7 +163,7 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
 
     internal int QueuedBytes => _queue.Count;
 
-    bool IQueuedEncoder.IsFaulted => _jobs?.IsFaulted ?? false;
+    bool IQueuedEncoder.IsFailureReported => _jobs?.FailureReported ?? false;
 
     void IQueuedEncoder.Abandon()
     {

@@ -19,8 +19,9 @@ internal interface IQueuedEncoder
     // Writes the trailer once Pump(true) has nothing left, and marks the encoder done.
     void Finish();
 
-    // True once a job on another thread has failed; the stream cannot be completed.
-    bool IsFaulted => false;
+    // True once the caller has been given the exception of a failed job on another thread: there is nothing left to finish
+    // or to say. A failure nobody has seen yet must still come out of the call that closes the stream.
+    bool IsFailureReported => false;
 
     // Stops jobs running on other threads and waits for them; later input is dropped. Nothing to do without such jobs.
     void Abandon()

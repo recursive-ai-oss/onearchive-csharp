@@ -1,4 +1,5 @@
 using RecursiveAI.OneArchive.SevenZip;
+using RecursiveAI.OneArchive.Tar;
 using RecursiveAI.OneCompress.Lzma;
 using RecursiveAI.OneCompress.Xz;
 
@@ -168,6 +169,82 @@ public class SevenZipThreadsTests
         writer.WriteEntry(new ArchiveEntry { Name = "a", Size = 100 }, new byte[100]);
         Assert.Same(failure, Assert.Throws<InvalidDataException>(() => writer.Finish()));
         writer.Dispose();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedJobSurfacesFromDisposeWithoutAFinish(bool async)
+    {
+        var failure = new InvalidDataException("job failed on purpose");
+        var writer = new SevenZipWriter(new MemoryStream(), new SevenZipWriterOptions
+        {
+            JobSize = Job, Workers = 3, Lzma = new LzmaOptions { Preset = 1, JobStarting = _ => throw failure },
+        });
+        writer.WriteEntry(new ArchiveEntry { Name = "a", Size = 100 }, new byte[100]);
+        Exception? thrown = async ? await Record.ExceptionAsync(async () => await writer.DisposeAsync()) : Record.Exception(writer.Dispose);
+        Assert.Same(failure, thrown);
+    }
+
+    // The job fails when the archive is closed (a tar this small is one block, compressed at the end), or while it is written.
+    [Theory]
+    [InlineData(".tar.xz", 100, false)]
+    [InlineData(".tar.xz", 100, true)]
+    [InlineData(".xz", Job, false)]
+    [InlineData(".xz", Job, true)]
+    [InlineData(".7z", 100, false)]
+    [InlineData(".7z", 100, true)]
+    public async Task ArchiveCreateThrowsAndLeavesNoFileWhenAJobFails(string extension, int size, bool async)
+    {
+        using var tmp = new TempDir();
+        string path = tmp.Combine("a" + extension);
+        var failure = new InvalidDataException("job failed on purpose");
+        void Fail(int job)
+        {
+            Thread.Sleep(200); // let the writes return first, where there is a job for them to start
+            throw failure;
+        }
+
+        ArchiveBuilder builder = Archive.Create(path, new ArchiveCreateOptions
+        {
+            SevenZip = new SevenZipWriterOptions { JobSize = Job, Workers = 2, Lzma = new LzmaOptions { Preset = 1, JobStarting = Fail } },
+            Xz = new XzCompressionOptions { Lzma = new LzmaOptions { Preset = 1 }, BlockSize = Job, Workers = 2, JobStarting = Fail },
+        }).Add(new ArchiveEntry { Name = "a", Size = size }, new byte[size]);
+
+        Exception? thrown = async
+            ? await Record.ExceptionAsync(() => builder.SaveAsync(TestContext.Current.CancellationToken))
+            : Record.Exception(() => builder.Save(TestContext.Current.CancellationToken));
+
+        Assert.Same(failure, thrown);
+        Assert.False(File.Exists(path));
+    }
+
+    // The writer drops errors from closing after a failed write, but a job failure nobody has seen is not one to drop: the
+    // caller could have gone on writing and finished what looks like a whole archive.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedWriteDoesNotHideAJobFailureNobodyHasSeen(bool async)
+    {
+        var failure = new InvalidDataException("job failed on purpose");
+        using var release = new ManualResetEventSlim();
+        var options = new XzCompressionOptions
+        {
+            Lzma = new LzmaOptions { Preset = 1 }, BlockSize = Job, Workers = 2,
+            JobStarting = _ =>
+            {
+                release.Wait();
+                throw failure;
+            },
+        };
+        var writer = new TarWriter(new XzEncoderStream(new MemoryStream(), options));
+        writer.WriteEntry(new ArchiveEntry { Name = "a", Size = Job }, new byte[Job]);
+        Assert.Throws<ArgumentException>(() => writer.WriteEntry(new ArchiveEntry { Name = "b", Size = 10 }, new byte[5]));
+        release.Set();
+
+        Exception? thrown = async ? await Record.ExceptionAsync(async () => await writer.DisposeAsync()) : Record.Exception(writer.Dispose);
+
+        Assert.Same(failure, thrown);
     }
 
     [Fact]

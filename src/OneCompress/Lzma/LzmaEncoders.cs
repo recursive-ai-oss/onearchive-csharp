@@ -72,7 +72,7 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 
     internal int QueuedBytes => _queue.Count;
 
-    bool IQueuedEncoder.IsFaulted => _jobs?.IsFaulted ?? false;
+    bool IQueuedEncoder.IsFailureReported => _jobs?.FailureReported ?? false;
 
     // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job.
     private Lzma2Chunker NewChunker(int jobLength)

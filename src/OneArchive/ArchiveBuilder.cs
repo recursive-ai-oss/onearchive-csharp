@@ -464,8 +464,6 @@ public sealed class ArchiveBuilder
                 {
                     writer.Finish();
                 }
-
-                ok = true;
             }
             finally
             {
@@ -479,6 +477,9 @@ public sealed class ArchiveBuilder
                     writer.Dispose();
                 }
             }
+
+            // Only now: disposing finishes the compressed stream, which can fail like any write.
+            ok = true;
         }
         catch
         {
