@@ -1149,6 +1149,7 @@ public sealed partial class ZipReader : ArchiveReader
         _entryFailed = false;
         _wrapper = null;
         _forwardRaw = false;
+        bool decoded = _entryStream is not null;
         if (_entryStream is not null)
         {
             if (!failed)
@@ -1186,6 +1187,7 @@ public sealed partial class ZipReader : ArchiveReader
                 else
                 {
                     CheckForwardStreamable(skipped);
+                    decoded = true;
                     using var drain = BuildForwardStream(skippedEntry: null, skipped);
                     await drain.DrainAsync(async, ct).ConfigureAwait(false);
                     _rewindTo = -1;
@@ -1198,6 +1200,8 @@ public sealed partial class ZipReader : ArchiveReader
             }
         }
 
+        _reached = decoded ? buf.Offset : -1;
+        _nextHeader = buf.Fence = long.MaxValue;
         if (failed && cur is not null)
         {
             await MoveToDeclaredEndAsync(cur, async, ct).ConfigureAwait(false);
@@ -1270,6 +1274,16 @@ public sealed partial class ZipReader : ArchiveReader
 
             if (recover)
             {
+                int inName = await FindHeaderInNameAsync(buf, async, ct).ConfigureAwait(false);
+                if (inName > 0)
+                {
+                    buf.Consume(inName);
+                    Charge(inName);
+                    _rewindTo = -1;
+                    AddDamage(ZipDamageKind.SkippedBytes, at, inName, null, "a local file header whose name length reaches over another local file header; resumed at that one");
+                    continue;
+                }
+
                 // A header where one is expected is taken as it is, if it parses; the plausibility checks are for
                 // signatures found by scanning, which may be anything.
                 ArchiveEntry? entry = null;
@@ -1300,8 +1314,27 @@ public sealed partial class ZipReader : ArchiveReader
                     continue;
                 }
 
+                if (IsOverLimitAndCannotBeWhole(buf, _currentRec!, entry.Size))
+                {
+                    Rec claimed = _currentRec!;
+                    long data = buf.Offset;
+                    _rewindTo = -1;
+                    buf.SeekTo(at);
+                    if (await RecoverAsync(buf, at, true, async, ct).ConfigureAwait(false))
+                    {
+                        _knownTotal -= entry.Size;
+                        _currentRec = null;
+                        continue;
+                    }
+
+                    // Nothing else in there: a cut entry that claims too much, which the limit refuses.
+                    buf.SeekTo(data);
+                    _currentRec = claimed;
+                }
+
                 _dataStart = buf.Offset;
                 _rewindTo = buf.CanSeek ? _dataStart : -1;
+                await FindNextHeaderIfRereadTooMuchAsync(buf, async, ct).ConfigureAwait(false);
                 return entry;
             }
 
@@ -1435,6 +1468,7 @@ public sealed partial class ZipReader : ArchiveReader
         ZipEncryptionInfo info = CheckSupported(r.Name, r.Flags, r.Method, r.Extra, r.LocalOffset);
         CheckForwardStreamable(r);
         bool descriptor = (r.Flags & ZipFormat.FlagDescriptor) != 0;
+        _buf!.Fence = _nextHeader;
         ZipDecryptor? crypt = CreateDecryptor(info, r.Name, r.Crc, r.DosTime, descriptor);
         var stream = new ZipEntryStream(
             _buf!, false, (ZipMethod)info.ActualMethod, r.SizeKnown ? r.CompressedSize : -1, r.SizeKnown ? r.Size : -1, r.Crc, _options.VerifyChecksum && info.AesVersion != 2,

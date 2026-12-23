@@ -19,6 +19,10 @@ public sealed partial class ZipReader
     private long _dataStart;            // archive offset of the current entry's data (forward reading)
     private long _rewindTo = -1;        // where to look again if the bytes after the current entry are not a header; -1: nowhere
     private bool _entryFailed;
+    private long _reached = -1;         // where decoding of the entry before got to; -1: it was not decoded
+    private long _reread;               // bytes decoded that a later header turned out to lie in
+    private long _nextHeader = long.MaxValue; // where decoding of the current entry has to stop
+    private readonly HashSet<long> _extraLengthNoted = [];
     private Stream? _wrapper;
 
     /// <summary>
@@ -30,6 +34,13 @@ public sealed partial class ZipReader
 
     /// <summary>Gets a value indicating whether recovery has skipped or found anything damaged so far. See <see cref="Damage"/>.</summary>
     public bool IsRecovered => _damage.Count > 0;
+
+    // Going back after a failed entry means the next one may decode the same bytes again, and data can be made so that
+    // every entry decodes all that follows. Once that has happened over this much more than the archive's own length, each
+    // entry is decoded only as far as the next header.
+    private const int RereadAllowance = 128 * 1024;
+
+    internal long CompressedBytesConsumed => _meter.Compressed;
 
     private void AddDamage(ZipDamageKind kind, long offset, long length, string? name, string reason)
     {
@@ -105,7 +116,7 @@ public sealed partial class ZipReader
     }
 
     private void NoteEntryDamage(string name, long headerOffset, CompressionFormatException ex) =>
-        AddDamage(ex.IsTruncated ? ZipDamageKind.Truncated : ZipDamageKind.DamagedEntry, headerOffset, ex.Offset - headerOffset, name, ex.Message);
+        AddDamage(ex.IsTruncated && _nextHeader == long.MaxValue ? ZipDamageKind.Truncated : ZipDamageKind.DamagedEntry, headerOffset, ex.Offset - headerOffset, name, ex.Message);
 
     // After an entry failed: put the input where the entry should have ended, when its size says so.
     private async ValueTask MoveToDeclaredEndAsync(Rec cur, bool async, CancellationToken ct)
@@ -157,11 +168,37 @@ public sealed partial class ZipReader
             Charge(1);
         }
 
+        if (!await FindHeaderAsync(buf, async, ct).ConfigureAwait(false))
+        {
+            ReportSkippedToEnd(at, rewound, buf.Offset);
+            return false;
+        }
+
+        long found = buf.Offset;
+        if (rewound >= 0 && _reached > found)
+        {
+            _reread += _reached - found;
+        }
+
+        if (rewound >= 0 && found < at)
+        {
+            AddDamage(ZipDamageKind.SkippedBytes, rewound, found - rewound, null, "the data of the preceding entry ended before its declared size; resumed at the next local file header");
+        }
+        else
+        {
+            AddDamage(ZipDamageKind.SkippedBytes, at, found - at, null, "bytes that are not a local file header; resumed at the next one");
+        }
+
+        return true;
+    }
+
+    // Moves the input to the next position that looks like a local header. Returns false, at the end of the input, if there is none.
+    private async ValueTask<bool> FindHeaderAsync(ZipInputBuffer buf, bool async, CancellationToken ct)
+    {
         while (true)
         {
             if (buf.Available == 0 && !await buf.FillAsync(async, ct).ConfigureAwait(false))
             {
-                ReportSkippedToEnd(at, rewound, buf.Offset);
                 return false;
             }
 
@@ -177,7 +214,6 @@ public sealed partial class ZipReader
                     int rest = buf.Available;
                     buf.Consume(rest);
                     Charge(rest);
-                    ReportSkippedToEnd(at, rewound, buf.Offset);
                     return false;
                 }
 
@@ -186,24 +222,31 @@ public sealed partial class ZipReader
 
             buf.Consume(i);
             Charge(i);
-            if (await LooksLikeLocalHeaderAsync(buf, async, ct).ConfigureAwait(false))
+            if (await LooksLikeLocalHeaderAsync(buf, 0, async, ct).ConfigureAwait(false))
             {
-                long found = buf.Offset;
-                if (rewound >= 0 && found < at)
-                {
-                    AddDamage(ZipDamageKind.SkippedBytes, rewound, found - rewound, null, "the data of the preceding entry ended before its declared size; resumed at the next local file header");
-                }
-                else
-                {
-                    AddDamage(ZipDamageKind.SkippedBytes, at, found - at, null, "bytes that are not a local file header; resumed at the next one");
-                }
-
                 return true;
             }
 
             buf.Consume(1);
             Charge(1);
         }
+    }
+
+    // Called for each entry read forward: see RereadAllowance. Leaves the input where it was.
+    private async ValueTask FindNextHeaderIfRereadTooMuchAsync(ZipInputBuffer buf, bool async, CancellationToken ct)
+    {
+        if (!buf.CanSeek || _reread <= _stream.Length - _origin + RereadAllowance)
+        {
+            return;
+        }
+
+        long data = buf.Offset;
+        if (await FindHeaderAsync(buf, async, ct).ConfigureAwait(false))
+        {
+            _nextHeader = buf.Offset;
+        }
+
+        buf.SeekTo(data);
     }
 
     // Set by Archive while it extracts: nothing would tell the caller that a written file was never checked.
@@ -225,7 +268,7 @@ public sealed partial class ZipReader
     private void NoteExtraLength(string name, long headerOffset)
     {
         const string Reason = "the local header's extra field length is wrong; the data was located by where it has to end";
-        if (!_damage.Exists(d => d.Offset == headerOffset && d.Reason == Reason))
+        if (_extraLengthNoted.Add(headerOffset))
         {
             AddDamage(ZipDamageKind.DamagedEntry, headerOffset, 0, name, Reason);
         }
@@ -282,17 +325,54 @@ public sealed partial class ZipReader
         return null;
     }
 
-    // Decides whether the bytes at the input's position, which start with a local header signature, are a header. The
-    // fields are checked against what writers produce (APPNOTE 4.4), so that a signature that happens to occur inside
-    // compressed data is rejected. Nothing is consumed.
-    private async ValueTask<bool> LooksLikeLocalHeaderAsync(ZipInputBuffer buf, bool async, CancellationToken ct)
+    // A damaged name length can make a header's name reach over the header that follows. Returns how far from the input's
+    // position such a header starts inside the name, or 0. Nothing is consumed; the search ends at the first one found.
+    private async ValueTask<int> FindHeaderInNameAsync(ZipInputBuffer buf, bool async, CancellationToken ct)
     {
         if (!await buf.EnsureAsync(ZipFormat.LocalHeaderSize, async, ct).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
+        int nameEnd = ZipFormat.LocalHeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(buf.Span[26..]);
+        await buf.EnsureAsync(Math.Min(nameEnd + 3, ZipInputBuffer.Size), async, ct).ConfigureAwait(false);
+        int from = ZipFormat.LocalHeaderSize;
+        while (true)
+        {
+            // A signature that starts inside the name may end after it.
+            int end = Math.Min(nameEnd + 3, buf.Available);
+            int i = end > from ? buf.Span[from..end].IndexOf(s_localSignature) : -1;
+            if (i < 0)
+            {
+                return 0;
+            }
+
+            if (await LooksLikeLocalHeaderAsync(buf, from + i, async, ct).ConfigureAwait(false))
+            {
+                return from + i;
+            }
+
+            from += i + s_localSignature.Length;
+        }
+    }
+
+    // A header whose data would run past the end of the input cannot be a whole entry. If its size would also exceed
+    // MaxTotalSize, listing it would refuse the archive: when another header lies within what it claims, it is skipped.
+    private bool IsOverLimitAndCannotBeWhole(ZipInputBuffer buf, Rec r, long size) =>
+        buf.CanSeek && r.SizeKnown && r.CompressedSize > _stream.Length - _origin - buf.Offset
+        && size > Limits.MaxTotalSize - (_knownTotal - size) - _unknownTotal;
+
+    // Decides whether the bytes at `offset` from the input's position, which start with a local header signature, are a header. The
+    // fields are checked against what writers produce (APPNOTE 4.4), so that a signature that happens to occur inside
+    // compressed data is rejected. Nothing is consumed.
+    private async ValueTask<bool> LooksLikeLocalHeaderAsync(ZipInputBuffer buf, int offset, bool async, CancellationToken ct)
+    {
+        if (offset + ZipFormat.LocalHeaderSize > ZipInputBuffer.Size || !await buf.EnsureAsync(offset + ZipFormat.LocalHeaderSize, async, ct).ConfigureAwait(false))
         {
             return false;
         }
 
-        ReadOnlySpan<byte> h = buf.Span;
+        ReadOnlySpan<byte> h = buf.Span[offset..];
         ushort version = BinaryPrimitives.ReadUInt16LittleEndian(h[4..]);
         ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(h[6..]);
         ushort method = BinaryPrimitives.ReadUInt16LittleEndian(h[8..]);
@@ -322,12 +402,12 @@ public sealed partial class ZipReader
 
         int need = ZipFormat.LocalHeaderSize + nameLen + extraLen;
         Charge(nameLen + extraLen); // the checks below read this much; charging it bounds the total work on any input
-        if (need > ZipInputBuffer.Size || !await buf.EnsureAsync(need, async, ct).ConfigureAwait(false))
+        if (need > ZipInputBuffer.Size - offset || !await buf.EnsureAsync(offset + need, async, ct).ConfigureAwait(false))
         {
             return false;
         }
 
-        h = buf.Span;
+        h = buf.Span[offset..];
         ReadOnlySpan<byte> name = h.Slice(ZipFormat.LocalHeaderSize, nameLen);
         foreach (byte b in name)
         {

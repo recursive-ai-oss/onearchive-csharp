@@ -8,6 +8,8 @@ internal sealed class ExpansionMeter(ArchiveLimits limits, string format)
     private long _compressed;
     private long _produced;
 
+    public long Compressed => _compressed;
+
     public void AddCompressed(long n) => _compressed += n;
 
     public void AddProduced(long n)
