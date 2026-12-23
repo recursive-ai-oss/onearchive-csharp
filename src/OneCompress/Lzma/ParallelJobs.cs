@@ -150,6 +150,7 @@ internal sealed class ParallelJobs<TWorker>
     private readonly int _overlap;
     private Job? _filling;
     private ExceptionDispatchInfo? _failure;
+    private bool _reported;
     private int _index;
 
     /// <param name="jobSize">The bytes in every job but the last.</param>
@@ -170,6 +171,9 @@ internal sealed class ParallelJobs<TWorker>
     }
 
     public bool IsFaulted => Volatile.Read(ref _failure) is not null;
+
+    // True once the caller has been given the failure. Until then, closing a stream has to throw it.
+    public bool FailureReported => _reported;
 
     // How many job buffers were ever made, and how many jobs are running: the two things memory depends on.
     public int BuffersCreated { get; private set; }
@@ -264,6 +268,7 @@ internal sealed class ParallelJobs<TWorker>
 
         _stop.Requested = false;
         _failure = null;
+        _reported = false;
         _index = 0;
         _history.Clear();
     }
@@ -334,6 +339,7 @@ internal sealed class ParallelJobs<TWorker>
     {
         Interlocked.CompareExchange(ref _failure, ExceptionDispatchInfo.Capture(e), null);
         _stop.Requested = true;
+        JobFailures.Add(e);
     }
 
     private void Collect()
@@ -374,6 +380,7 @@ internal sealed class ParallelJobs<TWorker>
         if (Volatile.Read(ref _failure) is { } failure)
         {
             Join();
+            _reported = true;
             failure.Throw();
         }
     }

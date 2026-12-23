@@ -7,16 +7,12 @@ namespace RecursiveAI.OneCompress.Tests;
 /// <summary>Attacks on the threaded encoders: failures nobody saw, uneven job ends and random splits with flushes.</summary>
 public class ThreadedEncoderAttackTests
 {
-    private static void KnownDefect(string what) =>
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("ONEARCHIVE_KNOWN_DEFECTS") == "1", "known defect: " + what);
-
     // A job fails after the last write returned: closing the stream is the only place left to say so.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AJobThatFailsAfterTheLastWriteIsReportedWhenTheStreamCloses(bool async)
     {
-        KnownDefect("a job failure after the last write is swallowed and the stream is left truncated");
         var failure = new InvalidDataException("job failed on purpose");
         using var written = new ManualResetEventSlim();
         var options = new XzCompressionOptions
