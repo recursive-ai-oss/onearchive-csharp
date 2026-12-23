@@ -688,6 +688,7 @@ public class ArchiveTests
         File.WriteAllBytes(t.Combine("empty"), []);
         var time = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(t.Combine("empty"), time);
+        time = File.GetLastWriteTimeUtc(t.Combine("empty")); // Some file systems cannot hold such a time and store the nearest they can.
         Archive.Create(t.Combine("a.tar")).Add(t.Combine("empty")).Save();
         using var archive = Archive.Open(t.Combine("a.tar"));
         Assert.Equal(time, archive.Find("empty")!.ModifiedTime!.Value.UtcDateTime);
