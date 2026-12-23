@@ -654,4 +654,52 @@ public class ArchiveTests
 
         Assert.ThrowsAny<OperationCanceledException>(() => reader.OpenEntryStream(cancel.Token));
     }
+
+    [Theory]
+    [InlineData("itself")]
+    [InlineData("twice itself")]
+    [InlineData("its parent")]
+    [InlineData("each other")]
+    public void ALinkCycleEndsAtOnce(string shape)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("src/a"));
+        Directory.CreateDirectory(t.Combine("src/b"));
+        (string Link, string Target)[] links = shape switch
+        {
+            "itself" => [("src/a/l", ".")],
+            "twice itself" => [("src/a/l", "."), ("src/a/m", ".")],
+            "its parent" => [("src/a/l", "..")],
+            _ => [("src/a/l", Path.Combine("..", "b")), ("src/b/m", Path.Combine("..", "a"))],
+        };
+        foreach ((string link, string target) in links)
+        {
+            Directory.CreateSymbolicLink(t.Combine(link), target);
+        }
+
+        var builder = Archive.Create(new MemoryStream(), new ArchiveCreateOptions { FollowSymlinks = true });
+        Assert.Throws<InvalidOperationException>(() => builder.Add(t.Combine("src")));
+        Assert.InRange(builder.DirectoriesListed, 1, 3);
+    }
+
+    [Fact]
+    public void ADirectoryReachedByTwoLinksIsAddedUnderEach()
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("elsewhere/sub"));
+        File.WriteAllText(t.Combine("elsewhere/sub/f"), "body");
+        Directory.CreateDirectory(t.Combine("src"));
+        Directory.CreateSymbolicLink(t.Combine("src/one"), t.Combine("elsewhere"));
+        Directory.CreateSymbolicLink(t.Combine("src/two"), t.Combine("elsewhere"));
+        var output = new MemoryStream();
+        var builder = Archive.Create(output, new ArchiveCreateOptions { FollowSymlinks = true, LeaveOpen = true });
+        builder.Add(t.Combine("src")).Save();
+        Assert.Equal(5, builder.DirectoriesListed);
+        output.Position = 0;
+        using var archive = Archive.Open(output);
+        Assert.Equal(4, archive.Find("src/one/sub/f")!.Size);
+        Assert.Equal(4, archive.Find("src/two/sub/f")!.Size);
+    }
 }

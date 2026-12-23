@@ -36,6 +36,12 @@ public sealed class ArchiveBuilder
     private readonly string? _fullOutputPath;
     private bool _saved;
 
+    // Where the directories on the way down to the one being added really are, kept only when links are followed.
+    private readonly List<string> _above = [];
+
+    /// <summary>The number of directories listed so far, for tests of how much work following links does.</summary>
+    internal int DirectoriesListed { get; private set; }
+
     private readonly record struct Item(ArchiveEntry Entry, string? FilePath, byte[]? Bytes);
 
     internal ArchiveBuilder(string? path, Stream? stream, ArchiveCreateOptions options)
@@ -124,7 +130,8 @@ public sealed class ArchiveBuilder
     /// </param>
     /// <returns>This builder.</returns>
     /// <exception cref="FileNotFoundException">Nothing exists at <paramref name="path"/>.</exception>
-    /// <exception cref="InvalidOperationException">The archive was already saved, or directories nest deeper than 128 levels.</exception>
+    /// <exception cref="InvalidOperationException">The archive was already saved, directories nest deeper than 128 levels, or a followed
+    /// link leads back to a directory the walk is already inside.</exception>
     /// <exception cref="ArchiveUnsupportedException">A FIFO or a block device, or a character device inside a directory.</exception>
     /// <exception cref="IOException">A socket.</exception>
     public ArchiveBuilder Add(string path, string? entryName = null)
@@ -145,7 +152,8 @@ public sealed class ArchiveBuilder
             throw new ArgumentException("A file needs a non-empty entry name.", nameof(entryName));
         }
 
-        AddPath(full, name, 0);
+        _above.Clear();
+        AddPath(full, name, 0, _options.FollowSymlinks ? RealPath(Path.GetPathRoot(full)!, full) : null);
         return this;
     }
 
@@ -182,7 +190,26 @@ public sealed class ArchiveBuilder
         }
     }
 
-    private void AddPath(string full, string name, int depth)
+    private static string RealPath(string from, string path) =>
+        PathRules.FollowLinks(from, path, long.MaxValue, PathRules.MaxResolvedLength, null, out _, out _) ?? path;
+
+    // A link that leads to a directory containing one of those on the way here would be walked into again and again, and two
+    // such links side by side double the work at every level. Links to a directory elsewhere are walked each time.
+    private void ThrowIfCycle(string real)
+    {
+        // These file systems usually ignore case, and a link's target may spell a name differently.
+        StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        string prefix = Path.EndsInDirectorySeparator(real) ? real : real + Path.DirectorySeparatorChar;
+        foreach (string above in _above)
+        {
+            if (string.Equals(above, real, comparison) || above.StartsWith(prefix, comparison))
+            {
+                throw new InvalidOperationException($"The directory tree contains a symbolic link cycle: a link leads back to '{real}'.");
+            }
+        }
+    }
+
+    private void AddPath(string full, string name, int depth, string? real)
     {
         if (depth > MaxDirectoryDepth)
         {
@@ -234,6 +261,17 @@ public sealed class ArchiveBuilder
                 }, null, null));
             }
 
+            if (real is not null)
+            {
+                if (linkTarget is not null)
+                {
+                    ThrowIfCycle(real);
+                }
+
+                _above.Add(real);
+            }
+
+            DirectoriesListed++;
             string[] children = Directory.GetFileSystemEntries(full);
             string[] names = new string[children.Length];
             for (int i = 0; i < children.Length; i++)
@@ -244,7 +282,12 @@ public sealed class ArchiveBuilder
             Array.Sort(names, children, StringComparer.Ordinal);
             for (int i = 0; i < children.Length; i++)
             {
-                AddPath(children[i], name.Length == 0 ? names[i] : name + "/" + names[i], depth + 1);
+                AddPath(children[i], name.Length == 0 ? names[i] : name + "/" + names[i], depth + 1, real is null ? null : RealPath(real, names[i]));
+            }
+
+            if (real is not null)
+            {
+                _above.RemoveAt(_above.Count - 1);
             }
 
             return;
