@@ -19,7 +19,7 @@ format leaves to the decoder and the choices made, so another implementation can
 
 | Matter | Choice |
 |---|---|
-| Maximum window | `MaxWindowSize`, default 8 MiB. A larger declared window raises `CompressionLimitException` before any buffer is reserved. For single-segment frames the window is the content size. |
+| Maximum window | `MaxWindowSize`, default 8 MiB (archives opened through `RecursiveAI.OneArchive` pass their own limit, 128 MiB by default). A larger declared window raises `CompressionLimitException` before any buffer is reserved. For single-segment frames the window is the content size. |
 | Maximum output | `MaxOutputSize`, default 1 GiB, counted across frames since the last `Reset`. A frame whose declared content size exceeds what remains is refused up front; for other frames the count is checked as blocks are produced. |
 | Memory of a streaming decoder | The decoder keeps a window of up to `2 x window size` (the history plus one block), grown in steps as output appears, never reserved up front from the header. Frames above 1 GiB of window therefore need `Array.MaxLength / 2`; they raise a limit exception rather than a framework `OutOfMemoryException`. A caller that gives a buffer large enough for a whole frame whose size is declared bypasses the window entirely: the output buffer is the history. |
 | Declared size on one-shot calls | `Zstd.Decompress` allocates the declared size only when it is at most `1 MiB + 255 x input length`; otherwise it starts small and grows, so a tiny input cannot make it reserve the whole limit. |

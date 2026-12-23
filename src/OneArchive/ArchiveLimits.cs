@@ -23,8 +23,8 @@ public sealed class ArchiveLimits
     /// <summary>The default for <see cref="MaxExpansionRatio"/>: 1000.</summary>
     public const long DefaultMaxExpansionRatio = 1000;
 
-    /// <summary>The default for <see cref="MaxWindowSize"/>: 8 MiB.</summary>
-    public const long DefaultMaxWindowSize = 8L << 20;
+    /// <summary>The default for <see cref="MaxWindowSize"/>: 128 MiB.</summary>
+    public const long DefaultMaxWindowSize = 128L << 20;
 
     /// <summary>The default for <see cref="MaxPpmdMemorySize"/>: 256 MiB.</summary>
     public const long DefaultMaxPpmdMemorySize = 256L << 20;
@@ -80,8 +80,10 @@ public sealed class ArchiveLimits
     public long MaxExpansionRatio { get; init; } = DefaultMaxExpansionRatio;
 
     /// <summary>
-    /// Gets the largest decompression window a compressed archive may declare, which bounds the decoder's memory.
-    /// Default 8 MiB (every Zstandard level up to 19).
+    /// Gets the largest decompression window a compressed archive may declare, which bounds the decoder's memory: a decoder's window
+    /// grows with the data it has produced, up to what the stream declares, and is not reserved from the header.
+    /// Default 128 MiB (every Zstandard level, xz preset 9 and brotli window). 7z LZMA and LZMA2 folders are bounded by
+    /// <see cref="SevenZip.SevenZipReaderOptions.MaxDictionarySize"/> instead.
     /// </summary>
     public long MaxWindowSize { get; init; } = DefaultMaxWindowSize;
 
