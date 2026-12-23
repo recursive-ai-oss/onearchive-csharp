@@ -271,4 +271,18 @@ public class ChecksumTests
             Assert.Equal(System.IO.Hashing.XxHash64.HashToUInt64(d, s64), XxHash64.Compute(d, (ulong)s64));
         }
     }
+
+    [Fact]
+    public void CombineAcceptsTheLongestDocumentedLength()
+    {
+        const long Longest = 1L << 60;
+        const long Half = 1L << 59;
+
+        // Appending 2^60 bytes is appending 2^59 bytes twice; with a zero second checksum Combine only advances the first.
+        Assert.Equal(Crc32.Combine(Crc32.Combine(123u, 0u, Half), 0u, Half), Crc32.Combine(123u, 0u, Longest));
+        Assert.Equal(Crc32C.Combine(Crc32C.Combine(123u, 0u, Half), 0u, Half), Crc32C.Combine(123u, 0u, Longest));
+        Assert.Equal(Crc64.Combine(Crc64.Combine(123ul, 0ul, Half), 0ul, Half), Crc64.Combine(123ul, 0ul, Longest));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Crc32.Combine(1u, 2u, Longest + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Crc64.Combine(1ul, 2ul, Longest + 1));
+    }
 }

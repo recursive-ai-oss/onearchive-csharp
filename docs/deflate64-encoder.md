@@ -13,7 +13,8 @@ Normative notes for `Deflate64Encoder`: what a later port must do to reproduce t
 - Match finders, by level (below):
   - Levels 1 to 4: a hash chain keyed by the first three bytes (multiplicative hash `(b0 | b1<<8 | b2<<16) * 2654435761 >> 16`,
     a 65536-entry head table, one `ushort` distance link per window position). A chain walk ends at distance 65535, at a
-    zero link, or after the level's chain count. After a match, only the last 64 of its positions are entered into the finder.
+    zero link, or after the level's chain count. After a match, only its last `max(64, distance)`
+    positions are entered into the finder.
   - Levels 5 to 9: the binary-tree finder of the Deflate encoder (`DeflateBinaryTreeMatchFinder`) over a 64 KiB window: trees
     keyed by a 16-bit hash of 4 bytes, plus a table of the latest position for each 16-bit hash of 3 bytes. A search reports,
     for every length from 3 up, the nearest distance that reaches it. Positions inside a taken long match are all entered.

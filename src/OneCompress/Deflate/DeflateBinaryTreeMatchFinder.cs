@@ -93,7 +93,7 @@ public sealed class DeflateBinaryTreeMatchFinder
             throw new ArgumentOutOfRangeException(nameof(position));
         }
 
-        Search(data, position, Math.Min(DeflateTables.MaxMatchLength, data.Length - position), depth, niceLength, oldestPosition, null, null);
+        Search(data, position, Math.Min(DeflateTables.MaxMatchLength, data.Length - position), depth, Math.Min(niceLength, DeflateTables.MaxMatchLength), oldestPosition, null, null);
     }
 
     /// <summary>Reports the matches at a position, then adds the position.</summary>
@@ -125,11 +125,21 @@ public sealed class DeflateBinaryTreeMatchFinder
         ArgumentOutOfRangeException.ThrowIfLessThan(maxLength, 4);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxLength, DeflateTables.MaxMatchLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxLength, data.Length - position);
-        return Search(data, position, maxLength, depth, niceLength, oldestPosition, lengths, distances);
+        niceLength = Math.Min(niceLength, DeflateTables.MaxMatchLength);
+        int walkLength = Math.Min(data.Length - position, niceLength);
+        return Search(data, position, maxLength, depth, niceLength, oldestPosition, lengths, distances, walkLength, complete: true);
     }
 
-    internal int Search(ReadOnlySpan<byte> data, int position, int maxLength, int depth, int niceLength, int oldestPosition, int[]? lengths, int[]? distances)
+    // The encoders call this with the defaults. FindMatches differs in two ways: walkLength lets the tree compare past a short
+    // maxLength, so that the position is still added, and complete also reports what the walk cannot reach.
+    internal int Search(ReadOnlySpan<byte> data, int position, int maxLength, int depth, int niceLength, int oldestPosition, int[]? lengths, int[]? distances, int walkLength = 0, bool complete = false)
     {
+        int reportLimit = Math.Min(maxLength, niceLength);
+        if (walkLength == 0)
+        {
+            walkLength = reportLimit;
+        }
+
         uint value = DeflateEncRaw.Read32(data, position);
         int hash = (int)((value * 2654435761u) >> _shift);
         int shortHash = (int)(((value & 0xFFFFFF) * 2654435761u) >> _shortShift);
@@ -137,7 +147,7 @@ public sealed class DeflateBinaryTreeMatchFinder
         // never inserted. Bytes that agree up to a cut that is not the nice length would be treated as equal for ever, but they
         // may differ once more input arrives (after a flush), and the tree's ordering and the lengths it carries over between
         // nodes would then be wrong: a match could be reported that is not there.
-        bool insert = maxLength >= niceLength;
+        bool insert = Math.Max(maxLength, walkLength) >= niceLength;
         int current = DeflateEncRaw.Get(_head, hash);
         int shortCandidate = DeflateEncRaw.Get(_shortHead, shortHash);
         if (insert)
@@ -150,21 +160,36 @@ public sealed class DeflateBinaryTreeMatchFinder
         int limit = Math.Max(Math.Max(oldestPosition, 0), position - _windowSize + 1);
         int count = 0;
         int best = 2;
+        if (complete && lengths is not null && data.Length - position < niceLength)
+        {
+            // Positions this close to the end of the data are not added to the tree. They are the nearest ones: compare each.
+            int first = Math.Max(limit, data.Length - niceLength + 1);
+            for (int candidate = position - 1; candidate >= first && best < reportLimit; candidate--)
+            {
+                int length = DeflateEncRaw.MatchLength(data, candidate, position, reportLimit);
+                if (length > best)
+                {
+                    best = length;
+                    lengths[count] = length;
+                    distances![count++] = position - candidate;
+                }
+            }
+        }
+
         if (lengths is not null && shortCandidate >= limit)
         {
             int length = DeflateEncRaw.MatchLength(data, shortCandidate, position, maxLength);
-            if (length >= DeflateTables.MinMatchLength)
+            if (length > best)
             {
                 best = length;
-                lengths[0] = length;
-                distances![0] = position - shortCandidate;
-                count = 1;
+                lengths[count] = length;
+                distances![count++] = position - shortCandidate;
             }
         }
 
         // Every comparison stops at the nice length, so strings that agree that far count as equal and the tree stays consistently
         // ordered; a caller that wants the full length of a match this long extends it itself.
-        int cap = Math.Min(maxLength, niceLength);
+        int cap = walkLength;
         int leftSlot = 2 * (position & _windowMask);
         int rightSlot = leftSlot + 1;
         int leftLength = 0;
@@ -173,6 +198,18 @@ public sealed class DeflateBinaryTreeMatchFinder
         {
             if (current < limit || depth-- <= 0)
             {
+                // A node exactly one window back shares this position's slot, so the walk cannot go through it; its bytes can
+                // still be compared, and nothing older lies below it.
+                if (complete && lengths is not null && current == position - _windowSize && current >= Math.Max(oldestPosition, 0))
+                {
+                    int farthest = DeflateEncRaw.MatchLength(data, current, position, reportLimit);
+                    if (farthest > best)
+                    {
+                        lengths[count] = farthest;
+                        distances![count++] = _windowSize;
+                    }
+                }
+
                 if (insert)
                 {
                     DeflateEncRaw.Set(_sons, leftSlot, Null);
@@ -185,10 +222,11 @@ public sealed class DeflateBinaryTreeMatchFinder
             int length = Math.Min(leftLength, rightLength);
             length += DeflateEncRaw.MatchLength(data, current + length, position + length, cap - length);
             int node = 2 * (current & _windowMask);
-            if (length > best && lengths is not null)
+            int reported = Math.Min(length, reportLimit);
+            if (reported > best && lengths is not null)
             {
-                best = length;
-                lengths[count] = length;
+                best = reported;
+                lengths[count] = reported;
                 distances![count++] = position - current;
             }
 

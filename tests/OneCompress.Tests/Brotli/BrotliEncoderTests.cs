@@ -426,4 +426,18 @@ public class BrotliEncoderTests
         Assert.True(p.ExitCode == 0, $"{label}: brotli -d failed: {err}");
         Assert.True(original.AsSpan().SequenceEqual(stdout.ToArray()), label + ": the tool's output differs");
     }
+
+    [Fact]
+    public void PendingBytesCountsTheBytesStillInTheAccumulator()
+    {
+        var writer = new BrotliBitWriter();
+        for (int i = 0; i < 33; i++)
+        {
+            writer.Write((uint)i, 16);
+        }
+
+        Assert.Equal(66, writer.PendingBytes);
+        byte[] drained = new byte[writer.PendingBytes];
+        Assert.Equal(66, writer.Drain(drained));
+    }
 }

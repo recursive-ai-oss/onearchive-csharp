@@ -301,4 +301,15 @@ public class Deflate64StreamTests
         using var writer = new Deflate64Stream(new MemoryStream(), (Deflate64Options?)null);
         Assert.Throws<NotSupportedException>(() => writer.Read(new byte[1], 0, 1));
     }
+
+    [Fact]
+    public void ALongPeriodIsFoundAgainAfterTheFirstCopyLeavesTheWindow()
+    {
+        byte[] block = new byte[60000];
+        new Random(6).NextBytes(block);
+        byte[] data = [.. block, .. block, .. block];
+        byte[] compressed = RecursiveAI.OneCompress.Deflate64.Deflate64.Compress(data, new Deflate64Options { Level = 1 });
+        Assert.InRange(compressed.Length, block.Length, 62000);
+        Assert.Equal(data, RecursiveAI.OneCompress.Deflate64.Deflate64.Decompress(compressed));
+    }
 }

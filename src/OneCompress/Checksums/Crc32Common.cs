@@ -37,7 +37,7 @@ internal static class Crc32Common
 
     /// <summary>Builds the (low, high) constant pair for a fold of <paramref name="bits"/> bits; see <see cref="CrcFold"/>.</summary>
     public static Vector128<ulong> FoldConstants(uint reflectedPoly, int bits) =>
-        Vector128.Create((ulong)XPow(reflectedPoly, bits + 31), XPow(reflectedPoly, bits - 33));
+        Vector128.Create((ulong)XPow(reflectedPoly, (ulong)(bits + 31)), XPow(reflectedPoly, (ulong)(bits - 33)));
 
     /// <summary>Builds every fold constant pair the folding kernel uses.</summary>
     public static FoldKeys Keys(uint reflectedPoly) => new(
@@ -186,7 +186,7 @@ internal static class Crc32Common
     }
 
     /// <summary>Returns x^n modulo the polynomial.</summary>
-    public static uint XPow(uint reflectedPoly, long n)
+    public static uint XPow(uint reflectedPoly, ulong n)
     {
         uint r = 0x80000000;
         uint b = 0x40000000;
@@ -211,7 +211,7 @@ internal static class Crc32Common
     public static uint Combine(uint reflectedPoly, uint crcA, uint crcB, long lengthB)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(lengthB);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(lengthB, long.MaxValue / 8);
-        return Multiply(crcA, XPow(reflectedPoly, lengthB * 8), reflectedPoly) ^ crcB;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lengthB, 1L << 60);
+        return Multiply(crcA, XPow(reflectedPoly, (ulong)lengthB * 8), reflectedPoly) ^ crcB;
     }
 }

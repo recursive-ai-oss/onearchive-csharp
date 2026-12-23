@@ -263,6 +263,8 @@ literals are never cut.
 - The dictionary ID is written when the dictionary has one and `WriteDictionaryId` is true, in the fewest of 1, 2, 4 bytes.
 - The checksum (`Checksum`, default false) is the low 32 bits of XXH64 of the content.
 - Empty input: header plus one empty raw last block.
+- One `ZstdEncoder` writes frame after frame: once a frame is complete and written, the next call that has input or ends a frame
+  starts a new one, so an empty final call writes an empty frame.
 - Blocks are cut every 128 KiB of input. A one-shot call and a stream with the same content size make the same bytes however the
   input is split across calls; `Flush` ends a block early (and so changes the bytes). A stream without a content size uses the
   largest class and writes no content size, whether or not its first call happened to carry the whole input.

@@ -391,4 +391,83 @@ public class DeflateEncoderTests
         encoder.Reset();
         Assert.Equal(OperationStatus.NeedMoreData, encoder.Compress(new byte[] { 1 }, buffer, out _, out _, DeflateFlush.None));
     }
+
+    [Theory]
+    [InlineData(10, 3000)]
+    [InlineData(258, 400)]
+    public void TheBinaryTreeFinderReportsTheLongestMatchForAShortMaximumAndNearTheEnd(int maxLength, int size)
+    {
+        var random = new Random(5);
+        byte[] data = new byte[size];
+        for (int i = 0; i < size; i++)
+        {
+            data[i] = (byte)('a' + random.Next(3));
+        }
+
+        var finder = new DeflateBinaryTreeMatchFinder();
+        int[] lengths = new int[DeflateBinaryTreeMatchFinder.MaxMatches];
+        int[] distances = new int[DeflateBinaryTreeMatchFinder.MaxMatches];
+        for (int position = 0; position + 4 <= size; position++)
+        {
+            int limit = Math.Min(maxLength, size - position);
+            int count = finder.FindMatches(data, position, limit, int.MaxValue, 258, 0, lengths, distances);
+            int longest = 0;
+            for (int back = 1; back <= position; back++)
+            {
+                int n = 0;
+                while (n < limit && data[position - back + n] == data[position + n])
+                {
+                    n++;
+                }
+
+                longest = Math.Max(longest, n);
+            }
+
+            if (longest >= 4)
+            {
+                Assert.True(count > 0 && lengths[count - 1] == longest, $"position {position}: {longest} expected");
+            }
+        }
+    }
+
+    [Fact]
+    public void TheBinaryTreeFinderReportsAMatchOneWholeWindowBack()
+    {
+        byte[] data = new byte[32768 + 200];
+        new Random(9).NextBytes(data);
+        data.AsSpan(0, 100).CopyTo(data.AsSpan(32768));
+        var finder = new DeflateBinaryTreeMatchFinder();
+        int[] lengths = new int[DeflateBinaryTreeMatchFinder.MaxMatches];
+        int[] distances = new int[DeflateBinaryTreeMatchFinder.MaxMatches];
+        for (int position = 0; position < 32768; position++)
+        {
+            finder.Insert(data, position, 1000, 258, 0);
+        }
+
+        int count = finder.FindMatches(data, 32768, 200, 1000, 258, 0, lengths, distances);
+        Assert.True(count > 0);
+        Assert.InRange(lengths[count - 1], 100, 102);
+        Assert.Equal(32768, distances[count - 1]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void RepeatsOfAStretchWithoutMatchesAreFound(int level)
+    {
+        // 30,000 random bytes over and over: the first copy is one long dry spell, and every later one can come from it.
+        byte[] block = new byte[30000];
+        new Random(4).NextBytes(block);
+        byte[] data = new byte[200000];
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = block[i % block.Length];
+        }
+
+        byte[] compressed = RecursiveAI.OneCompress.Deflate.Deflate.Compress(data, new DeflateOptions { Level = level });
+        Assert.InRange(compressed.Length, block.Length, 35000);
+        Assert.Equal(data, RecursiveAI.OneCompress.Deflate.Deflate.Decompress(compressed));
+    }
 }

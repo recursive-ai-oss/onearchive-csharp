@@ -65,7 +65,8 @@ the mapping is by number.
   per position, and at these levels the 3-byte matches it finds are few and mostly too far to pay).
 - Dry spells (levels 1 to 7): the parser counts the positions it searched in a row without finding a match (a match resets the
   count; bytes it steps over are not counted). Once the count exceeds 16, each further failed search is followed by
-  `(count - 16) / 8` bytes emitted as literals without searching or entering them in the finder (never past the end of the run being
+  `(count - 16) / 8` bytes emitted as literals without searching them; of these, the first and every fourth after it are still
+  entered in the finder, so that a later copy of such a stretch is found (never past the end of the run being
   parsed, and never past the point where the sequence buffer must be checked), so data that does not compress costs little time.
   The count restarts for every call of the parser, as the other parser state does.
 - Lazy (4 to 9): after finding a match shorter than `MaxLazy`, look at the next position. Matches are compared by a score,
@@ -81,6 +82,9 @@ the mapping is by number.
 - A position with fewer than `Nice` bytes of input after it is searched but not inserted into the binary tree: its comparisons are cut
   short by the end of the data, bytes that agree up to the cut would be treated as equal for ever, and a flush followed by more
   input could then make the tree report matches that are not there. (The hash chain finder has no ordering to break and inserts them.)
+- The public `DeflateBinaryTreeMatchFinder.FindMatches` also reports what the walk cannot reach: positions too near the end of the
+  data to be in the tree are compared one by one, a candidate exactly one window back is compared where the walk would end, and a
+  `maxLength` below the nice length limits only what is reported. The encoders do not use these, so they do not affect their output.
 - The optimal parser closes a block when the sequence buffer is within one run (16384 entries) of its nominal capacity of 65536
   entries, whatever size the buffer really has, so a one-call encoder (whose buffers are sized to the input) and a streaming one
   agree.

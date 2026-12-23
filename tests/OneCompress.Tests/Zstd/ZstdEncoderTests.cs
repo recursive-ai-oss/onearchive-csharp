@@ -525,4 +525,52 @@ public class ZstdEncoderTests
 
         return result.ToArray();
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1 << 20)]
+    public void AnEmptyFrameAfterAnotherFrameIsWritten(int jobSize)
+    {
+        var encoder = new ZstdEncoder(new ZstdCompressionOptions { JobSize = jobSize });
+        var all = new List<byte>();
+        byte[] buffer = new byte[4096];
+        foreach (int length in new[] { 1000, 0, 500 })
+        {
+            Assert.Equal(OperationStatus.Done, encoder.Compress(new byte[length], buffer, out _, out int written, isFinalBlock: true));
+            Assert.NotEqual(0, written);
+            all.AddRange(buffer.AsSpan(0, written));
+        }
+
+        byte[] empty = Zstd.Zstd.Compress([], new ZstdCompressionOptions { JobSize = jobSize });
+        var fresh = new ZstdEncoder(new ZstdCompressionOptions { JobSize = jobSize });
+        fresh.Compress(new byte[1000], buffer, out _, out int first, isFinalBlock: true);
+        Assert.Equal(empty.Length, all.Skip(first).Take(empty.Length).Count());
+        Assert.Equal(1500, Zstd.Zstd.Decompress(all.ToArray()).Length);
+    }
+
+    [Fact]
+    public void CollectingTheRestOfAFrameDoesNotStartAnother()
+    {
+        var encoder = new ZstdEncoder();
+        byte[] one = new byte[1];
+        int total = 0;
+        var all = new List<byte>();
+        byte[] data = new byte[100];
+        OperationStatus status = encoder.Compress(data, one, out int consumed, out int written, isFinalBlock: true);
+        int taken = consumed;
+        total += written;
+        all.AddRange(one.AsSpan(0, written));
+        while (status == OperationStatus.DestinationTooSmall)
+        {
+            status = encoder.Compress(data.AsSpan(taken), one, out consumed, out written, isFinalBlock: true);
+            taken += consumed;
+            total += written;
+            all.AddRange(one.AsSpan(0, written));
+        }
+
+        // One frame: a second magic number would mean another was started while the first was being collected.
+        Assert.Equal(total, all.Count);
+        Assert.Equal(-1, all.ToArray().AsSpan(4).IndexOf((ReadOnlySpan<byte>)[0x28, 0xB5, 0x2F, 0xFD]));
+        Assert.Equal(100, Zstd.Zstd.Decompress(all.ToArray()).Length);
+    }
 }

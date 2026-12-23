@@ -20,7 +20,7 @@ public sealed partial class BrotliBitWriter
     private int _accumulatorBits;
 
     /// <summary>Gets the number of complete bytes waiting to be taken out.</summary>
-    public int PendingBytes => _length - _read;
+    public int PendingBytes => _length - _read + (_accumulatorBits >> 3);
 
     /// <summary>Gets the total number of bits written since the last <see cref="Reset"/>, including those already drained.</summary>
     public long BitsWritten { get; private set; }

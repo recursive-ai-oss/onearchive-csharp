@@ -590,4 +590,23 @@ public class Lz4EncoderTests
         Assert.Equal(whole, pieces.ToArray());
         Assert.Equal(data, Lz4Api.Decompress(whole, new Lz4DecompressionOptions { Dictionary = dictionary }));
     }
+
+    [Fact]
+    public void AnEmptyFrameAfterAnotherFrameIsWritten()
+    {
+        var encoder = new Lz4Encoder();
+        var all = new List<byte>();
+        byte[] buffer = new byte[1 << 17];
+        var sizes = new List<int>();
+        foreach (int length in new[] { 1000, 0, 500 })
+        {
+            Assert.Equal(OperationStatus.Done, encoder.Compress(new byte[length], buffer, out _, out int written, isFinalBlock: true));
+            sizes.Add(written);
+            all.AddRange(buffer.AsSpan(0, written));
+        }
+
+        new Lz4Encoder().Compress([], buffer, out _, out int fresh, isFinalBlock: true);
+        Assert.Equal(fresh, sizes[1]);
+        Assert.Equal(1500, Lz4Api.Decompress(all.ToArray()).Length);
+    }
 }

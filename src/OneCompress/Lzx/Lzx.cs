@@ -22,6 +22,7 @@ public static class Lzx
     {
         ArgumentOutOfRangeException.ThrowIfNegative(uncompressedSize);
         options ??= LzxDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
         if (uncompressedSize > options.MaxOutputSize)
         {
             throw new CompressionLimitException(LzxDecoder.FormatName, nameof(LzxDecompressionOptions.MaxOutputSize), options.MaxOutputSize, uncompressedSize);

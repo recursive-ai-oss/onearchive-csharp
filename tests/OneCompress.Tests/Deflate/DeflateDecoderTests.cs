@@ -372,4 +372,19 @@ public class DeflateDecoderTests
         await using var stream = new DeflateCodecStream(new MemoryStream(DeflateTestData.BclCompress(DeflateFormat.GZip, [1, 2, 3], CompressionLevel.Optimal)), DeflateFormat.GZip);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await stream.ReadExactlyAsync(new byte[1], cts.Token));
     }
+
+    [Fact]
+    public void RefillNearTheEndKeepsEveryBit()
+    {
+        byte[] data = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        var reader = new DeflateBitReader(data);
+        for (int i = 0; i < data.Length * 8; i++)
+        {
+            reader.Refill();
+            Assert.InRange(reader.BitCount, 1, 63);
+            reader.TrimBuffer();
+            Assert.Equal((uint)((data[i / 8] >> (i % 8)) & 1), reader.PeekBits(1));
+            reader.DropBits(1);
+        }
+    }
 }

@@ -293,4 +293,14 @@ public class ZstdTrainingTests
         p.WaitForExit();
         Assert.True(p.ExitCode == 0, $"{tool} {args}: {err}");
     }
+
+    [Fact]
+    public void AWholeDictionaryKeepsAReservedIdItAlreadyHas()
+    {
+        List<ReadOnlyMemory<byte>> samples = Samples(300);
+        byte[] dictionary = ZstdDictionaryBuilder.Build(samples[0].Span.ToArray().Concat(samples[1].ToArray()).ToArray(), samples);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dictionary.AsSpan(4), 4242);
+        byte[] rebuilt = ZstdDictionaryBuilder.Build(dictionary, samples);
+        Assert.Equal(4242u, ZstdDictionary.Parse(rebuilt).Id);
+    }
 }

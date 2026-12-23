@@ -37,6 +37,14 @@ public static class ZstdDictionaryBuilder
     public static byte[] Build(ReadOnlySpan<byte> content, IReadOnlyList<ReadOnlyMemory<byte>> samples, uint dictionaryId = 0)
     {
         ArgumentNullException.ThrowIfNull(samples);
+
+        // RFC 8878 §5: IDs up to 32767 and from 2^31 up are reserved. The check is for the caller's choice; the ID that a whole
+        // dictionary already has is kept, so that data naming it still finds it.
+        if (dictionaryId != 0 && (dictionaryId < 32768 || dictionaryId >= 0x80000000u))
+        {
+            throw new ArgumentException("Dictionary IDs from 1 to 32767 and from 2^31 up are reserved by the format.", nameof(dictionaryId));
+        }
+
         if (content.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(content) == ZstdFormat.DictionaryMagic)
         {
             ZstdDictionary parsed = ZstdDictionary.Parse(content);
@@ -51,12 +59,6 @@ public static class ZstdDictionaryBuilder
         if (content.Length < 8)
         {
             throw new ArgumentException("Dictionary content must be at least 8 bytes.", nameof(content));
-        }
-
-        if (dictionaryId != 0 && (dictionaryId < 32768 || dictionaryId >= 0x80000000u))
-        {
-            // RFC 8878 §5: IDs up to 32767 and from 2^31 up are reserved.
-            throw new ArgumentException("Dictionary IDs from 1 to 32767 and from 2^31 up are reserved by the format.", nameof(dictionaryId));
         }
 
         var stats = new Statistics();

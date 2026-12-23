@@ -65,4 +65,27 @@ public class PpmdRoundTripTests
             }
         }
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public void OutputOfExactlyTheLimitIsAcceptedWhenTheSizeIsNotGiven(int length)
+    {
+        byte[] data = new byte[length];
+        for (int i = 0; i < length; i++)
+        {
+            data[i] = (byte)(i * 7);
+        }
+
+        byte[] h = PpmdH.Compress(data, new PpmdHOptions { WriteEndMarker = true });
+        byte[] i8 = PpmdI.Compress(data);
+        Assert.Equal(data, PpmdH.Decompress(h, new PpmdHDecompressionOptions { MaxOutputSize = length }));
+        Assert.Equal(data, PpmdI.Decompress(i8, new PpmdIDecompressionOptions { MaxOutputSize = length }));
+        if (length > 0)
+        {
+            Assert.Throws<CompressionLimitException>(() => PpmdH.Decompress(h, new PpmdHDecompressionOptions { MaxOutputSize = length - 1 }));
+            Assert.Throws<CompressionLimitException>(() => PpmdI.Decompress(i8, new PpmdIDecompressionOptions { MaxOutputSize = length - 1 }));
+        }
+    }
 }

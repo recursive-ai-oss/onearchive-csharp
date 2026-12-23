@@ -14,6 +14,8 @@ format leaves to the decoder and the choices made, so another implementation can
 - Window descriptors and single-segment frames; the content size field in all four widths; the dictionary ID field; the
   content checksum (low 32 bits of XXH64, seed 0), verified unless `VerifyChecksum` is false.
 - Dictionaries in the Zstandard dictionary format (entropy tables and repeat offsets, content) and raw-content dictionaries.
+  A formatted dictionary with `Dictionary_ID` 0, which RFC 8878 section 5 does not allow, is accepted, as the zstd tool
+  accepts it: frames written with it name no dictionary, so a decoder cannot check that it has the right one.
 
 ## Choices the format leaves open
 

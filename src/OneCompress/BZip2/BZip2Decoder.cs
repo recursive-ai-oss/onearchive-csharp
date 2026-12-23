@@ -108,6 +108,7 @@ public sealed partial class BZip2Decoder
     public BZip2Decoder(BZip2DecompressionOptions? options = null)
     {
         options ??= BZip2DecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
         _maxOutput = options.MaxOutputSize;
         _verify = options.VerifyChecksum;
     }

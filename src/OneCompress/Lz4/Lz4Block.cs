@@ -134,6 +134,7 @@ public static class Lz4Block
     public static byte[] Decompress(ReadOnlySpan<byte> source, Lz4BlockOptions? options = null)
     {
         options ??= Lz4BlockOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
         int history = options.Dictionary?.Length ?? 0;
         long size = Lz4BlockDecoder.GetDecompressedSize(source, history);
         if (size > options.MaxOutputSize)
