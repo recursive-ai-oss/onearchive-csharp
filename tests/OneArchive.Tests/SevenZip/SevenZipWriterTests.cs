@@ -67,6 +67,40 @@ public class SevenZipWriterTests
         Assert.Equal(["caf\u00e9", "caf\u00e9", "t"], r.Items.Select(e => e.LinkTarget));
     }
 
+    [Theory]
+    // Kind, mode, attributes given, attributes written.
+    [InlineData(ArchiveEntryKind.File, null, 0x23u, 0x23u)]
+    [InlineData(ArchiveEntryKind.File, null, 0x81A48021u, 0x81A48021u)]
+    [InlineData(ArchiveEntryKind.File, null, 0x01A48020u, 0x01A48020u)] // no type bits: nothing to contradict
+    [InlineData(ArchiveEntryKind.File, 0x180, 0x81A48021u, 0x81808021u)] // Mode wins over the permission bits
+    [InlineData(ArchiveEntryKind.File, 0x1A4, 0x02u, 0x81A48002u)]
+    [InlineData(ArchiveEntryKind.File, null, 0x10u, 0x00u)] // a file is not marked as a directory
+    [InlineData(ArchiveEntryKind.File, null, 0xA1FF8020u, 0x81FF8020u)] // or as a link
+    [InlineData(ArchiveEntryKind.Directory, null, 0x02u, 0x12u)]
+    [InlineData(ArchiveEntryKind.Directory, null, 0x81ED8010u, 0x41ED8010u)]
+    [InlineData(ArchiveEntryKind.Symlink, null, 0x02u, 0xA1FF8002u)]
+    [InlineData(ArchiveEntryKind.Symlink, null, 0x81A48030u, 0xA1A48020u)]
+    public void AttributesAreWrittenAndAgreeWithTheKind(ArchiveEntryKind kind, int? mode, uint given, uint written)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new SevenZipWriter(ms, leaveOpen: true))
+        {
+            w.WriteEntry(new SevenZipEntry
+            {
+                Name = "e",
+                Kind = kind,
+                Mode = (UnixFileMode?)mode,
+                LinkTarget = kind == ArchiveEntryKind.Symlink ? "t" : null,
+                Attributes = given,
+            });
+        }
+
+        using var r = new SevenZipReader(new MemoryStream(ms.ToArray()));
+        SevenZipEntry e = Assert.Single(r.Items);
+        Assert.Equal(written, e.Attributes);
+        Assert.Equal(kind, e.Kind);
+    }
+
     [Fact]
     public void CreationTimeIsWritten()
     {
