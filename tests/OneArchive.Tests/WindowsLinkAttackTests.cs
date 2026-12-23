@@ -154,6 +154,63 @@ public class WindowsLinkAttackTests
         }
     }
 
+    [Theory]
+    [InlineData(ExistingFilePolicy.Fail)]
+    [InlineData(ExistingFilePolicy.Skip)]
+    [InlineData(ExistingFilePolicy.Overwrite)]
+    public void ANameAndItsDottedSpellingAreOneDestination(ExistingFilePolicy existing)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        using var t = new TempDir();
+        string target = t.Combine("out");
+        byte[] tar = new RawTar().Entry("a", data: "first"u8.ToArray()).Entry("a.", data: "second"u8.ToArray()).End();
+        var options = new ArchiveExtractOptions { Existing = existing };
+
+        if (existing == ExistingFilePolicy.Fail)
+        {
+            var e = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), target, options));
+            Assert.Equal("existing-file", e.Rule);
+        }
+        else
+        {
+            ArchiveExtractResult result = Archive.Extract(new MemoryStream(tar), target, options);
+            Assert.Equal(existing == ExistingFilePolicy.Skip ? 1 : 0, result.EntriesSkipped);
+        }
+
+        Assert.Equal(["a"], Names(target));
+        Assert.Equal(existing == ExistingFilePolicy.Overwrite ? "second" : "first", File.ReadAllText(Path.Combine(target, "a")));
+    }
+
+    [Fact]
+    public void AHardLinkTargetOfOnlyDotsIsRefusedUnlessHardLinksAreSkipped()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("f", data: "f"u8.ToArray()).Entry("h", '1', link: "dir/...").End();
+
+        var e = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("refused")));
+        Assert.Equal("hardlink-target", e.Rule);
+        Assert.Contains("dots and spaces", e.Message, StringComparison.Ordinal);
+
+        ArchiveExtractResult result = Archive.Extract(new MemoryStream(tar), t.Combine("skipped"), new() { HardLinks = LinkPolicy.Skip });
+        Assert.Equal(1, result.EntriesSkipped);
+        Assert.Equal(["f"], Names(t.Combine("skipped")));
+    }
+
+    [Fact]
+    public void ASanitizedNameLosesItsTrailingDotsToo()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        using var t = new TempDir();
+        string target = t.Combine("out");
+        byte[] tar = new RawTar().Entry("/../dir./f.txt. ", data: "f"u8.ToArray()).End();
+
+        Archive.Extract(new MemoryStream(tar), target, new() { UnsafePaths = UnsafePathHandling.Sanitize });
+
+        Assert.Equal(["dir"], Names(target));
+        Assert.Equal(["f.txt"], Names(Path.Combine(target, "dir")));
+    }
+
     // The names as the directory lists them, not as a path would be read.
     private static string[] Names(string directory) =>
         [.. Directory.GetFileSystemEntries(directory).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
