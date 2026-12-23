@@ -440,9 +440,24 @@ internal sealed class CancellableEntryStream(Stream inner, CancellationGate? gat
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        // The token given to the open call applies to asynchronous reads too, beside the read's own.
+        // The token given to the open call applies to asynchronous reads too, beside the read's own. A format reader that only
+        // reads synchronously may first have a long way to decode, so the source has to see that token here as well.
         token.ThrowIfCancellationRequested();
-        return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        if (gate is null)
+        {
+            return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
+        CancellationToken previous = gate.Token;
+        gate.Token = token;
+        try
+        {
+            return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Token = previous;
+        }
     }
 
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>

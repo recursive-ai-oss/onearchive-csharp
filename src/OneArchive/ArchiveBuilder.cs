@@ -320,9 +320,10 @@ public sealed class ArchiveBuilder
         }
 
         // A socket has no tar type: the writer refuses it with an IOException, which is left to the caller.
+        // Pax holds any time and id; the older formats refuse a time before 1970 and large ids.
         System.Formats.Tar.TarEntryType type;
         var header = new MemoryStream();
-        using (var writer = new System.Formats.Tar.TarWriter(header, System.Formats.Tar.TarEntryFormat.Ustar, leaveOpen: true))
+        using (var writer = new System.Formats.Tar.TarWriter(header, System.Formats.Tar.TarEntryFormat.Pax, leaveOpen: true))
         {
             writer.WriteEntry(path, "probe");
         }
