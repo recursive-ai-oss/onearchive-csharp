@@ -235,12 +235,8 @@ public sealed class BZip2Stream : Stream
                 return written;
             }
 
-            _inputEnd = _inner.Read(input, 0, input.Length);
-            _inputStart = 0;
-            if (_inputEnd == 0)
-            {
-                _innerEnded = true;
-            }
+            int kept = KeepUnread(input);
+            OnInputRead(kept, _inner.Read(input, kept, input.Length - kept));
         }
     }
 
@@ -274,12 +270,8 @@ public sealed class BZip2Stream : Stream
                 return written;
             }
 
-            _inputEnd = await _inner.ReadAsync(input.AsMemory(0, input.Length), cancellationToken).ConfigureAwait(false);
-            _inputStart = 0;
-            if (_inputEnd == 0)
-            {
-                _innerEnded = true;
-            }
+            int kept = KeepUnread(input);
+            OnInputRead(kept, await _inner.ReadAsync(input.AsMemory(kept), cancellationToken).ConfigureAwait(false));
         }
     }
 
@@ -293,6 +285,23 @@ public sealed class BZip2Stream : Stream
             if (_finished)
             {
                 return true;
+            }
+
+            // Allowed trailing bytes may arrive in a later read than the end of the stream, and are judged the same way.
+            if (_options.AllowTrailingData && _sawStream && _padding == 0 && _inputStart < _inputEnd && _decoder.IsAtFrameBoundary)
+            {
+                ReadOnlySpan<byte> rest = input.AsSpan(_inputStart, _inputEnd - _inputStart);
+                if (!BZip2.MoreStreams(rest, _options))
+                {
+                    _finished = true;
+                    return true;
+                }
+
+                // "B" or "BZ" can start another stream or other data: the bytes after it, or the end, tell.
+                if (rest.Length < 3 && !_innerEnded)
+                {
+                    return written > 0;
+                }
             }
 
             if (_padding > 0 || (AllowZeroPadding && _sawStream && _inputStart < _inputEnd && input[_inputStart] == 0 && _decoder.IsAtFrameBoundary))
@@ -355,6 +364,24 @@ public sealed class BZip2Stream : Stream
 
                     break;
             }
+        }
+    }
+
+    // Moves input the decoder has not taken (at most the two bytes above) to the front, so the next read goes behind it.
+    private int KeepUnread(byte[] input)
+    {
+        int kept = _inputEnd - _inputStart;
+        input.AsSpan(_inputStart, kept).CopyTo(input);
+        return kept;
+    }
+
+    private void OnInputRead(int kept, int read)
+    {
+        _inputStart = 0;
+        _inputEnd = kept + read;
+        if (read == 0)
+        {
+            _innerEnded = true;
         }
     }
 
