@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace RecursiveAI.OneCompress.Zstd;
 
 /// <summary>A segment size and d-mer size for COVER-style training.</summary>
@@ -88,7 +90,7 @@ public static class ZstdCoverTrainer
         var statContents = new byte[statFolds][];
         var partial = new ZstdDictionaryBuilder.Statistics[statFolds];
         var statParallel = new ParallelOptions { MaxDegreeOfParallelism = run.Threads, CancellationToken = cancellationToken };
-        Parallel.For(0, statFolds, statParallel, run.Rent, (f, _, scratch) =>
+        For(0, statFolds, statParallel, run.Rent, (f, _, scratch) =>
         {
             byte[] content;
             IReadOnlyList<ReadOnlyMemory<byte>> held;
@@ -215,6 +217,31 @@ public static class ZstdCoverTrainer
         }
 
         return candidates[best];
+    }
+
+    // Parallel.For wraps what a body throws in an AggregateException, on one thread too. Callers get the exception itself.
+    private static void For(int from, int to, ParallelOptions options, Action<int> body)
+    {
+        try
+        {
+            Parallel.For(from, to, options, body);
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+        }
+    }
+
+    private static void For(int from, int to, ParallelOptions options, Func<ZstdTrainingScratch> rent, Func<int, ParallelLoopState, ZstdTrainingScratch, ZstdTrainingScratch> body, Action<ZstdTrainingScratch> giveBack)
+    {
+        try
+        {
+            Parallel.For(from, to, options, rent, body, giveBack);
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+        }
     }
 
     private static ZstdTrainingSet Prepare(IReadOnlyList<ReadOnlyMemory<byte>> samples, ZstdDictionaryTrainingOptions options)
@@ -394,7 +421,11 @@ public static class ZstdCoverTrainer
         public long Length => _set.Length;
 
         /// <summary>Takes a scratch set from the pool (or makes one); the arrays in it are reused by the next candidate, not reallocated.</summary>
-        public ZstdTrainingScratch Rent() => _pool.TryTake(out ZstdTrainingScratch? scratch) ? scratch : new ZstdTrainingScratch();
+        public ZstdTrainingScratch Rent()
+        {
+            _options.ScratchRenting?.Invoke();
+            return _pool.TryTake(out ZstdTrainingScratch? scratch) ? scratch : new ZstdTrainingScratch();
+        }
 
         public void Return(ZstdTrainingScratch scratch) => _pool.Add(scratch);
 
@@ -479,7 +510,7 @@ public static class ZstdCoverTrainer
             _scores = candidates.Select(c => c.Score).Distinct().ToArray();
             var counts = new ZstdDmerCounts[ds.Length];
             var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Threads, 2), CancellationToken = CancellationToken };
-            Parallel.For(0, ds.Length, parallel, Rent, (i, _, scratch) =>
+            For(0, ds.Length, parallel, Rent, (i, _, scratch) =>
             {
                 counts[i] = ZstdDmerCounts.Build(_set, ds[i], FoldCount, _blockSize, _options, scratch, CancellationToken);
                 return scratch;
@@ -554,7 +585,7 @@ public static class ZstdCoverTrainer
             int[] ds = candidates.Select(c => c.DmerSize).Distinct().OrderBy(x => x).ToArray();
             var built = new ZstdDmerIndex[folds.Length * ds.Length];
             var parallel = new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = CancellationToken };
-            Parallel.For(0, built.Length, parallel, i =>
+            For(0, built.Length, parallel, i =>
             {
                 Fold fold = folds[i / ds.Length];
                 built[i] = _counts[ds[i % ds.Length]].IndexFor(fold.Runs, fold.TrainLength, fold.TrainCount, fold.Group, _scores);
@@ -609,7 +640,7 @@ public static class ZstdCoverTrainer
         long[] totals = new long[cells.Length * folds.Length];
         CancellationToken cancellationToken = run.CancellationToken;
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = run.Threads, CancellationToken = cancellationToken };
-        Parallel.For(0, totals.Length, parallel, run.Rent, (i, _, scratch) =>
+        For(0, totals.Length, parallel, run.Rent, (i, _, scratch) =>
         {
             int cell = i / folds.Length;
             int f = i % folds.Length;

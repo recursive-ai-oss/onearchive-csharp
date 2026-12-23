@@ -111,4 +111,7 @@ public sealed class ZstdDictionaryTrainingOptions
 
     /// <summary>Gets how many candidates the search scores at once. 0 means the processor count, at most 8. The result does not depend on it. Default 0.</summary>
     public int MaxDegreeOfParallelism { get; init; }
+
+    /// <summary>Test seam: runs when a worker takes its scratch arrays.</summary>
+    internal Action? ScratchRenting { get; init; }
 }

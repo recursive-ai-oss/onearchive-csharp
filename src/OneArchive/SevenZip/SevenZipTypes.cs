@@ -101,7 +101,9 @@ public sealed class SevenZipEntry : ArchiveEntry
     /// <summary>Gets the creation time, if the header has one.</summary>
     public DateTimeOffset? CreationTime { get; init; }
 
-    /// <summary>Gets the Windows attribute word as stored; when bit <c>0x8000</c> is set the high 16 bits hold the Unix mode (<c>st_mode</c>).</summary>
+    /// <summary>Gets the Windows attribute word as stored; when bit <c>0x8000</c> is set the high 16 bits hold the Unix mode (<c>st_mode</c>).
+    /// <see cref="SevenZipWriter"/> writes a set value, except where <see cref="ArchiveEntry.Kind"/> or <see cref="ArchiveEntry.Mode"/>
+    /// say otherwise: the directory bit <c>0x10</c> and the Unix type follow the kind, the permission bits follow a set mode.</summary>
     public uint? Attributes { get; init; }
 
     /// <summary>Gets a value indicating whether the entry has no data stream (directories, empty files and anti-items).</summary>

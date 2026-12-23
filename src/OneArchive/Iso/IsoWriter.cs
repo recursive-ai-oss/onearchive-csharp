@@ -128,6 +128,7 @@ public sealed class IsoWriter : ArchiveWriter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
         try
         {
             await AddAsync(entry, content, async, cancellationToken).ConfigureAwait(false);

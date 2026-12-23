@@ -14,7 +14,8 @@ public abstract class ArchiveWriter : IDisposable, IAsyncDisposable
     /// <summary>Writes an entry and, for a regular file, its content.</summary>
     /// <param name="entry">The entry. <see cref="ArchiveEntry.Size"/> must be the exact length of <paramref name="content"/>.</param>
     /// <param name="content">The file content; <see langword="null"/> for entries without content.</param>
-    /// <exception cref="ArgumentException">The entry cannot be represented, or <paramref name="content"/> does not have <see cref="ArchiveEntry.Size"/> bytes.</exception>
+    /// <exception cref="ArgumentException">The entry cannot be represented, <paramref name="content"/> does not have <see cref="ArchiveEntry.Size"/> bytes,
+    /// or it was given with an entry that has none (of size 0, or not a regular file) and would be lost. A symbolic link accepts its own target.</exception>
     /// <exception cref="ArchiveUnsupportedException">The format cannot store a property of the entry.</exception>
     public void WriteEntry(ArchiveEntry entry, Stream? content = null) => Internal.Sync.Result(WriteEntryAsync(entry, content, false, default));
 

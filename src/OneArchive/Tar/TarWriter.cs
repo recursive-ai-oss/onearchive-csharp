@@ -107,6 +107,8 @@ public sealed class TarWriter : ArchiveWriter
             throw new ArgumentException("A link entry needs a link target.", nameof(entry));
         }
 
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+
         // Build the header and the pax records it needs, before anything is written.
         var records = new List<KeyValuePair<string, string>>();
         byte[] block = _header;

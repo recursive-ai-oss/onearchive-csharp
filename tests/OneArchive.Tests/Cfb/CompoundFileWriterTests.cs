@@ -310,6 +310,23 @@ public class CompoundFileWriterTests
     }
 
     [Fact]
+    public void ContentThatDoesNotMatchTheSizeIsRefused()
+    {
+        var output = new MemoryStream();
+        using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
+        {
+            var entry = new ArchiveEntry { Name = "e", Size = 3 };
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, new byte[] { 1, 2, 3, 4 }));
+            Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, new byte[] { 1, 2 }));
+            w.WriteEntry(entry, new byte[] { 1, 2, 3 }); // Nothing was kept: the writer goes on.
+        }
+
+        using var r = new CompoundFileReader(output.ToArray(), s_read);
+        Assert.Equal(3, r.GetNextEntry()!.Size);
+        Assert.Null(r.GetNextEntry());
+    }
+
+    [Fact]
     public void NoClockAndDeterministic()
     {
         var items = new List<(string, byte[]?)> { ("x", Pattern(5000, 1)), ("y/z", Pattern(10, 2)), ("y", null) };

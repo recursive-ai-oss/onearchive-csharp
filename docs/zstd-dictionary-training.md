@@ -55,7 +55,8 @@ candidates differ in k. A candidate is scored by the total size of the held-out 
 library's encoder with the dictionary the candidate's content makes (a raw-content dictionary: the content only, no entropy tables,
 so that only the content is judged); a held-out sample is a frame of its own. **The smallest total wins, and the first of equal
 totals** (lowest candidate number). Scoring runs on `MaxDegreeOfParallelism` threads (0: the processor count, at most 8); each total
-is independent of the others, so the choice does not depend on scheduling.
+is independent of the others, so the choice does not depend on scheduling. An error on a worker thread reaches the caller as
+the exception itself, not wrapped in an `AggregateException`.
 
 - **`SearchMode.Exhaustive`** scores every candidate.
 - **`SearchMode.Guided`** (the default) scores a subset, chosen from totals only (the same totals whatever the thread count):
