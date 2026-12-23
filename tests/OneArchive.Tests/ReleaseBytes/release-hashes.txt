@@ -251,55 +251,25 @@ d8363b649798fac80bb396b59e6eae2b9f2f2403a83f549af4dfe71a36a1d90a  zstd level 18,
 a47b78494526837589a709be46f0b4cb205133ffec52c099d317faf746684340  zstd level 18, mixed, one write
 a47b78494526837589a709be46f0b4cb205133ffec52c099d317faf746684340  zstd level 18, mixed, pieces
 6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 19, empty, one call
-ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 19, empty, one write
-ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 19, empty, pieces
 85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 19, one, one call
-cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 19, one, one write
-cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 19, one, pieces
 1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 19, text, one call
-39c27d6c0395624f97d83089c3aca506e2656f36bc250a11b46063e9a15c0851  zstd level 19, text, one write
-39c27d6c0395624f97d83089c3aca506e2656f36bc250a11b46063e9a15c0851  zstd level 19, text, pieces
 ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 19, mixed, one call
-b96e31f6fb3cbd7bc25f42b2b3912231891cd92705055715816be4c6076bab57  zstd level 19, mixed, one write
 b96e31f6fb3cbd7bc25f42b2b3912231891cd92705055715816be4c6076bab57  zstd level 19, mixed, pieces
 a9c0378d7bfeb115dfe4ae24ed59567ebd3307cd5e09bff0eec87baff3c2b614  zstd level 19, far, one call
-e0b5766db58f7597dddc13dafa3466919b0056e6e8226b96e6ad09752ef492f1  zstd level 19, far, one write
-e0b5766db58f7597dddc13dafa3466919b0056e6e8226b96e6ad09752ef492f1  zstd level 19, far, pieces
 6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 20, empty, one call
-adbd114f3c50561242d3fe7c3a4a59e6639a9e809361a62fa6b74f4cd08525a6  zstd level 20, empty, one write
-adbd114f3c50561242d3fe7c3a4a59e6639a9e809361a62fa6b74f4cd08525a6  zstd level 20, empty, pieces
 85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 20, one, one call
-308bcb946c1048aeb74de0e6191731703dfc5c3ec2565ed56ab1bf861b77f7e9  zstd level 20, one, one write
-308bcb946c1048aeb74de0e6191731703dfc5c3ec2565ed56ab1bf861b77f7e9  zstd level 20, one, pieces
 1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 20, text, one call
-6935e5cd29e1819e0c8275df170b07b6517050f9648d1ce885057158ebd02c0c  zstd level 20, text, one write
-6935e5cd29e1819e0c8275df170b07b6517050f9648d1ce885057158ebd02c0c  zstd level 20, text, pieces
 ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 20, mixed, one call
-8f67b07ab03e542f41c883fd8432ec6c8062cb35483afb646154b350ee338175  zstd level 20, mixed, one write
 8f67b07ab03e542f41c883fd8432ec6c8062cb35483afb646154b350ee338175  zstd level 20, mixed, pieces
 6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 21, empty, one call
-f62985ae96a5642eb880e69fed3ad2197a595a93a9ef590fc0b12977810b0384  zstd level 21, empty, one write
-f62985ae96a5642eb880e69fed3ad2197a595a93a9ef590fc0b12977810b0384  zstd level 21, empty, pieces
 85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 21, one, one call
-0d9e6f40353807d1366f297cae0d059e54b9ee82fccb56ae79412902c8bc6ba2  zstd level 21, one, one write
-0d9e6f40353807d1366f297cae0d059e54b9ee82fccb56ae79412902c8bc6ba2  zstd level 21, one, pieces
 1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 21, text, one call
-7e6fff888a2131fc9bc7853e19f9da58124b68f10a3da575d567d3f6b2d362cc  zstd level 21, text, one write
-7e6fff888a2131fc9bc7853e19f9da58124b68f10a3da575d567d3f6b2d362cc  zstd level 21, text, pieces
 ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 21, mixed, one call
-c9ef8aaa6e68fe345190543d7de9dd47f66ba298e8a37a640e8804c27c04f84f  zstd level 21, mixed, one write
 c9ef8aaa6e68fe345190543d7de9dd47f66ba298e8a37a640e8804c27c04f84f  zstd level 21, mixed, pieces
 6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 22, empty, one call
-603e7c1843c5c319e4a5ceacab9434f73914b2cb7d8d55374c7800526ce1669e  zstd level 22, empty, one write
-603e7c1843c5c319e4a5ceacab9434f73914b2cb7d8d55374c7800526ce1669e  zstd level 22, empty, pieces
 85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 22, one, one call
-18285f84c67ae6a4571934a9df319030b4f2fb7fc8b456f60cda9fb7f2a06531  zstd level 22, one, one write
-18285f84c67ae6a4571934a9df319030b4f2fb7fc8b456f60cda9fb7f2a06531  zstd level 22, one, pieces
 1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 22, text, one call
-cc5740e46eb33bef5820598d32a99d6e181bd6913f1c1397acb662a2223840f9  zstd level 22, text, one write
-cc5740e46eb33bef5820598d32a99d6e181bd6913f1c1397acb662a2223840f9  zstd level 22, text, pieces
 754ae224e70c6c310322c776d0febd524df9c4c16eb18a86d13650f5137be5c8  zstd level 22, mixed, one call
-862dfa73c824e62862ed8da0ee43590760e5f2228f248a7ebb73ad2c950e9fd4  zstd level 22, mixed, one write
 862dfa73c824e62862ed8da0ee43590760e5f2228f248a7ebb73ad2c950e9fd4  zstd level 22, mixed, pieces
 1bd242906b5a5968408f9023ceafdc5a8d19e834924efa954d4a7bcb99e52ad8  zstd level 1 checksum, mixed, one call
 b2490baff0b07f8d2fc5e42f691cdf149dcca31c0666e6dfad635159887eb839  zstd level 1 checksum, mixed, pieces
@@ -1859,27 +1829,27 @@ c11d8282da29dd1998f690116f701eda25ebd5fd4294249934ccdaf79c62742b  Archive.Create
 ef3f9944ddd2b2fafac14e44d591452277cd9ac4617be4252f1e0789526b5223  Archive.Create Tar Xz
 d7ddf84c42a14a557d193dc44a3b9c9f5b7a73c189d4d55775d40b2caeba20e8  Archive.Create Tar Lzip
 fe610ac77ea786e87288f873aea69c221bf9b20d7d397bce954f706bb9ec7def  Archive.Create Tar Brotli
-9167e2d9f928167bbdf50de3bc5374b6e93fa6ad8e0e6fdcac451b757ff3e5dd  Archive.Create single file Zstd
-664298408bca1db78b8144188ac687cad8c86aa8e429919d3003daead576f98c  Archive.Create single file Lz4
-71bbde0b134f0adeb2d8eb86c0b6b54718bb2a558304ebfc53c770f24b631234  Archive.Create single file Gzip
-463de941eaecd0ce76cfb84790a89bd3fda426e1e623e56f6af55f057d760be2  Archive.Create single file Bzip2
-6c6315971f9e37b8f907ae8b5e5780545176c57dfd1c0a563634b0b5abd75c71  Archive.Create single file Xz
-1c7415ea5e6cc99d8e0edf7c84319ae428c5b8f89810f3f11f54010c685f3dab  Archive.Create single file Lzip
-daa8873cf5136fce46364224010539397ba243c78470eb15dde5cf3537744869  Archive.Create single file Brotli
+df87f39361bbf9847f3185b15407f65881267a421c6727d7935a78bf972aa10c  Archive.Create single file Zstd
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  Archive.Create single file Lz4
+903488f4f0ab7b1cd0700ed326fe2e75491ef37713b4346963d1e9c685076d8f  Archive.Create single file Gzip
+8556abe4f58beabcbdd224de1203829d4d713d9b60ddbc2f3eedcbf3e595b101  Archive.Create single file Bzip2
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  Archive.Create single file Xz
+1c586899ef73ceba29cf3a050d17f77f75af8d6b5c54917dc22b974358da5256  Archive.Create single file Lzip
+76c49be71937285b96e86176ea1f74c9de561b8df17b3d1d57ef0cd9b1f3df28  Archive.Create single file Brotli
 de81233bffc6aa7436e50e1055b86af96a2a0de04fc2dd801c6f933f4c5c1c91  Archive.Create Tar Zstd, far
-de81233bffc6aa7436e50e1055b86af96a2a0de04fc2dd801c6f933f4c5c1c91  Archive.Create single file Zstd, far
+72004068c75d3186fb1a554b35b77f9c5a782ecd0a3a945c1ac94688d5a9cfc3  Archive.Create single file Zstd, far
 d25bed26112b641a359e9ec49bedbf45da898d703cba89ade3102a1f731f1620  Archive.Create Tar Lz4, far
-d25bed26112b641a359e9ec49bedbf45da898d703cba89ade3102a1f731f1620  Archive.Create single file Lz4, far
+7a760c5d4f1d5a3edbc4104b4e1a2776e837599cace37e648dceb2fdfd396a8d  Archive.Create single file Lz4, far
 a7b040bd5eb5dcc60b0cbfa65117b1bc4d1ac9119a6df1397b29319b1b125d50  Archive.Create Tar Gzip, far
-a7b040bd5eb5dcc60b0cbfa65117b1bc4d1ac9119a6df1397b29319b1b125d50  Archive.Create single file Gzip, far
+4546abbea054015f12d2439390e6a5b8267e6099547599ad334b7a6c914e1f0a  Archive.Create single file Gzip, far
 38d16e29c20ac96bddf848c3e184f1b798954d8f64301e2b9b5b4d72895275f6  Archive.Create Tar Bzip2, far
-38d16e29c20ac96bddf848c3e184f1b798954d8f64301e2b9b5b4d72895275f6  Archive.Create single file Bzip2, far
+ff7edf9222b5da448608b98cc890cad3d68b1a87c702320c0a08227460f9b35c  Archive.Create single file Bzip2, far
 cd45e230c6bbaae001ecad8de62c17a390203cb2428a8f44be95c3c54237bfc9  Archive.Create Tar Xz, far
-cd45e230c6bbaae001ecad8de62c17a390203cb2428a8f44be95c3c54237bfc9  Archive.Create single file Xz, far
+93e530c228e69f513c2a9c3ac05a13551ad92bb334e562006aea2828158bff46  Archive.Create single file Xz, far
 6119741b0871d89f5b36925dd9186a292831221d12fc57d84fded5984805622d  Archive.Create Tar Lzip, far
-6119741b0871d89f5b36925dd9186a292831221d12fc57d84fded5984805622d  Archive.Create single file Lzip, far
+38272dd455c2a542ca499c7791f6ae9b1cffd53c5168ff64d3e86a4b7f44c278  Archive.Create single file Lzip, far
 97f393cecf1b3013b3f2137b2c09a37e703cd4f1d3f58399f3387e93b76d5864  Archive.Create Tar Brotli, far
-97f393cecf1b3013b3f2137b2c09a37e703cd4f1d3f58399f3387e93b76d5864  Archive.Create single file Brotli, far
+3ab569e9403e210a3f719c249a31d503fad449e208c8ba1d3f24e7720bb90365  Archive.Create single file Brotli, far
 57fe3d161695daefc7b392cd57f25f939fb26b84f71cd65fcd24a045de1b9976  7z Lzma2, far, whole
 57fe3d161695daefc7b392cd57f25f939fb26b84f71cd65fcd24a045de1b9976  7z Lzma2, far, pieces
 3bd6d3ae8ec4260d93474246b91b3d1257aefec55b017d35888af0a3ca7ec21e  7z Lzma, far, whole

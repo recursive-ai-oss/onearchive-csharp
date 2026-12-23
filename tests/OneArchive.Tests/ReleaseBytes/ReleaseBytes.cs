@@ -24,7 +24,7 @@ using RecursiveAI.OneCompress.Zstd;
 
 namespace RecursiveAI.ReleaseBytes;
 
-internal sealed record Case(string Group, string Name, Func<byte[]> Compress);
+internal sealed record Case(string Group, string Name, Func<byte[]> Compress, bool Heavy = false);
 
 internal static class Cases
 {
@@ -66,6 +66,13 @@ internal static class Cases
         Zstandard().Concat(Lz4Cases()).Concat(Deflates()).Concat(Deflate64s()).Concat(Brotlis()).Concat(BZip2s())
             .Concat(Lzmas()).Concat(Xzs()).Concat(Lzips()).Concat(Ppmds()).Concat(Zips()).Concat(SevenZips()).Concat(Others());
 
+    private static bool IsHeavy(string group, int level) => group switch
+    {
+        "lzma" or "xz" or "lzip" => level >= 7,
+        "zstd" => level >= 19,
+        _ => false,
+    };
+
     // Every level on the small inputs, a few on the large one; each in one call, through a stream in one write, and in many.
     private static IEnumerable<Case> Codec(
         string group, string name, IEnumerable<int> levels, int[] farLevels,
@@ -75,18 +82,18 @@ internal static class Cases
         {
             foreach ((string input, Func<byte[]> data) in farLevels.Contains(level) ? [.. s_small, s_farInput] : s_small)
             {
+                // Without the length, the strongest levels allocate hundreds of megabytes: one stream case each is enough.
+                bool heavy = IsHeavy(group, level);
                 string id = $"{name} level {level}, {input}";
-                yield return new(group, id + ", one call", () => oneShot(level, data()));
-                // Without the length, the strongest LZMA levels allocate hundreds of megabytes: one stream case each is enough.
-                bool heavy = group is "lzma" or "xz" or "lzip" && level >= 7;
+                yield return new(group, id + ", one call", () => oneShot(level, data()), heavy);
                 if (stream is not null && (!heavy || input == "mixed"))
                 {
                     if (!heavy)
                     {
-                        yield return new(group, id + ", one write", () => Write(s => stream(level, s), data(), int.MaxValue));
+                        yield return new(group, id + ", one write", () => Write(s => stream(level, s), data(), int.MaxValue), heavy);
                     }
 
-                    yield return new(group, id + ", pieces", () => Write(s => stream(level, s), data(), input == "far" ? 50_000 : 4093));
+                    yield return new(group, id + ", pieces", () => Write(s => stream(level, s), data(), input == "far" ? 50_000 : 4093), heavy);
                 }
             }
         }
@@ -116,8 +123,8 @@ internal static class Cases
             {
                 foreach ((string input, Func<byte[]> data) in new[] { s_small[3], s_farInput })
                 {
-                    yield return new(G, $"zstd level {level} {what}, {input}, one call", () => Zstd.Compress(data(), options()));
-                    yield return new(G, $"zstd level {level} {what}, {input}, pieces", () => Write(s => new ZstdStream(s, options(), leaveOpen: true), data(), 50_000));
+                    yield return new(G, $"zstd level {level} {what}, {input}, one call", () => Zstd.Compress(data(), options()), IsHeavy(G, level));
+                    yield return new(G, $"zstd level {level} {what}, {input}, pieces", () => Write(s => new ZstdStream(s, options(), leaveOpen: true), data(), 50_000), IsHeavy(G, level));
                 }
             }
         }
@@ -448,7 +455,7 @@ internal static class Cases
 
         foreach (ArchiveCompression compression in Enum.GetValues<ArchiveCompression>().Where(c => c != ArchiveCompression.None))
         {
-            cases.Add(new("containers", $"Archive.Create single file {compression}", () => Built(null, compression, [("one", s_mixed.Value)])));
+            cases.Add(new("containers", $"Archive.Create single file {compression}", () => Built(ArchiveFormat.SingleStream, compression, [("one", s_mixed.Value)])));
         }
 
         // Over 1 MiB, the containers hand their codec the data in pieces: the buffer marks of each have to stay.
@@ -456,7 +463,7 @@ internal static class Cases
         foreach (ArchiveCompression compression in Enum.GetValues<ArchiveCompression>().Where(c => c != ArchiveCompression.None))
         {
             cases.Add(new("containers", $"Archive.Create Tar {compression}, far", () => Built(ArchiveFormat.Tar, compression, one)));
-            cases.Add(new("containers", $"Archive.Create single file {compression}, far", () => Built(null, compression, one)));
+            cases.Add(new("containers", $"Archive.Create single file {compression}, far", () => Built(ArchiveFormat.SingleStream, compression, one)));
         }
 
         foreach (SevenZipMethod method in Enum.GetValues<SevenZipMethod>())

@@ -40,7 +40,7 @@ public class ReleaseBytesTests
         ("7z Zstd, far, pieces", "598cac29bfb79a121368bcade189d6cea4190948e4185e2eb799883baa3bddad", Zstandard),
         ("7z Zstd, far, whole", "598cac29bfb79a121368bcade189d6cea4190948e4185e2eb799883baa3bddad", Zstandard),
         ("Archive.Create Tar Lzip, far", "14733b40f086678e5fc27b76508613fe0ef4cff50d9cbe8cffc763c043af3df4", Pieces),
-        ("Archive.Create single file Lzip, far", "14733b40f086678e5fc27b76508613fe0ef4cff50d9cbe8cffc763c043af3df4", Pieces),
+        ("Archive.Create single file Lzip, far", "09a5f5da0aa0473960d95e1edd21ebfbeb1441dee586e695b7f40f80d2c38cdf", Pieces),
     ];
 
     private static string Hash(Case c) => Convert.ToHexStringLower(SHA256.HashData(c.Compress()));
@@ -60,9 +60,8 @@ public class ReleaseBytesTests
             string actual;
             try
             {
-                // The strongest LZMA levels take hundreds of megabytes each: one at a time, and freed before the next.
-                if (c.Group is "lzma" or "xz" or "lzip" && (c.Name.Contains("level 7", StringComparison.Ordinal)
-                    || c.Name.Contains("level 8", StringComparison.Ordinal) || c.Name.Contains("level 9", StringComparison.Ordinal)))
+                // Cases that take hundreds of megabytes run one at a time and are freed before the next.
+                if (c.Heavy)
                 {
                     lock (oneAtATime)
                     {
