@@ -1,0 +1,1866 @@
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level -5, empty, one call
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level -5, empty, one write
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level -5, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level -5, one, one call
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level -5, one, one write
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level -5, one, pieces
+63913f13f344c8577ff5d9a3cdc387acb9c8cb82ed44808bb5d04c5942090d28  zstd level -5, text, one call
+eaacc1d555c8bd6a9d123b45ab4ee4b31e612475266c621a5b8afc97a13f4973  zstd level -5, text, one write
+eaacc1d555c8bd6a9d123b45ab4ee4b31e612475266c621a5b8afc97a13f4973  zstd level -5, text, pieces
+8a4d1a2756ecdc126acdb6df82d9a54acf2abcd4d7c3ba365b8def344412afb7  zstd level -5, mixed, one call
+c5b2ebc739ae323468560e262af8d79847cfe817594ae6bd349c89d7030cb2c7  zstd level -5, mixed, one write
+c5b2ebc739ae323468560e262af8d79847cfe817594ae6bd349c89d7030cb2c7  zstd level -5, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level -1, empty, one call
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level -1, empty, one write
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level -1, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level -1, one, one call
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level -1, one, one write
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level -1, one, pieces
+5f05a42fde5afc5352741cfdddf7c8c1806e75abe75f330decb9d72626aa7995  zstd level -1, text, one call
+fad79d185870db57b29767d9715265d978a4bf953ee7a178e8d860ced305ff0a  zstd level -1, text, one write
+fad79d185870db57b29767d9715265d978a4bf953ee7a178e8d860ced305ff0a  zstd level -1, text, pieces
+1d23f2f3ce879ec9264ac3a710e662e79f527dfa015dd123eadde7f01dd36ba2  zstd level -1, mixed, one call
+44afd6480c0682bf7520e6bdf98d484b540faca3f95d587112ecfa849d0e01ee  zstd level -1, mixed, one write
+44afd6480c0682bf7520e6bdf98d484b540faca3f95d587112ecfa849d0e01ee  zstd level -1, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 1, empty, one call
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level 1, empty, one write
+93e358f747949086f9ef9f189515b67fca78f9d44bc21f81e7202b8fdc9aed3e  zstd level 1, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 1, one, one call
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level 1, one, one write
+8cdabd0bb629bfebd746c6f8f3a8b654b51049a638fc77292e162acac3b7f5fc  zstd level 1, one, pieces
+67085aa189a766e7f98b891dece12c50e71f632920603946d6fe399381af1588  zstd level 1, text, one call
+b886431b5eebcddb2cd9b02b7e11632c757600a4cde8faa0a0ee5ed2735c163f  zstd level 1, text, one write
+b886431b5eebcddb2cd9b02b7e11632c757600a4cde8faa0a0ee5ed2735c163f  zstd level 1, text, pieces
+0e4568923bc042043cb4873547ffcba1e9a182685745c53dd9aa70f83b3ed465  zstd level 1, mixed, one call
+acb8ec2e37f6066d1f337a9b586108766d56d996571e9acc8f0946abfabcc627  zstd level 1, mixed, one write
+acb8ec2e37f6066d1f337a9b586108766d56d996571e9acc8f0946abfabcc627  zstd level 1, mixed, pieces
+a94c8b86f76d619f102141f7572230b8ed771d3a0e0d3dc03e7c9d0914278145  zstd level 1, far, one call
+926f95db36c9d8eb5997a35cc7c8cb6258b08448f70f9b551012fbe67227c3dc  zstd level 1, far, one write
+926f95db36c9d8eb5997a35cc7c8cb6258b08448f70f9b551012fbe67227c3dc  zstd level 1, far, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 2, empty, one call
+b353531d01819068eb61009a45911264dcaadf764394e536a05a007b61f03e02  zstd level 2, empty, one write
+b353531d01819068eb61009a45911264dcaadf764394e536a05a007b61f03e02  zstd level 2, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 2, one, one call
+b60162b50c9c241d1d51a2f4b43f6ba75b7b508326c94924a7fdc941f4bee43b  zstd level 2, one, one write
+b60162b50c9c241d1d51a2f4b43f6ba75b7b508326c94924a7fdc941f4bee43b  zstd level 2, one, pieces
+432103e0f17bcfc045d254a09d32414e356a710c921eaf0dc7ba37c939152e67  zstd level 2, text, one call
+5f806e0c67245216fae6211aa8084988a897706e5c87fa55a7eb91b5809d0398  zstd level 2, text, one write
+5f806e0c67245216fae6211aa8084988a897706e5c87fa55a7eb91b5809d0398  zstd level 2, text, pieces
+699c9a75052a70f2e62be1cb8bf5c2dc3b9f6c978611c5d2506999101e10dad5  zstd level 2, mixed, one call
+66634dcbcecc3b6e51b0de420aa9e793345fcc7c893149708ee90cda8d834ed4  zstd level 2, mixed, one write
+66634dcbcecc3b6e51b0de420aa9e793345fcc7c893149708ee90cda8d834ed4  zstd level 2, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 3, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 3, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 3, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 3, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 3, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 3, one, pieces
+01e0b09a81f530072b4d5f3bc5c80f039b6f1eab398540d953f3615c36f711fe  zstd level 3, text, one call
+e32b21a71a10213600f0dd29551f60bd662710b71d2de999b1f10588332d1203  zstd level 3, text, one write
+e32b21a71a10213600f0dd29551f60bd662710b71d2de999b1f10588332d1203  zstd level 3, text, pieces
+a440307bcdf54a8edc5775fbc7cf88d594ee7c96858719365fecfb775e3a9faa  zstd level 3, mixed, one call
+be22812b3ee2f81eb16b5f42e76593a44b7e1458a075323ec17af2b58bef9a65  zstd level 3, mixed, one write
+be22812b3ee2f81eb16b5f42e76593a44b7e1458a075323ec17af2b58bef9a65  zstd level 3, mixed, pieces
+0fe97366e3f8060ec0b0a55c8bd5aa8dc4eac44d40d9de044e8d9311c61eca92  zstd level 3, far, one call
+748eb1a09997b5ada852a77886ade517a18afe388cf9c91631432eb314139f2b  zstd level 3, far, one write
+748eb1a09997b5ada852a77886ade517a18afe388cf9c91631432eb314139f2b  zstd level 3, far, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 4, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 4, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 4, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 4, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 4, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 4, one, pieces
+0317c43c9683a79b1ff522b78e6ada1912fc4c27ff0b0b3234273d88e394f279  zstd level 4, text, one call
+7cf60be922e1ae86d1d6ba6bc1a9d55ea43a67760a2487e6ae3dac4c907276c7  zstd level 4, text, one write
+7cf60be922e1ae86d1d6ba6bc1a9d55ea43a67760a2487e6ae3dac4c907276c7  zstd level 4, text, pieces
+ae0929fb87858831ec6672f7c3a7b3df38e86e987788347c8ea942a3e909df4d  zstd level 4, mixed, one call
+9ad3ebb22bc85c3486277f6652491ac317de0f7bfc9143147c642531e8706336  zstd level 4, mixed, one write
+9ad3ebb22bc85c3486277f6652491ac317de0f7bfc9143147c642531e8706336  zstd level 4, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 5, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 5, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 5, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 5, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 5, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 5, one, pieces
+6c924c76aac30da94c211f60c62ae092264a018e47122eb21b2528ad9092d3e8  zstd level 5, text, one call
+ba4ee9129750ed2b099045af8c821ecca4bc3da3a5876cd3aa0ba3cff27fd134  zstd level 5, text, one write
+ba4ee9129750ed2b099045af8c821ecca4bc3da3a5876cd3aa0ba3cff27fd134  zstd level 5, text, pieces
+5f54b88d1e1f2bc0619f50bf0ec4c38dcdf7dee96cccff0e56ab63a8d62fe68b  zstd level 5, mixed, one call
+6930d146c22471ebc3869894bc31b2e07c5bc90bcc80a7678dbacb928b4494e0  zstd level 5, mixed, one write
+6930d146c22471ebc3869894bc31b2e07c5bc90bcc80a7678dbacb928b4494e0  zstd level 5, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 6, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 6, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 6, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 6, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 6, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 6, one, pieces
+0b217d47d5497fd66a8c32fcf57ea0d67e64d95dfd2ffe104c392516a652d001  zstd level 6, text, one call
+0d99598a3f72ae87814ad350cfccfc9928d098b17c085db002847bc00d740d01  zstd level 6, text, one write
+0d99598a3f72ae87814ad350cfccfc9928d098b17c085db002847bc00d740d01  zstd level 6, text, pieces
+f7ba7a3e8d1dd3cead5027b81dac46368d4176071032b4b858b4fde904fa89fb  zstd level 6, mixed, one call
+461cd7a5c6fb07cff1f7b690aa458375c8c22171669cd87671029e56a4aace60  zstd level 6, mixed, one write
+461cd7a5c6fb07cff1f7b690aa458375c8c22171669cd87671029e56a4aace60  zstd level 6, mixed, pieces
+0f1526ce177c6c93efe6a443fbbac4eeef24f2868c6644b1c09a05e7d2f59079  zstd level 6, far, one call
+b84d4af8a4ba6f3ff74ef56267402885019bd2686c667918d6aa7ccad0a500a2  zstd level 6, far, one write
+b84d4af8a4ba6f3ff74ef56267402885019bd2686c667918d6aa7ccad0a500a2  zstd level 6, far, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 7, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 7, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 7, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 7, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 7, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 7, one, pieces
+80c48f7b5c8d6e3d6bfc1898179135a9dd8799ea136bf58218dd523b52bb2ee9  zstd level 7, text, one call
+7b1ac6854f65768914b576f989079e1544bd2bcb630933d6216c4e486fe34398  zstd level 7, text, one write
+7b1ac6854f65768914b576f989079e1544bd2bcb630933d6216c4e486fe34398  zstd level 7, text, pieces
+8849cc34b869dd68d490da041187b68120f9b22144a8f11cafdb595fee2f26b4  zstd level 7, mixed, one call
+db04c4732d209e74d76822f4afaf2af0c5c9693a21eee08c19892862a4b5cb3a  zstd level 7, mixed, one write
+db04c4732d209e74d76822f4afaf2af0c5c9693a21eee08c19892862a4b5cb3a  zstd level 7, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 8, empty, one call
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 8, empty, one write
+14aef1c44bc3aa5a0b683894c4839cc9c22f113d90cb6a2fd1761b9325f16d99  zstd level 8, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 8, one, one call
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 8, one, one write
+d00ab5e6299f617a543a5723cc9c5f84986a9f6f827102382ef3066a2a494198  zstd level 8, one, pieces
+89e5e2f893e9ef002a97a4bca7e760be2853c509d2964c4fe993e1903f4ec05f  zstd level 8, text, one call
+21d7f9b00392ca6c4a1438bd93813ca13f3d366062a8714db987f8998336c3d1  zstd level 8, text, one write
+21d7f9b00392ca6c4a1438bd93813ca13f3d366062a8714db987f8998336c3d1  zstd level 8, text, pieces
+1d81c19c0ffe8f8af0d1aea8915032a20404b027600b78f8910cf7bb3df8976f  zstd level 8, mixed, one call
+e829d63aad700116e77212e1ce15bfb94b430719a32027a684900b06471ea467  zstd level 8, mixed, one write
+e829d63aad700116e77212e1ce15bfb94b430719a32027a684900b06471ea467  zstd level 8, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 9, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 9, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 9, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 9, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 9, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 9, one, pieces
+4880e97ff7c9ac187b2677e81b511a5832e06930bf897a6a7397851635bf80ec  zstd level 9, text, one call
+20a4929a219ae5aaea9e50e94b3107d3a7abf4746684ac87594ad04977a30ad4  zstd level 9, text, one write
+20a4929a219ae5aaea9e50e94b3107d3a7abf4746684ac87594ad04977a30ad4  zstd level 9, text, pieces
+198bb1ef8fbbff3ff67aa1d88d534413184d1c2e774a2f61a5811c1d1dd8e606  zstd level 9, mixed, one call
+9dc8f67cc34a2bdf6bb2c03fd6860eadf9aa3c5e5ef5dec03bd10b1c2b627d16  zstd level 9, mixed, one write
+9dc8f67cc34a2bdf6bb2c03fd6860eadf9aa3c5e5ef5dec03bd10b1c2b627d16  zstd level 9, mixed, pieces
+acc38bc2256c8c71226fc057cae9fb6c5a44a25fac008d70cd3ac952fe3c625f  zstd level 9, far, one call
+1d1a3c8f71ab46e07f5bc9c2ebfe0ffa27f05df2035bbdb59ce12074f534b6d6  zstd level 9, far, one write
+1d1a3c8f71ab46e07f5bc9c2ebfe0ffa27f05df2035bbdb59ce12074f534b6d6  zstd level 9, far, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 10, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 10, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 10, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 10, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 10, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 10, one, pieces
+5140d3c0718f5f70eca3c003d2f52fadbac6978cea299579ee8ccd132e510708  zstd level 10, text, one call
+c61b4d06a7057ea73d0979555663044004b4e49bb7d084e4e4a6c693e2b4828d  zstd level 10, text, one write
+c61b4d06a7057ea73d0979555663044004b4e49bb7d084e4e4a6c693e2b4828d  zstd level 10, text, pieces
+1d81c19c0ffe8f8af0d1aea8915032a20404b027600b78f8910cf7bb3df8976f  zstd level 10, mixed, one call
+70e2eff1e0817787b1caf451750d31dad2b4d42697132587e8e6dbef3fba96c2  zstd level 10, mixed, one write
+70e2eff1e0817787b1caf451750d31dad2b4d42697132587e8e6dbef3fba96c2  zstd level 10, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 11, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 11, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 11, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 11, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 11, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 11, one, pieces
+399ee620fea19159374ce6e155e7256f3bcede4a4c7e008466475a0fb87bc31e  zstd level 11, text, one call
+55c148406346470d13c495ea39656921114c93b9583e68ba21a173cab382708e  zstd level 11, text, one write
+55c148406346470d13c495ea39656921114c93b9583e68ba21a173cab382708e  zstd level 11, text, pieces
+93e9e352e59fc2df88a715a4b20c73a0c76cb78f670e13f2347998f2905d63d8  zstd level 11, mixed, one call
+92dee3942ae8389b27d644ba932bfd0ced523953bc252b4698323a66fba73ef4  zstd level 11, mixed, one write
+92dee3942ae8389b27d644ba932bfd0ced523953bc252b4698323a66fba73ef4  zstd level 11, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 12, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 12, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 12, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 12, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 12, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 12, one, pieces
+399ee620fea19159374ce6e155e7256f3bcede4a4c7e008466475a0fb87bc31e  zstd level 12, text, one call
+55c148406346470d13c495ea39656921114c93b9583e68ba21a173cab382708e  zstd level 12, text, one write
+55c148406346470d13c495ea39656921114c93b9583e68ba21a173cab382708e  zstd level 12, text, pieces
+93e9e352e59fc2df88a715a4b20c73a0c76cb78f670e13f2347998f2905d63d8  zstd level 12, mixed, one call
+92dee3942ae8389b27d644ba932bfd0ced523953bc252b4698323a66fba73ef4  zstd level 12, mixed, one write
+92dee3942ae8389b27d644ba932bfd0ced523953bc252b4698323a66fba73ef4  zstd level 12, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 13, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 13, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 13, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 13, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 13, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 13, one, pieces
+214bfbac8737490b603ef5b5a08af1611cb2f4799cbad0359066ccf70aae910f  zstd level 13, text, one call
+c127d8c2807e3c49c91ed00d3586e26f98d19231501bb7d11bdab51d4ead6b95  zstd level 13, text, one write
+c127d8c2807e3c49c91ed00d3586e26f98d19231501bb7d11bdab51d4ead6b95  zstd level 13, text, pieces
+2091878cd83055ccb0df962b4960df0925ad7ddccb64e6f408924f095702c897  zstd level 13, mixed, one call
+20adb6df94a9cee7b0b6741fc507dbc419dfc247f959f55eb4de4607a74f08e9  zstd level 13, mixed, one write
+20adb6df94a9cee7b0b6741fc507dbc419dfc247f959f55eb4de4607a74f08e9  zstd level 13, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 14, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 14, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 14, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 14, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 14, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 14, one, pieces
+83b793540345d6461e9da27e0818c4436deb17250232c7eb6730a6fa5476ea37  zstd level 14, text, one call
+e538e24ce9993415636fefe350be2fa077050b178be2e6b0c40cf213e7c7071c  zstd level 14, text, one write
+e538e24ce9993415636fefe350be2fa077050b178be2e6b0c40cf213e7c7071c  zstd level 14, text, pieces
+abdd9462b4efa8b478bbfc97c5c5f1c6e8d80251c996dacc10748ecfa62197d3  zstd level 14, mixed, one call
+fa4949cf5aa4c23352cd8d3031c6eb610306c409249fb946b9d90310258cbd58  zstd level 14, mixed, one write
+fa4949cf5aa4c23352cd8d3031c6eb610306c409249fb946b9d90310258cbd58  zstd level 14, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 15, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 15, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 15, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 15, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 15, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 15, one, pieces
+ab91e84af817dc042e0f357169bd09bed3bc4d94c0b935b1dcab8b7d0252f5cf  zstd level 15, text, one call
+e538e24ce9993415636fefe350be2fa077050b178be2e6b0c40cf213e7c7071c  zstd level 15, text, one write
+e538e24ce9993415636fefe350be2fa077050b178be2e6b0c40cf213e7c7071c  zstd level 15, text, pieces
+abdd9462b4efa8b478bbfc97c5c5f1c6e8d80251c996dacc10748ecfa62197d3  zstd level 15, mixed, one call
+4d0d0d3676dd934768ff891236f379b0ec1eeae931b3e3d065036bad344a6b72  zstd level 15, mixed, one write
+4d0d0d3676dd934768ff891236f379b0ec1eeae931b3e3d065036bad344a6b72  zstd level 15, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 16, empty, one call
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 16, empty, one write
+8791e0cf956c2fc5b4db9d0941a71605c1334d0f86767a394574c2737d32e196  zstd level 16, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 16, one, one call
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 16, one, one write
+a5bae8edee945fa9dfe8e039746c05965bd094e0840fa19ecd859679b21e89b2  zstd level 16, one, pieces
+2951e5b4f525e87b6485856c2772cc3af1e27aea736c978300b52f01b45dcbb0  zstd level 16, text, one call
+4c5d6f002fb094867d7cee287ca59b2d2061590285f4ba15f258c89c3fc0fcb7  zstd level 16, text, one write
+4c5d6f002fb094867d7cee287ca59b2d2061590285f4ba15f258c89c3fc0fcb7  zstd level 16, text, pieces
+942682c08b78b33da28664cde661a76f62762e41fd4036f7e0d8ff6307ae7c88  zstd level 16, mixed, one call
+43e4cb111625e8c9d2cae340b91514dd9422ad9ed8057a152780c7bdf99ffef8  zstd level 16, mixed, one write
+43e4cb111625e8c9d2cae340b91514dd9422ad9ed8057a152780c7bdf99ffef8  zstd level 16, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 17, empty, one call
+ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 17, empty, one write
+ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 17, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 17, one, one call
+cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 17, one, one write
+cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 17, one, pieces
+2951e5b4f525e87b6485856c2772cc3af1e27aea736c978300b52f01b45dcbb0  zstd level 17, text, one call
+0b985a100ff3830e0364db7d5d68bb053c8f3abe7259468d70e2cc651a612b12  zstd level 17, text, one write
+0b985a100ff3830e0364db7d5d68bb053c8f3abe7259468d70e2cc651a612b12  zstd level 17, text, pieces
+1013d354165abd353e18d3d602a1008117ead297c13fb93945517c5d61533921  zstd level 17, mixed, one call
+60925bc1f97dfce5836373628cf073e18387d1804244e2e8fd7ccc69c25b67cf  zstd level 17, mixed, one write
+60925bc1f97dfce5836373628cf073e18387d1804244e2e8fd7ccc69c25b67cf  zstd level 17, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 18, empty, one call
+ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 18, empty, one write
+ef05c13d7ce0378b56ff7b2ea397d32c90fb7c90bbf45c5f2aaa59a2afba8f94  zstd level 18, empty, pieces
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 18, one, one call
+cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 18, one, one write
+cd7d8d4a32509264a0336a86ab377ba653d29a355143acc63e7f6a6e3f4cf644  zstd level 18, one, pieces
+2951e5b4f525e87b6485856c2772cc3af1e27aea736c978300b52f01b45dcbb0  zstd level 18, text, one call
+f9a8bb5053d3d7e18416a1ebda723c2cce19d883f330a8aac13fa5639837be84  zstd level 18, text, one write
+f9a8bb5053d3d7e18416a1ebda723c2cce19d883f330a8aac13fa5639837be84  zstd level 18, text, pieces
+d8363b649798fac80bb396b59e6eae2b9f2f2403a83f549af4dfe71a36a1d90a  zstd level 18, mixed, one call
+a47b78494526837589a709be46f0b4cb205133ffec52c099d317faf746684340  zstd level 18, mixed, one write
+a47b78494526837589a709be46f0b4cb205133ffec52c099d317faf746684340  zstd level 18, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 19, empty, one call
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 19, one, one call
+1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 19, text, one call
+ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 19, mixed, one call
+b96e31f6fb3cbd7bc25f42b2b3912231891cd92705055715816be4c6076bab57  zstd level 19, mixed, pieces
+a9c0378d7bfeb115dfe4ae24ed59567ebd3307cd5e09bff0eec87baff3c2b614  zstd level 19, far, one call
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 20, empty, one call
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 20, one, one call
+1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 20, text, one call
+ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 20, mixed, one call
+8f67b07ab03e542f41c883fd8432ec6c8062cb35483afb646154b350ee338175  zstd level 20, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 21, empty, one call
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 21, one, one call
+1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 21, text, one call
+ea7a383592645ade142492e6b765cd09d2e817d993fc4507df7602e3e93da01d  zstd level 21, mixed, one call
+c9ef8aaa6e68fe345190543d7de9dd47f66ba298e8a37a640e8804c27c04f84f  zstd level 21, mixed, pieces
+6fb8543883dafcc2ed0934866b8b3f775231f5b0933add08bf502e9e84944cbd  zstd level 22, empty, one call
+85f35dfe7658fa5d78aeaa5dce685e6902f5a152f55f04350767d091761c899b  zstd level 22, one, one call
+1a0eb50e760efdd46c1376048eeac3aa0f97ab3d2a0b869e2924f36f2e97b749  zstd level 22, text, one call
+754ae224e70c6c310322c776d0febd524df9c4c16eb18a86d13650f5137be5c8  zstd level 22, mixed, one call
+862dfa73c824e62862ed8da0ee43590760e5f2228f248a7ebb73ad2c950e9fd4  zstd level 22, mixed, pieces
+1bd242906b5a5968408f9023ceafdc5a8d19e834924efa954d4a7bcb99e52ad8  zstd level 1 checksum, mixed, one call
+b2490baff0b07f8d2fc5e42f691cdf149dcca31c0666e6dfad635159887eb839  zstd level 1 checksum, mixed, pieces
+780b9b0b4e28752042a917ded512a6f29e0eec1b5bd76209957c311bca4c4c37  zstd level 1 checksum, far, one call
+f62be1636a25f01cff9df41be9c0c53efba04dd16df078bc0f237c782c0b77b5  zstd level 1 checksum, far, pieces
+8c9fc0cbf2f6da5485daedbb5c6dd51cc2b8dad9863ac93f0d1c94f6e3b23572  zstd level 1 job size 128 KiB, 3 workers, mixed, one call
+25eb03e746e76257cb7e71428cdb6b72b50e646ca0f22fc243169fc64c48701e  zstd level 1 job size 128 KiB, 3 workers, mixed, pieces
+0c2dffcb306a9a881f75b409a7099e1a1f6160552be96fda7369e9308c2755c7  zstd level 1 job size 128 KiB, 3 workers, far, one call
+d64a24aeeb5e3cdf6537872992887bd5dd19a31c13982619c73c5fee69065062  zstd level 1 job size 128 KiB, 3 workers, far, pieces
+acb4362b301ef969de45da66c9f9393bfc9706ff087596d82c96a0c9202e1eb9  zstd level 1 long distance, mixed, one call
+f2df7fbbf329c3a4c7bbefa2c1cd29071042b041250c7ae99d477ad1e7934df7  zstd level 1 long distance, mixed, pieces
+b74b05b04225becdb2d41cfb18d6b41749779f460ccb0249f89b65197e0c35ff  zstd level 1 long distance, far, one call
+5d1a609245f72b9771cf5db9909ddc3c4f71376fdd63e98ac70f522e8b88202c  zstd level 1 long distance, far, pieces
+bd42de7e4c9f11d8b7e74a5729f6d5faaea0125567ea1ba0cda3430428115f66  zstd level 1 dictionary, mixed, one call
+b38d596f768a56599f61ad874ae2c72a02937ff055228d2200cb8730c7dc35ac  zstd level 1 dictionary, mixed, pieces
+4a3df13a23629c365cf051401646573391aefdfe143d2d7f8731b7e42921e218  zstd level 1 dictionary, far, one call
+c243fae0fd2e327f888ad1e7505638f133ca7ae22c87af2808ea31251bd3d48c  zstd level 1 dictionary, far, pieces
+5909b2cc92c690201d597fc4c8c087498478cba35b8ed7c85799875d955e864e  zstd level 3 checksum, mixed, one call
+df87f39361bbf9847f3185b15407f65881267a421c6727d7935a78bf972aa10c  zstd level 3 checksum, mixed, pieces
+4e8fcb6992da91c11c379c038e71174485d1f962d1fa7d91857f76d4bd2e336a  zstd level 3 checksum, far, one call
+72004068c75d3186fb1a554b35b77f9c5a782ecd0a3a945c1ac94688d5a9cfc3  zstd level 3 checksum, far, pieces
+f9e45bdfce08f18e19bca7af73592e499890085ca653bb62ea20b8e2a64d2d72  zstd level 3 job size 128 KiB, 3 workers, mixed, one call
+ffa97dbbeb1f9ef446c3ebd78e39c202fa5290a16460cc6d229c77e15f8062a4  zstd level 3 job size 128 KiB, 3 workers, mixed, pieces
+d30fbfc176fb7158473b00ec162f01b94e9516b80c5835e33dc71e56af09e468  zstd level 3 job size 128 KiB, 3 workers, far, one call
+aad330c63e716945f71bc66622dce8ec28755c0a842bc9d08c39b25da1cffa45  zstd level 3 job size 128 KiB, 3 workers, far, pieces
+3f94a955b612623f6467bfc88e8218ad98b06e1d1422ede50826e7335ac4b129  zstd level 3 long distance, mixed, one call
+9bb8dfac51e75095a1425c630fda7bb4169615b878006c91a83955941e560b18  zstd level 3 long distance, mixed, pieces
+74d539223b3e911d6d6c64be6043574ddf61b8af672dcd35648b6c654ec11584  zstd level 3 long distance, far, one call
+d1dd243e60aed571d6bbf961a9f7a9e10f8fa2b1b8784581f14bbdd912427ec5  zstd level 3 long distance, far, pieces
+64a14e261b96046f094d239b703fe128df50bdb5509d198e4171c5368c19b831  zstd level 3 dictionary, mixed, one call
+64bb73bceb65cdbf4902f69055ab3afb89e1afde0ab9892745dddec0ba9464bc  zstd level 3 dictionary, mixed, pieces
+76d54264310619756412368d77a75bb4c412e7941cc1feaf328f68b7e8962e19  zstd level 3 dictionary, far, one call
+8061832bb682a68256281c51835811ee992d29a4479ee2e7cb363372487afaf8  zstd level 3 dictionary, far, pieces
+7c70173ede2d4a5a57ebc18b7d2ffc7bb61b6d1762d7cac8c23da63cb1691d56  zstd level 9 checksum, mixed, one call
+8b20b0b2b2cfc86d552b0cb51347f7b14e73653f367af3cc850cc2b13474e47a  zstd level 9 checksum, mixed, pieces
+aff2ef2cb9901ecbc475be4f0b6b7a81c9e987a7160b7c9684f8a4822d9116c4  zstd level 9 checksum, far, one call
+b714137f45ce02988fdff884b4fbd16ebf32cd58a899777e55eaf6988c017823  zstd level 9 checksum, far, pieces
+55c5b17eda44244e4d119f8b3fbc52c6f84170992bc3444d71a21efe546e5027  zstd level 9 job size 128 KiB, 3 workers, mixed, one call
+7564302320ae0bd65c48c626cd025f1421ecfd2870137f3785174420cf87e2d1  zstd level 9 job size 128 KiB, 3 workers, mixed, pieces
+5a8f4d41bd8625d73608970c45673c671a2ed5806617cab7375b60be2fb63e30  zstd level 9 job size 128 KiB, 3 workers, far, one call
+69f355c07a3604b665d945d5708089c1323961dfaaa6a4ed41e822ef385f241e  zstd level 9 job size 128 KiB, 3 workers, far, pieces
+a436c47d125ff3ea2bf5d4b0f74f36bee1063c810c6c46a11edd9db157ec49ae  zstd level 9 long distance, mixed, one call
+e10365ea26961fe685a952623c8f99bc1046ce87c29829978ad2063cd5cd775d  zstd level 9 long distance, mixed, pieces
+f2dbab00df964ae771e3c73c053d4ac6c848dc5c4c9d6d6d12fd657f90ef5b46  zstd level 9 long distance, far, one call
+c78c92de1c737e61c094dd4172658d2d6c5f1a3952e3180f838b6667a288b484  zstd level 9 long distance, far, pieces
+f9a385a68d82cbe179448042ab66b72131fe7759de7a8a045d50a829bb7b230d  zstd level 9 dictionary, mixed, one call
+840b72ac0f2670d0f01c95c39e609c0cff200d800e33e3e7b4e8b8bc0a6bfe0e  zstd level 9 dictionary, mixed, pieces
+091b33ae3bcae75a26a5eb8c2c1c1ac26999b70391a25baddd3918dca548567c  zstd level 9 dictionary, far, one call
+abbb42fcf6ae5b88d1a263af3a802dc88f69d3db5ab83ff6bab00e15efb9ebb5  zstd level 9 dictionary, far, pieces
+26f2686334b5eb3372b813653d3a0c72d175da3f0e1b44171bbad4e265310db1  zstd level 19 checksum, mixed, one call
+76a252d1a65c72cb9d37b02f27f185493cfe186b1f8110d94b241c0d7c3ae230  zstd level 19 checksum, mixed, pieces
+21c3e86e8bb82029352f41a51628a431200e2a7d46357e66d5d76591b4e72483  zstd level 19 checksum, far, one call
+f263c5e15abf7dca1babe305edf44b776aed79975937927042e2780667df690e  zstd level 19 checksum, far, pieces
+77123de77ae1b4240fb57b3dfadf5b679f0e495b4458111804637185a59d910b  zstd level 19 job size 128 KiB, 3 workers, mixed, one call
+69109fcfd256ebbdeb9d7b75d788a6dba7d53ff8de6f18a7d7f567358955eb68  zstd level 19 job size 128 KiB, 3 workers, mixed, pieces
+d83495c40b428002985a9a6b1d82f2815aeccb89e927045c6e70e0fe8bea815e  zstd level 19 job size 128 KiB, 3 workers, far, one call
+58de62a95e410efd03e85ca71f5c3787b7167f65c5572ef079eb78d999555b01  zstd level 19 job size 128 KiB, 3 workers, far, pieces
+f575662245bcc91844d243f9099ff57105a652981fe7aeefc3c53df873f8d375  zstd level 19 long distance, mixed, one call
+f9bfef904edf6e2a28e981f557c79014c26b8c55b94c6c69420b1f68d8130eae  zstd level 19 long distance, mixed, pieces
+efa0d72ece0aabc8a88b480eb58754494ffac8ad9f1edfc031a7b40575da5b70  zstd level 19 long distance, far, one call
+5e7fb550ffa43d3de9d2c3624666eacac29939f17b08e35de023a5837f7fe456  zstd level 19 long distance, far, pieces
+faf8a47809a86909613fc0e0b385c8425a1409d92d7e75718790a197e536faa6  zstd level 19 dictionary, mixed, one call
+dbee337a9a772c5a545d1d23c9d63d75f75a293c74289902a5f437554540ad3b  zstd level 19 dictionary, mixed, pieces
+f1b94a668e7503963e0491dd7b5a774518244057897f7e879f5f6acbc9e4d015  zstd level 19 dictionary, far, one call
+bdfc8c7f47cc82a729bb1b96a715f6c93a226c03274a7b8376ec059e34f02022  zstd level 19 dictionary, far, pieces
+d0ac3f1cd33871e8432ed8ce79a039d6078b71328efe0856c467e05aea02e281  zstd trained dictionary
+04ad8ff92a740ac796c537c434b2eb8242c42bc9fef52c326d41c45930b625a9  zstd trained dictionary bytes
+e70dfa3be87b238e660482cda45037ef8a09e04bef0e8fb08940e1e8b90ed4a9  zstd seekable, mixed
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level -5, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level -5, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level -5, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level -5, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level -5, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level -5, one, pieces
+9460936a7116e96d289f78d9eb6f01a90e9bb62de464ef93899303185ec9a6f8  lz4 frame level -5, text, one call
+12213bbf9fd952c2c6aecbc9c2b78c7d7f2e513594ad12b37f5c3b5ed1f530dc  lz4 frame level -5, text, one write
+12213bbf9fd952c2c6aecbc9c2b78c7d7f2e513594ad12b37f5c3b5ed1f530dc  lz4 frame level -5, text, pieces
+74d6a658a88aeba327dcc83df65de32193d866c301f8845b0205b70659bfa0be  lz4 frame level -5, mixed, one call
+c59a02829ec9b31b683c4a2218e5937f4777b1e4baffba1cc830dd5927627526  lz4 frame level -5, mixed, one write
+c59a02829ec9b31b683c4a2218e5937f4777b1e4baffba1cc830dd5927627526  lz4 frame level -5, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level -1, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level -1, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level -1, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level -1, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level -1, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level -1, one, pieces
+c7b2ba8ae029ae98cfb6213a6bdb5ced42f6ba446b1512fd1bbbadfdcd6edb5e  lz4 frame level -1, text, one call
+52b1756db79abeb784b7c0f20d11f70e61807ba9e7b388db3daf806192af72af  lz4 frame level -1, text, one write
+52b1756db79abeb784b7c0f20d11f70e61807ba9e7b388db3daf806192af72af  lz4 frame level -1, text, pieces
+2f1fc2968b3494f4074ecf5631ea644552bfafba58551f181486c7cee67a6cdd  lz4 frame level -1, mixed, one call
+63f2a4242e4beed920423e2eae412fc54e0996819331807c3191afd2200fe965  lz4 frame level -1, mixed, one write
+63f2a4242e4beed920423e2eae412fc54e0996819331807c3191afd2200fe965  lz4 frame level -1, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 0, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 0, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 0, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 0, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 0, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 0, one, pieces
+c06d98af7b779df71adfba672ddff195d684cabde94ce4cf042e01b9d9928fad  lz4 frame level 0, text, one call
+a682702d4d1472ab932a7ae31e556df251b659d3065420e5628743770f4016d8  lz4 frame level 0, text, one write
+a682702d4d1472ab932a7ae31e556df251b659d3065420e5628743770f4016d8  lz4 frame level 0, text, pieces
+6c64ff3a562d87154c59b74db90cff24da07209f50e665d9ce230915943a781f  lz4 frame level 0, mixed, one call
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  lz4 frame level 0, mixed, one write
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  lz4 frame level 0, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 1, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 1, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 1, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 1, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 1, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 1, one, pieces
+c06d98af7b779df71adfba672ddff195d684cabde94ce4cf042e01b9d9928fad  lz4 frame level 1, text, one call
+a682702d4d1472ab932a7ae31e556df251b659d3065420e5628743770f4016d8  lz4 frame level 1, text, one write
+a682702d4d1472ab932a7ae31e556df251b659d3065420e5628743770f4016d8  lz4 frame level 1, text, pieces
+6c64ff3a562d87154c59b74db90cff24da07209f50e665d9ce230915943a781f  lz4 frame level 1, mixed, one call
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  lz4 frame level 1, mixed, one write
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  lz4 frame level 1, mixed, pieces
+e38a01db6dbd6e72bae328c03381f303fc78c09e70e3d197bbb4fd2de4669929  lz4 frame level 1, far, one call
+7a760c5d4f1d5a3edbc4104b4e1a2776e837599cace37e648dceb2fdfd396a8d  lz4 frame level 1, far, one write
+7a760c5d4f1d5a3edbc4104b4e1a2776e837599cace37e648dceb2fdfd396a8d  lz4 frame level 1, far, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 2, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 2, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 2, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 2, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 2, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 2, one, pieces
+4b856ca6c14fab811ff19df60ba383df9a5aa72c4895b8e6b7fa728f9ff87883  lz4 frame level 2, text, one call
+2f531bfd9c06bfff5896df204f0e2190a319fd2a0e4fefbf546f9960be6eb56a  lz4 frame level 2, text, one write
+2f531bfd9c06bfff5896df204f0e2190a319fd2a0e4fefbf546f9960be6eb56a  lz4 frame level 2, text, pieces
+ed42c35a2fee0de0e6ce5191ceeda57c592228197dc9bf5e6a6072e28c7d8f07  lz4 frame level 2, mixed, one call
+31fde936e827f72fb1d7dcf538bcd85a11d2990e48932f624e0cace77e5bc76d  lz4 frame level 2, mixed, one write
+31fde936e827f72fb1d7dcf538bcd85a11d2990e48932f624e0cace77e5bc76d  lz4 frame level 2, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 3, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 3, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 3, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 3, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 3, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 3, one, pieces
+8689c0926818cc2525854f6b9e92cc20695947f2c0bc6861a61c3584da923943  lz4 frame level 3, text, one call
+e4162f20ebe861bf0c448a251eec3a91e087705cc435d1042e12c81e189248bf  lz4 frame level 3, text, one write
+e4162f20ebe861bf0c448a251eec3a91e087705cc435d1042e12c81e189248bf  lz4 frame level 3, text, pieces
+750f65bed8b9cab7693191a02305fcbb1f3bfc0e26ea3d25038c1f42a9c217bb  lz4 frame level 3, mixed, one call
+2a5fe058e043b0c3c02afeb5f0a54c1eefa15a90f14709b5716c23812d879d7f  lz4 frame level 3, mixed, one write
+2a5fe058e043b0c3c02afeb5f0a54c1eefa15a90f14709b5716c23812d879d7f  lz4 frame level 3, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 4, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 4, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 4, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 4, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 4, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 4, one, pieces
+12faa7b16d7a61c5ebfc7fe54ae5e687f82fd9efe4a5ad69d8a1cda3ae6a3a0f  lz4 frame level 4, text, one call
+6b3cbb0e3c7c7c619c00528fe2859971b755b4da9a614c63133cd00dd1211b0c  lz4 frame level 4, text, one write
+6b3cbb0e3c7c7c619c00528fe2859971b755b4da9a614c63133cd00dd1211b0c  lz4 frame level 4, text, pieces
+0e8167a8d059ac3e4dc1c68dbbd860eb19fc608c107acbb7586a9ec2ab561fb8  lz4 frame level 4, mixed, one call
+95be0cbf64984955c4d52f50122696c20e8d34eb876f9380e6be98537221bb3a  lz4 frame level 4, mixed, one write
+95be0cbf64984955c4d52f50122696c20e8d34eb876f9380e6be98537221bb3a  lz4 frame level 4, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 5, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 5, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 5, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 5, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 5, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 5, one, pieces
+b991571393dec686ac625e36e3686bb1c714a5b7ed51116ffd4a5c53a5cb13c7  lz4 frame level 5, text, one call
+7790d7809b1d880735bab561627779d75b8e42884f0ffe347cb07d8bde64a477  lz4 frame level 5, text, one write
+7790d7809b1d880735bab561627779d75b8e42884f0ffe347cb07d8bde64a477  lz4 frame level 5, text, pieces
+142e72151c7adab8a68f447196993dc6078350577108130cc5c80ad25df9506a  lz4 frame level 5, mixed, one call
+3fa3c8f3dacc4fe879b7d433063c7e96f0b378623f39a7de76b1dfb9ea76a610  lz4 frame level 5, mixed, one write
+3fa3c8f3dacc4fe879b7d433063c7e96f0b378623f39a7de76b1dfb9ea76a610  lz4 frame level 5, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 6, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 6, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 6, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 6, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 6, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 6, one, pieces
+bb565427521f42265709145b1caf085b5a5e3a944f94756b27273b1aebac77ee  lz4 frame level 6, text, one call
+816d364f1c76c4139d774f1a5524eb10dd5f9e1089c4e3f4645b422f8b127ae1  lz4 frame level 6, text, one write
+816d364f1c76c4139d774f1a5524eb10dd5f9e1089c4e3f4645b422f8b127ae1  lz4 frame level 6, text, pieces
+e0237a587870cf2ee9e6f8d458cb495a3031729cc30f62769978faaa36543bbb  lz4 frame level 6, mixed, one call
+71f7202888c0a9b8555eacdb44681fbaa66221c5991ec2e41a772d165c116edd  lz4 frame level 6, mixed, one write
+71f7202888c0a9b8555eacdb44681fbaa66221c5991ec2e41a772d165c116edd  lz4 frame level 6, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 7, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 7, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 7, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 7, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 7, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 7, one, pieces
+379f4b282a4cc485547a005bc20b6805361a496d5c56fe73a3f0ad0e4f8144f6  lz4 frame level 7, text, one call
+9f6ac8354a5405c678186d8d469c2c5f21666561aa3fa4d7e5431b27f536c44f  lz4 frame level 7, text, one write
+9f6ac8354a5405c678186d8d469c2c5f21666561aa3fa4d7e5431b27f536c44f  lz4 frame level 7, text, pieces
+54bbd046118aef17652aab7edb958c4e7a80d5709902dbbabcf06687d08a428f  lz4 frame level 7, mixed, one call
+702d39cd5c59e2a521db689bf91aaf8a7aec78f39e7b87620c28c0249785a5f7  lz4 frame level 7, mixed, one write
+702d39cd5c59e2a521db689bf91aaf8a7aec78f39e7b87620c28c0249785a5f7  lz4 frame level 7, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 8, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 8, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 8, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 8, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 8, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 8, one, pieces
+0ea31e8c73343468580b1fbcfdae046238b52ffaa3adafb837e44a6bf76bc565  lz4 frame level 8, text, one call
+0542dfe7752a65f8ebf51a8cb6cf0911adf010ed1e32d5854d9ac990bb34c7dc  lz4 frame level 8, text, one write
+0542dfe7752a65f8ebf51a8cb6cf0911adf010ed1e32d5854d9ac990bb34c7dc  lz4 frame level 8, text, pieces
+849eca6c8eb8ac2e8c9d37b50938e7cc2d177f90fa4a995f1ef6b6a0a8103626  lz4 frame level 8, mixed, one call
+6c096992d747561ec29af56141ad12e581f786a183cc6190079ccd28f5159856  lz4 frame level 8, mixed, one write
+6c096992d747561ec29af56141ad12e581f786a183cc6190079ccd28f5159856  lz4 frame level 8, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 9, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 9, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 9, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 9, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 9, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 9, one, pieces
+975b9c98d564899f4243316d728f9ce31c6deffab675d16551ba458c93b6687b  lz4 frame level 9, text, one call
+e793d9b281cfdfcde7a2c79055ee996f4fe009403969b93ab7ed4ab5f807621f  lz4 frame level 9, text, one write
+e793d9b281cfdfcde7a2c79055ee996f4fe009403969b93ab7ed4ab5f807621f  lz4 frame level 9, text, pieces
+34f9ee2b45ff44b8b4eedc5770fb6fad3e6d542515fa9e828a03eb30b108d17d  lz4 frame level 9, mixed, one call
+e23d6bd6451d0e97354c6d59dfa0e3af9c6ee5fdc111deabcc510954f0e81b99  lz4 frame level 9, mixed, one write
+e23d6bd6451d0e97354c6d59dfa0e3af9c6ee5fdc111deabcc510954f0e81b99  lz4 frame level 9, mixed, pieces
+b3e048230246f50662687e7e693ea1f5815b29e83048513b6bd876c68877086d  lz4 frame level 9, far, one call
+9a8b8be3689eb6a9d40165dda9a5ff89c85c9090fb49935c0d2a162308501c97  lz4 frame level 9, far, one write
+9a8b8be3689eb6a9d40165dda9a5ff89c85c9090fb49935c0d2a162308501c97  lz4 frame level 9, far, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 10, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 10, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 10, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 10, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 10, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 10, one, pieces
+46223bf8676f0433778b9e584f6fa0d6335cc95f073da5af52b150ce2b953a36  lz4 frame level 10, text, one call
+621af2ea340e76af689974cacb1c560ad22d4fa5915f47eac0537699524177cd  lz4 frame level 10, text, one write
+621af2ea340e76af689974cacb1c560ad22d4fa5915f47eac0537699524177cd  lz4 frame level 10, text, pieces
+25ee85f29d326d73fc99d8534b971af9ee037b5dd080797c2a4358b3262114a9  lz4 frame level 10, mixed, one call
+9d5533b9258606000c428085e05438a86cf594a5b3da1544f4b12369ac87e102  lz4 frame level 10, mixed, one write
+9d5533b9258606000c428085e05438a86cf594a5b3da1544f4b12369ac87e102  lz4 frame level 10, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 11, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 11, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 11, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 11, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 11, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 11, one, pieces
+f500e2bc022b71df5512b90604b19dee755d166be29062d2d3fdd594792d49bd  lz4 frame level 11, text, one call
+19c2223c46c64d4db299b1f7867da56aaaba5df9d670c5e67820a446ec327737  lz4 frame level 11, text, one write
+19c2223c46c64d4db299b1f7867da56aaaba5df9d670c5e67820a446ec327737  lz4 frame level 11, text, pieces
+a026b8474eed5e58738ce71ac524be42f517f0262e742bf4a0279077c878fb59  lz4 frame level 11, mixed, one call
+62a411935189a6d96cac9f58269d36a6a050c5dde58de928314e39fc5387ee88  lz4 frame level 11, mixed, one write
+62a411935189a6d96cac9f58269d36a6a050c5dde58de928314e39fc5387ee88  lz4 frame level 11, mixed, pieces
+31c7159540742b45a08208436197de1aee69d1946dc4bd94c18c2c8807255f50  lz4 frame level 12, empty, one call
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 12, empty, one write
+ff6f89111a901534caf078ce734ec3ff5420dc4d6d8e54ff807a297430c5d3a0  lz4 frame level 12, empty, pieces
+2bff3982896822a778e112a60744dae7c998d3577d400c797985432483b3fb87  lz4 frame level 12, one, one call
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 12, one, one write
+ef962c009e01135d4511b7c11cf1f42325c7f06520126dac90ecdb168d9384ba  lz4 frame level 12, one, pieces
+3e239660dce01fe69103feb306c86679f31df6af989aab21f67ba6a11541a7d5  lz4 frame level 12, text, one call
+6c5be1d2387bff296307a286c61dcbd06849fe14a2c03bc86c078c39becfe85c  lz4 frame level 12, text, one write
+6c5be1d2387bff296307a286c61dcbd06849fe14a2c03bc86c078c39becfe85c  lz4 frame level 12, text, pieces
+f8e56bd6a4ec6eb03e9286993af36c6d4612828a6138e85c3226ff79f24558af  lz4 frame level 12, mixed, one call
+31be12202b040e5bfd8f2e31931b12dc21ba1f963b108499638a38f980af79b5  lz4 frame level 12, mixed, one write
+31be12202b040e5bfd8f2e31931b12dc21ba1f963b108499638a38f980af79b5  lz4 frame level 12, mixed, pieces
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level -5, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level -5, one, one call
+cbb97b8c160e9f06e7dec163d7b042e299439c298476408a6029755e596590d5  lz4 block level -5, text, one call
+abf205584f822a3be3ca323ceb7749f76fe43afae8707909b6803e8b25b45597  lz4 block level -5, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level -1, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level -1, one, one call
+ec2c2a9b438f48191299eae7abeb45b388727d43331de22a521bfc08ade909fd  lz4 block level -1, text, one call
+aa514b082ba0c4e98613407442e13cb74b59c02333726f22a8cc805bf4629e74  lz4 block level -1, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 0, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 0, one, one call
+2609ea5c75585585c238a287502469fdec9082fbbd347eac3dc4b025cc178399  lz4 block level 0, text, one call
+eecc9fe447dc7770f484fbe6b0ca0a235a5de8f5d249a609c0c54ae229b2ba79  lz4 block level 0, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 1, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 1, one, one call
+2609ea5c75585585c238a287502469fdec9082fbbd347eac3dc4b025cc178399  lz4 block level 1, text, one call
+eecc9fe447dc7770f484fbe6b0ca0a235a5de8f5d249a609c0c54ae229b2ba79  lz4 block level 1, mixed, one call
+0e27d2b22317a16702bf310ca37ca0237cd031f114e5208a11eb76590eddfd34  lz4 block level 1, far, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 2, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 2, one, one call
+e0b156e21c8bc56fc1643e6bc9ed3ec23a99e62d4e604990c506f4c90fbabf51  lz4 block level 2, text, one call
+c9dd501d203dd71eb6b84668f649bfbaec1af362ff437a68b95e47f0f0e44b81  lz4 block level 2, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 3, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 3, one, one call
+aabab42584b5dcfc4063ef5662984903431445a04142760010a3534ce6f628cd  lz4 block level 3, text, one call
+2f177e531be51a38523bbce2a8a1c9e767fff42a9c1c84cdc725db4a7c989aae  lz4 block level 3, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 4, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 4, one, one call
+42261fb7447a7cee380a19d448063255d3c5e8a59ce8a304f1ce85afd07eb0a1  lz4 block level 4, text, one call
+9e609f88395197bd236899594e23accfd702c07299a827fa809169773867e384  lz4 block level 4, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 5, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 5, one, one call
+e9ac47ca17c8e4e971175049afd134d099b234e68263fdc7aee57aa464ee775c  lz4 block level 5, text, one call
+232d308bdd670e30e3d70906c316c74597b535d655c48646755adf8a6dbfcc42  lz4 block level 5, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 6, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 6, one, one call
+6b441581c990180a94612135f100ef9428563f42e29faa09f7f5da055276f65a  lz4 block level 6, text, one call
+546780559a25b3d4c4ceb0be0ff5ee5c22f24c3be6c76576ea61dfbee95eb347  lz4 block level 6, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 7, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 7, one, one call
+975f7a9e90b732500a1ab9febac5af39fb826d54a3411b74dec3d3f673582808  lz4 block level 7, text, one call
+bc8bdca0c2ce238fbf7616bf011ba378edf17f16c1375261ddc1ea0ab03d2b30  lz4 block level 7, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 8, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 8, one, one call
+89697a1e4d2e7959d1545bab480c2050117ced14378f16d205b6f5eb48f86897  lz4 block level 8, text, one call
+511116ba594317e332989c70fb8e0312a0c3fe2324e582af830ce2d8483135a1  lz4 block level 8, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 9, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 9, one, one call
+23f8cb4dd82153904303f23c5d0f5d3e2ce1539bfc6394601789ca73ff525642  lz4 block level 9, text, one call
+9db1c5428588a7045be5c394fb9d6ad0e1093644631f10c1b1a43d81d2f80f06  lz4 block level 9, mixed, one call
+b6fc5cc8677725eae2f53277d7f03871684a685ca544fe010f01bb0ccb48319d  lz4 block level 9, far, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 10, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 10, one, one call
+0ccf40c95a900daee505a07d46be53323595fd1843942f145b417c06245724c0  lz4 block level 10, text, one call
+d3b2fe96b486ec929102cb72d9b1b158e40325fa4ec8d64e332d6a2939814f1d  lz4 block level 10, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 11, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 11, one, one call
+3e19ec8c0ea0f2966f6290e46bc476bffb65d042739c7900ba54a32d4bc7ccaf  lz4 block level 11, text, one call
+0e800e53164db647f7b7522b01558ac330c670e19bcb989602c323fa14751daa  lz4 block level 11, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lz4 block level 12, empty, one call
+b97f9ce273575007e0a9881a8c1798f2d6cfc6b4562d6e090eaaf0c45d88030c  lz4 block level 12, one, one call
+9a90031f5aed2a5c475d6ba97b9e58992990b28ed38d74d23c691952ce714663  lz4 block level 12, text, one call
+67ee2caa9891ebf166ea673e39e1a7bb3f9a84753399c190fccd53d7c538255f  lz4 block level 12, mixed, one call
+a99ac9cc2f7b767704ca05da875f03a4266dc8a57d35e78d7a71cac5e948d50a  lz4 level 1 linked 64 KiB blocks with checksums, far, pieces
+d8d2d3e80347880337dcd42fae7872818c10be61f3071a2732f37ee5699d977d  lz4 level 1 dictionary, mixed
+f2878fcf71b5620c1cfc7aba91723aa1ac6b1d6cbbb4fd443ef37703fd61ec30  lz4 level 9 linked 64 KiB blocks with checksums, far, pieces
+b68073bbcbfd61196ec4645b00c7079a0bb3fa2e66e7f89422561bd8d590326d  lz4 level 9 dictionary, mixed
+7b47d47ac65f4ae1c933b92ada8c3588ec8e51e3e4bb9abc4ebab73372f315f0  lz4 frame level 1, large
+b273e2b8b11c4c0eaa11e4e73a5b5b7fde7593adfc9d11c426c30f980bc5dd0f  lz4 trained dictionary bytes
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  Raw level 0, empty, one call
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  Raw level 0, empty, one write
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  Raw level 0, empty, pieces
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  Raw level 0, one, one call
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  Raw level 0, one, one write
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  Raw level 0, one, pieces
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  Raw level 0, text, one call
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  Raw level 0, text, one write
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  Raw level 0, text, pieces
+7ed2b039fec51b0d34aca2d999aa567c8fedccf19b8523a12c3caf9a0849e758  Raw level 0, mixed, one call
+7ed2b039fec51b0d34aca2d999aa567c8fedccf19b8523a12c3caf9a0849e758  Raw level 0, mixed, one write
+7ed2b039fec51b0d34aca2d999aa567c8fedccf19b8523a12c3caf9a0849e758  Raw level 0, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 1, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 1, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 1, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 1, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 1, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 1, one, pieces
+5e1be31f4be77d36cf13ba09116be02696551fff3c8a428a781069f72a754dd4  Raw level 1, text, one call
+5e1be31f4be77d36cf13ba09116be02696551fff3c8a428a781069f72a754dd4  Raw level 1, text, one write
+5e1be31f4be77d36cf13ba09116be02696551fff3c8a428a781069f72a754dd4  Raw level 1, text, pieces
+3157cdb29287dcdeb83586a3e920deabe2b8cf5359490429bf3e0ebf5019ee6b  Raw level 1, mixed, one call
+3157cdb29287dcdeb83586a3e920deabe2b8cf5359490429bf3e0ebf5019ee6b  Raw level 1, mixed, one write
+3157cdb29287dcdeb83586a3e920deabe2b8cf5359490429bf3e0ebf5019ee6b  Raw level 1, mixed, pieces
+279f4d9facd89f8eebc5e1d8d798321a3e6896a4ad146f51be9a85e4c1f161ff  Raw level 1, far, one call
+279f4d9facd89f8eebc5e1d8d798321a3e6896a4ad146f51be9a85e4c1f161ff  Raw level 1, far, one write
+279f4d9facd89f8eebc5e1d8d798321a3e6896a4ad146f51be9a85e4c1f161ff  Raw level 1, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 2, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 2, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 2, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 2, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 2, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 2, one, pieces
+fae883670244b245c36ae83a4f25c719899e5b8d558c45987953963fde1acb43  Raw level 2, text, one call
+fae883670244b245c36ae83a4f25c719899e5b8d558c45987953963fde1acb43  Raw level 2, text, one write
+fae883670244b245c36ae83a4f25c719899e5b8d558c45987953963fde1acb43  Raw level 2, text, pieces
+e251770871d0c2b5eebc1d281387bc797a962310e351d707a948d69ebd453d21  Raw level 2, mixed, one call
+e251770871d0c2b5eebc1d281387bc797a962310e351d707a948d69ebd453d21  Raw level 2, mixed, one write
+e251770871d0c2b5eebc1d281387bc797a962310e351d707a948d69ebd453d21  Raw level 2, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 3, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 3, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 3, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 3, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 3, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 3, one, pieces
+994185805e295231dc454bb17181ca52ce54c34c1ef79fe978baef76c6e91e83  Raw level 3, text, one call
+994185805e295231dc454bb17181ca52ce54c34c1ef79fe978baef76c6e91e83  Raw level 3, text, one write
+994185805e295231dc454bb17181ca52ce54c34c1ef79fe978baef76c6e91e83  Raw level 3, text, pieces
+6b14cd0e73fd1bac5fd7b4b2be71295e7c36bfa5a5883de4e5d685074b28ad90  Raw level 3, mixed, one call
+6b14cd0e73fd1bac5fd7b4b2be71295e7c36bfa5a5883de4e5d685074b28ad90  Raw level 3, mixed, one write
+6b14cd0e73fd1bac5fd7b4b2be71295e7c36bfa5a5883de4e5d685074b28ad90  Raw level 3, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 4, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 4, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 4, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 4, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 4, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 4, one, pieces
+d2a0bd0631cf1e34d5ee107de85a4856e77f0313cf1be0ed56ca3d0851782f29  Raw level 4, text, one call
+d2a0bd0631cf1e34d5ee107de85a4856e77f0313cf1be0ed56ca3d0851782f29  Raw level 4, text, one write
+d2a0bd0631cf1e34d5ee107de85a4856e77f0313cf1be0ed56ca3d0851782f29  Raw level 4, text, pieces
+5c85144ec00f35995ec0e0015a6cdeae0658701ab497c7e5ce71ef1f2d4188a4  Raw level 4, mixed, one call
+5c85144ec00f35995ec0e0015a6cdeae0658701ab497c7e5ce71ef1f2d4188a4  Raw level 4, mixed, one write
+5c85144ec00f35995ec0e0015a6cdeae0658701ab497c7e5ce71ef1f2d4188a4  Raw level 4, mixed, pieces
+408509a3521236c6a4d850ccf97ff3f86e7ec6ffa46aea69a1532c7cba981ebd  Raw level 4, far, one call
+408509a3521236c6a4d850ccf97ff3f86e7ec6ffa46aea69a1532c7cba981ebd  Raw level 4, far, one write
+408509a3521236c6a4d850ccf97ff3f86e7ec6ffa46aea69a1532c7cba981ebd  Raw level 4, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 5, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 5, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 5, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 5, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 5, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 5, one, pieces
+32d39a0867372ed24601f817179dea171dc107d4edef49b810cacfc196211d2f  Raw level 5, text, one call
+32d39a0867372ed24601f817179dea171dc107d4edef49b810cacfc196211d2f  Raw level 5, text, one write
+32d39a0867372ed24601f817179dea171dc107d4edef49b810cacfc196211d2f  Raw level 5, text, pieces
+c1a65c30591d8d1c4376814d7601053e5261eff627b4608e77c722cc39dbeaea  Raw level 5, mixed, one call
+c1a65c30591d8d1c4376814d7601053e5261eff627b4608e77c722cc39dbeaea  Raw level 5, mixed, one write
+c1a65c30591d8d1c4376814d7601053e5261eff627b4608e77c722cc39dbeaea  Raw level 5, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 6, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 6, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 6, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 6, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 6, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 6, one, pieces
+c47b70421f4a003fe4a2e0ea709149e2bb51ae3b7914c0a949ecb0ad1cd1da2c  Raw level 6, text, one call
+c47b70421f4a003fe4a2e0ea709149e2bb51ae3b7914c0a949ecb0ad1cd1da2c  Raw level 6, text, one write
+c47b70421f4a003fe4a2e0ea709149e2bb51ae3b7914c0a949ecb0ad1cd1da2c  Raw level 6, text, pieces
+0885857bbe5516439db3b00e9e9a7e0fd247d8533c9e3dfeb7d8a42c05c7794f  Raw level 6, mixed, one call
+0885857bbe5516439db3b00e9e9a7e0fd247d8533c9e3dfeb7d8a42c05c7794f  Raw level 6, mixed, one write
+0885857bbe5516439db3b00e9e9a7e0fd247d8533c9e3dfeb7d8a42c05c7794f  Raw level 6, mixed, pieces
+42d90ae8b1ae4c3b47de75398661aa75721e173a09eb7266eb7b3c5e496ce042  Raw level 6, far, one call
+42d90ae8b1ae4c3b47de75398661aa75721e173a09eb7266eb7b3c5e496ce042  Raw level 6, far, one write
+42d90ae8b1ae4c3b47de75398661aa75721e173a09eb7266eb7b3c5e496ce042  Raw level 6, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 7, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 7, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 7, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 7, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 7, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 7, one, pieces
+55fc98b0c297a425331da77b1f08a34313a095de965da6d81293cfba127037ed  Raw level 7, text, one call
+55fc98b0c297a425331da77b1f08a34313a095de965da6d81293cfba127037ed  Raw level 7, text, one write
+55fc98b0c297a425331da77b1f08a34313a095de965da6d81293cfba127037ed  Raw level 7, text, pieces
+b579271977a2731d4ed9ecf68cd2a798c50c1c3399a9eb2ee00c47e624e05e7c  Raw level 7, mixed, one call
+b579271977a2731d4ed9ecf68cd2a798c50c1c3399a9eb2ee00c47e624e05e7c  Raw level 7, mixed, one write
+b579271977a2731d4ed9ecf68cd2a798c50c1c3399a9eb2ee00c47e624e05e7c  Raw level 7, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 8, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 8, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 8, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 8, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 8, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 8, one, pieces
+39fd923348ec263ea71222f3deb1a227dde699da77743413be008a821ae135fb  Raw level 8, text, one call
+39fd923348ec263ea71222f3deb1a227dde699da77743413be008a821ae135fb  Raw level 8, text, one write
+39fd923348ec263ea71222f3deb1a227dde699da77743413be008a821ae135fb  Raw level 8, text, pieces
+4e8108bcc2934019d1c093fd3a652aa6f5b56e45e6a3f78e5bf795b58dd1e811  Raw level 8, mixed, one call
+4e8108bcc2934019d1c093fd3a652aa6f5b56e45e6a3f78e5bf795b58dd1e811  Raw level 8, mixed, one write
+4e8108bcc2934019d1c093fd3a652aa6f5b56e45e6a3f78e5bf795b58dd1e811  Raw level 8, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 9, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 9, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 9, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 9, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 9, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 9, one, pieces
+b7465838c1b492b7ed7fe19695411260fde41014374acec83742bf644897e626  Raw level 9, text, one call
+b7465838c1b492b7ed7fe19695411260fde41014374acec83742bf644897e626  Raw level 9, text, one write
+b7465838c1b492b7ed7fe19695411260fde41014374acec83742bf644897e626  Raw level 9, text, pieces
+74e72c7b564aacbfbc0d95f59782828da896e894834db141f09f8be5072a5d12  Raw level 9, mixed, one call
+74e72c7b564aacbfbc0d95f59782828da896e894834db141f09f8be5072a5d12  Raw level 9, mixed, one write
+74e72c7b564aacbfbc0d95f59782828da896e894834db141f09f8be5072a5d12  Raw level 9, mixed, pieces
+ec3b95e7b3d23a4c752b681d39b1fb51c924800969d95836504e6a7f27066f43  Raw level 9, far, one call
+ec3b95e7b3d23a4c752b681d39b1fb51c924800969d95836504e6a7f27066f43  Raw level 9, far, one write
+ec3b95e7b3d23a4c752b681d39b1fb51c924800969d95836504e6a7f27066f43  Raw level 9, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 10, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 10, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 10, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 10, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 10, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 10, one, pieces
+a1cc1abcbc3986cdda98a151f17a157148b0feb54a6ee3a6633d674b642ea504  Raw level 10, text, one call
+a1cc1abcbc3986cdda98a151f17a157148b0feb54a6ee3a6633d674b642ea504  Raw level 10, text, one write
+a1cc1abcbc3986cdda98a151f17a157148b0feb54a6ee3a6633d674b642ea504  Raw level 10, text, pieces
+8cb435b3011e23a3839b3734092e1c53bb1babedea23d188ee13b5416883a4c6  Raw level 10, mixed, one call
+8cb435b3011e23a3839b3734092e1c53bb1babedea23d188ee13b5416883a4c6  Raw level 10, mixed, one write
+8cb435b3011e23a3839b3734092e1c53bb1babedea23d188ee13b5416883a4c6  Raw level 10, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 11, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 11, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 11, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 11, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 11, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 11, one, pieces
+6d2cf9dced47978bcebae2845ae4380be850637ce86bb4c6c091c241f71366d8  Raw level 11, text, one call
+6d2cf9dced47978bcebae2845ae4380be850637ce86bb4c6c091c241f71366d8  Raw level 11, text, one write
+6d2cf9dced47978bcebae2845ae4380be850637ce86bb4c6c091c241f71366d8  Raw level 11, text, pieces
+65dec8e1302862c1c0505998cb6630c4da5839416447dad3c1c4f5d71e437c7c  Raw level 11, mixed, one call
+65dec8e1302862c1c0505998cb6630c4da5839416447dad3c1c4f5d71e437c7c  Raw level 11, mixed, one write
+65dec8e1302862c1c0505998cb6630c4da5839416447dad3c1c4f5d71e437c7c  Raw level 11, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 12, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 12, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  Raw level 12, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 12, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 12, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  Raw level 12, one, pieces
+e7d138b03a23cf7849f13e0f6eb3e3059e91fe9f9e548a9c3162714418298e3d  Raw level 12, text, one call
+e7d138b03a23cf7849f13e0f6eb3e3059e91fe9f9e548a9c3162714418298e3d  Raw level 12, text, one write
+e7d138b03a23cf7849f13e0f6eb3e3059e91fe9f9e548a9c3162714418298e3d  Raw level 12, text, pieces
+cf11095472131b3ab1b3fca28a7160d799ca141de133700d865135853aed1869  Raw level 12, mixed, one call
+cf11095472131b3ab1b3fca28a7160d799ca141de133700d865135853aed1869  Raw level 12, mixed, one write
+cf11095472131b3ab1b3fca28a7160d799ca141de133700d865135853aed1869  Raw level 12, mixed, pieces
+09d469dfeeaf4c436fd3f80ba7e168bcc34e5050993b5da3c8416fbae680f18f  ZLib level 1, empty, one call
+09d469dfeeaf4c436fd3f80ba7e168bcc34e5050993b5da3c8416fbae680f18f  ZLib level 1, empty, one write
+09d469dfeeaf4c436fd3f80ba7e168bcc34e5050993b5da3c8416fbae680f18f  ZLib level 1, empty, pieces
+fdf6afa499c6ce6597e0d746f0ebc4b9f76da9b548a4bf7c7391425859031505  ZLib level 1, one, one call
+fdf6afa499c6ce6597e0d746f0ebc4b9f76da9b548a4bf7c7391425859031505  ZLib level 1, one, one write
+fdf6afa499c6ce6597e0d746f0ebc4b9f76da9b548a4bf7c7391425859031505  ZLib level 1, one, pieces
+ec1b6d855f40dc5c31e3a36be2862d1237c19e073f0042771e3a92c1c13c8334  ZLib level 1, text, one call
+ec1b6d855f40dc5c31e3a36be2862d1237c19e073f0042771e3a92c1c13c8334  ZLib level 1, text, one write
+ec1b6d855f40dc5c31e3a36be2862d1237c19e073f0042771e3a92c1c13c8334  ZLib level 1, text, pieces
+5b9dc713c7d9a7ee65608cadf345b2ce34a43f9cfbe658e61974ccf8a7ffb856  ZLib level 1, mixed, one call
+5b9dc713c7d9a7ee65608cadf345b2ce34a43f9cfbe658e61974ccf8a7ffb856  ZLib level 1, mixed, one write
+5b9dc713c7d9a7ee65608cadf345b2ce34a43f9cfbe658e61974ccf8a7ffb856  ZLib level 1, mixed, pieces
+8714f937b64a2a58e1cd9d00e30e69c82beb1690e8ece2c55db83199d25a4a5d  ZLib level 1, far, one call
+8714f937b64a2a58e1cd9d00e30e69c82beb1690e8ece2c55db83199d25a4a5d  ZLib level 1, far, one write
+8714f937b64a2a58e1cd9d00e30e69c82beb1690e8ece2c55db83199d25a4a5d  ZLib level 1, far, pieces
+aca503def43dc086a5aaa5c3d6f86bcbbc2aa6a80007ddea4a81bce2b376fceb  ZLib level 6, empty, one call
+aca503def43dc086a5aaa5c3d6f86bcbbc2aa6a80007ddea4a81bce2b376fceb  ZLib level 6, empty, one write
+aca503def43dc086a5aaa5c3d6f86bcbbc2aa6a80007ddea4a81bce2b376fceb  ZLib level 6, empty, pieces
+9ea581fbd818a41868244759b8bc24bdcee73ea4585b6eea3827abe624dc9f4f  ZLib level 6, one, one call
+9ea581fbd818a41868244759b8bc24bdcee73ea4585b6eea3827abe624dc9f4f  ZLib level 6, one, one write
+9ea581fbd818a41868244759b8bc24bdcee73ea4585b6eea3827abe624dc9f4f  ZLib level 6, one, pieces
+b840a55c10f1e30f7dbd389eb5449ba5ae078689ffd7141bd64b39f0d553d083  ZLib level 6, text, one call
+b840a55c10f1e30f7dbd389eb5449ba5ae078689ffd7141bd64b39f0d553d083  ZLib level 6, text, one write
+b840a55c10f1e30f7dbd389eb5449ba5ae078689ffd7141bd64b39f0d553d083  ZLib level 6, text, pieces
+27b17eeec859fd96f39b36110f66c0695d04ed8973feb2d0fbb6cc402790999a  ZLib level 6, mixed, one call
+27b17eeec859fd96f39b36110f66c0695d04ed8973feb2d0fbb6cc402790999a  ZLib level 6, mixed, one write
+27b17eeec859fd96f39b36110f66c0695d04ed8973feb2d0fbb6cc402790999a  ZLib level 6, mixed, pieces
+151d9063383d331cbd386d756a5bf1d60be338fc0d896090b4f98524f53b6796  ZLib level 6, far, one call
+151d9063383d331cbd386d756a5bf1d60be338fc0d896090b4f98524f53b6796  ZLib level 6, far, one write
+151d9063383d331cbd386d756a5bf1d60be338fc0d896090b4f98524f53b6796  ZLib level 6, far, pieces
+b171e283c6145acf2b923098dbbc40ffc39b4f1db0212928f9869747376c4ac8  ZLib level 9, empty, one call
+b171e283c6145acf2b923098dbbc40ffc39b4f1db0212928f9869747376c4ac8  ZLib level 9, empty, one write
+b171e283c6145acf2b923098dbbc40ffc39b4f1db0212928f9869747376c4ac8  ZLib level 9, empty, pieces
+2ed4a16e21455aac4bbc45a7b35d60f7d9557576e8a67a6217ceb94df279a831  ZLib level 9, one, one call
+2ed4a16e21455aac4bbc45a7b35d60f7d9557576e8a67a6217ceb94df279a831  ZLib level 9, one, one write
+2ed4a16e21455aac4bbc45a7b35d60f7d9557576e8a67a6217ceb94df279a831  ZLib level 9, one, pieces
+731261b9f12c59be62d2d61c1e0433aa622a045e1bf87b2ac667fcf63f57a49d  ZLib level 9, text, one call
+731261b9f12c59be62d2d61c1e0433aa622a045e1bf87b2ac667fcf63f57a49d  ZLib level 9, text, one write
+731261b9f12c59be62d2d61c1e0433aa622a045e1bf87b2ac667fcf63f57a49d  ZLib level 9, text, pieces
+8cb09e4ebf8954528a7d98df831996e10fcc36732cc0c9e2839fd59a553e9945  ZLib level 9, mixed, one call
+8cb09e4ebf8954528a7d98df831996e10fcc36732cc0c9e2839fd59a553e9945  ZLib level 9, mixed, one write
+8cb09e4ebf8954528a7d98df831996e10fcc36732cc0c9e2839fd59a553e9945  ZLib level 9, mixed, pieces
+c61b125ccdf948a7b213e55d6351eb91d16d2e2236c7e00abac91dabff1c7e15  ZLib level 9, far, one call
+c61b125ccdf948a7b213e55d6351eb91d16d2e2236c7e00abac91dabff1c7e15  ZLib level 9, far, one write
+c61b125ccdf948a7b213e55d6351eb91d16d2e2236c7e00abac91dabff1c7e15  ZLib level 9, far, pieces
+458c5a203299dd326aa747fee1bbc7709bfbd560507d1603459d9f7d9eb6be76  GZip level 1, empty, one call
+458c5a203299dd326aa747fee1bbc7709bfbd560507d1603459d9f7d9eb6be76  GZip level 1, empty, one write
+458c5a203299dd326aa747fee1bbc7709bfbd560507d1603459d9f7d9eb6be76  GZip level 1, empty, pieces
+79a555efd2fa97223a48ce1f5c7925cfeee64a2f9473ed5b9a59959d0af304ce  GZip level 1, one, one call
+79a555efd2fa97223a48ce1f5c7925cfeee64a2f9473ed5b9a59959d0af304ce  GZip level 1, one, one write
+79a555efd2fa97223a48ce1f5c7925cfeee64a2f9473ed5b9a59959d0af304ce  GZip level 1, one, pieces
+35f7f5b369550b10067356af961b77f233a8e6995ac6ce38fc70072b3ac5d410  GZip level 1, text, one call
+35f7f5b369550b10067356af961b77f233a8e6995ac6ce38fc70072b3ac5d410  GZip level 1, text, one write
+35f7f5b369550b10067356af961b77f233a8e6995ac6ce38fc70072b3ac5d410  GZip level 1, text, pieces
+554059b97f2ffb2d8a1238d786483408ef53a1aeebfdd9ff57b8650c51687e13  GZip level 1, mixed, one call
+554059b97f2ffb2d8a1238d786483408ef53a1aeebfdd9ff57b8650c51687e13  GZip level 1, mixed, one write
+554059b97f2ffb2d8a1238d786483408ef53a1aeebfdd9ff57b8650c51687e13  GZip level 1, mixed, pieces
+308ce8908a12ec93a271e24415117c0ef5902baa0065c90096934f68499858d0  GZip level 1, far, one call
+308ce8908a12ec93a271e24415117c0ef5902baa0065c90096934f68499858d0  GZip level 1, far, one write
+308ce8908a12ec93a271e24415117c0ef5902baa0065c90096934f68499858d0  GZip level 1, far, pieces
+ac73670af3abed54ac6fb4695131f4099be9fbe39d6076c5d0264a6bbdae9d83  GZip level 6, empty, one call
+ac73670af3abed54ac6fb4695131f4099be9fbe39d6076c5d0264a6bbdae9d83  GZip level 6, empty, one write
+ac73670af3abed54ac6fb4695131f4099be9fbe39d6076c5d0264a6bbdae9d83  GZip level 6, empty, pieces
+c8e55af2c6409c8ee0e2b3369b2453196c0f935ef9341f9ad1d6e3b8f737a2ed  GZip level 6, one, one call
+c8e55af2c6409c8ee0e2b3369b2453196c0f935ef9341f9ad1d6e3b8f737a2ed  GZip level 6, one, one write
+c8e55af2c6409c8ee0e2b3369b2453196c0f935ef9341f9ad1d6e3b8f737a2ed  GZip level 6, one, pieces
+75cab5ffb66f30adee80883b79158c44346376726dde4f7e8bd69d0aa3eaad60  GZip level 6, text, one call
+75cab5ffb66f30adee80883b79158c44346376726dde4f7e8bd69d0aa3eaad60  GZip level 6, text, one write
+75cab5ffb66f30adee80883b79158c44346376726dde4f7e8bd69d0aa3eaad60  GZip level 6, text, pieces
+1fbf928eb52d09c20be975af9ecd24107dfd610cc208a7e3b32548e4b55fc335  GZip level 6, mixed, one call
+1fbf928eb52d09c20be975af9ecd24107dfd610cc208a7e3b32548e4b55fc335  GZip level 6, mixed, one write
+1fbf928eb52d09c20be975af9ecd24107dfd610cc208a7e3b32548e4b55fc335  GZip level 6, mixed, pieces
+f1e22567f67e232a2e33d848ee7dabf05792a4ed61198a2707fc454fe0b2abe6  GZip level 6, far, one call
+f1e22567f67e232a2e33d848ee7dabf05792a4ed61198a2707fc454fe0b2abe6  GZip level 6, far, one write
+f1e22567f67e232a2e33d848ee7dabf05792a4ed61198a2707fc454fe0b2abe6  GZip level 6, far, pieces
+9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64  GZip level 9, empty, one call
+9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64  GZip level 9, empty, one write
+9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64  GZip level 9, empty, pieces
+8ef78e5f7e4b2f8a7b2f5e5f816bdd2699da484878922568833b38b009a09d85  GZip level 9, one, one call
+8ef78e5f7e4b2f8a7b2f5e5f816bdd2699da484878922568833b38b009a09d85  GZip level 9, one, one write
+8ef78e5f7e4b2f8a7b2f5e5f816bdd2699da484878922568833b38b009a09d85  GZip level 9, one, pieces
+0b9c1382e4c1b318e9ddded16c3b791fcde687020ddf7a6ca9a727a2e1f9b15a  GZip level 9, text, one call
+0b9c1382e4c1b318e9ddded16c3b791fcde687020ddf7a6ca9a727a2e1f9b15a  GZip level 9, text, one write
+0b9c1382e4c1b318e9ddded16c3b791fcde687020ddf7a6ca9a727a2e1f9b15a  GZip level 9, text, pieces
+445252b9f229886453f6af1d8d73ffa8200e1f7eeae8e1eb638b7f31f939607f  GZip level 9, mixed, one call
+445252b9f229886453f6af1d8d73ffa8200e1f7eeae8e1eb638b7f31f939607f  GZip level 9, mixed, one write
+445252b9f229886453f6af1d8d73ffa8200e1f7eeae8e1eb638b7f31f939607f  GZip level 9, mixed, pieces
+87a413bc23a5c57d55c4024131f03dac804d01f6a7bb82552c46d738178f99fd  GZip level 9, far, one call
+87a413bc23a5c57d55c4024131f03dac804d01f6a7bb82552c46d738178f99fd  GZip level 9, far, one write
+87a413bc23a5c57d55c4024131f03dac804d01f6a7bb82552c46d738178f99fd  GZip level 9, far, pieces
+61803d523df4b9d754f1726f15036229f9ded92257fbc91680eddeeba9c385d9  deflate strategy HuffmanOnly, mixed
+9779da2dfad6731a5ca449aca1ba00540bbc4f532b2cdf30cc7b6cd77ed32d67  deflate strategy RunLength, mixed
+8e09571447d7aa343d589a16b6693e05546a81b2c206e1cc8b5c30137edd20f6  deflate strategy FixedCodes, mixed
+d75eeed7f6f728e71406446488724dda5566ccf75c4be8f6cea65b32f9d3fcd4  zlib dictionary, mixed
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  deflate64 level 0, empty, one call
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  deflate64 level 0, empty, one write
+f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427  deflate64 level 0, empty, pieces
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  deflate64 level 0, one, one call
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  deflate64 level 0, one, one write
+6574837275d4f23a2167e64a5f833ab5e46659ad434a379cc4660c5491a69145  deflate64 level 0, one, pieces
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  deflate64 level 0, text, one call
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  deflate64 level 0, text, one write
+fac95dbbc9f14d591cd30d8489790e82bcc704eca55f9ba4ad88766409b43819  deflate64 level 0, text, pieces
+31e24101e575c6c9ce11535d637f5295866adbe140a73e6728dd8db88180a295  deflate64 level 0, mixed, one call
+31e24101e575c6c9ce11535d637f5295866adbe140a73e6728dd8db88180a295  deflate64 level 0, mixed, one write
+31e24101e575c6c9ce11535d637f5295866adbe140a73e6728dd8db88180a295  deflate64 level 0, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 1, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 1, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 1, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 1, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 1, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 1, one, pieces
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 1, text, one call
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 1, text, one write
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 1, text, pieces
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 1, mixed, one call
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 1, mixed, one write
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 1, mixed, pieces
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 1, far, one call
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 1, far, one write
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 1, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 2, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 2, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 2, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 2, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 2, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 2, one, pieces
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 2, text, one call
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 2, text, one write
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 2, text, pieces
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 2, mixed, one call
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 2, mixed, one write
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 2, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 3, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 3, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 3, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 3, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 3, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 3, one, pieces
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 3, text, one call
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 3, text, one write
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 3, text, pieces
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 3, mixed, one call
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 3, mixed, one write
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 3, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 4, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 4, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 4, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 4, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 4, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 4, one, pieces
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 4, text, one call
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 4, text, one write
+19a0fc275d2670b05af3b7723fdc0408b970c430cfe458d63381b0d16278741d  deflate64 level 4, text, pieces
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 4, mixed, one call
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 4, mixed, one write
+cf32f57572843d2f4686b51a658cd56c102c8e176057a87c0dee2abaedcb7fa3  deflate64 level 4, mixed, pieces
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 4, far, one call
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 4, far, one write
+2b60c9168ccf11572ad51cc69717d00a82f97b4a98713b0595979d180041fdae  deflate64 level 4, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 5, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 5, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 5, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 5, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 5, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 5, one, pieces
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 5, text, one call
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 5, text, one write
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 5, text, pieces
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 5, mixed, one call
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 5, mixed, one write
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 5, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 6, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 6, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 6, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 6, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 6, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 6, one, pieces
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 6, text, one call
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 6, text, one write
+376b5f85fe09bf156470a49c78f204bd5dcac7c0373e5975e66ce60f1a34f825  deflate64 level 6, text, pieces
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 6, mixed, one call
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 6, mixed, one write
+e220942a0503dbfdc671e9b5a1ecd8f076b40afc2fc937d3ce22549e81a57061  deflate64 level 6, mixed, pieces
+d76705c30287fec7ba017fa31c7c6f4c5c7ed21a90a0dd7e5de673edf1938643  deflate64 level 6, far, one call
+d76705c30287fec7ba017fa31c7c6f4c5c7ed21a90a0dd7e5de673edf1938643  deflate64 level 6, far, one write
+d76705c30287fec7ba017fa31c7c6f4c5c7ed21a90a0dd7e5de673edf1938643  deflate64 level 6, far, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 7, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 7, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 7, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 7, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 7, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 7, one, pieces
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 7, text, one call
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 7, text, one write
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 7, text, pieces
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 7, mixed, one call
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 7, mixed, one write
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 7, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 8, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 8, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 8, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 8, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 8, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 8, one, pieces
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 8, text, one call
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 8, text, one write
+d2011e8da4e5b564cefbf98f8b244b093dc90f4b50220c82f34b33c1679ecaef  deflate64 level 8, text, pieces
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 8, mixed, one call
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 8, mixed, one write
+07a61faf75103c471dfb942795075d5f28cf230fe8ea3bea127afef21ce249dd  deflate64 level 8, mixed, pieces
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 9, empty, one call
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 9, empty, one write
+9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9  deflate64 level 9, empty, pieces
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 9, one, one call
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 9, one, one write
+084bce4a566f55175390a0e0e17c48cf12395924c59061341c744e3f77c4350d  deflate64 level 9, one, pieces
+43b36f070f7eda68d245a33e58aed14f745860d6e8184777130d96a1028271b9  deflate64 level 9, text, one call
+43b36f070f7eda68d245a33e58aed14f745860d6e8184777130d96a1028271b9  deflate64 level 9, text, one write
+43b36f070f7eda68d245a33e58aed14f745860d6e8184777130d96a1028271b9  deflate64 level 9, text, pieces
+d6b0b6a3b73d9deaa1078a3c4659e6c8879139c99b4e025e140817346fc55f52  deflate64 level 9, mixed, one call
+d6b0b6a3b73d9deaa1078a3c4659e6c8879139c99b4e025e140817346fc55f52  deflate64 level 9, mixed, one write
+d6b0b6a3b73d9deaa1078a3c4659e6c8879139c99b4e025e140817346fc55f52  deflate64 level 9, mixed, pieces
+7c8b3197a67a033b3e7ab02b59b2d072f7e194718f6989952aabeaa9c694ac8b  deflate64 level 9, far, one call
+7c8b3197a67a033b3e7ab02b59b2d072f7e194718f6989952aabeaa9c694ac8b  deflate64 level 9, far, one write
+7c8b3197a67a033b3e7ab02b59b2d072f7e194718f6989952aabeaa9c694ac8b  deflate64 level 9, far, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 0, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 0, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 0, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 0, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 0, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 0, one, pieces
+4531dc80c4764a99888ea8808f17d635e2e2f471c79b2bc8f8d61eff111be56d  brotli level 0, text, one call
+4531dc80c4764a99888ea8808f17d635e2e2f471c79b2bc8f8d61eff111be56d  brotli level 0, text, one write
+4531dc80c4764a99888ea8808f17d635e2e2f471c79b2bc8f8d61eff111be56d  brotli level 0, text, pieces
+b49cd65e6efc338a9ad65167b9086ca08729d22b6813e5d2083fddbe7a259279  brotli level 0, mixed, one call
+b49cd65e6efc338a9ad65167b9086ca08729d22b6813e5d2083fddbe7a259279  brotli level 0, mixed, one write
+b49cd65e6efc338a9ad65167b9086ca08729d22b6813e5d2083fddbe7a259279  brotli level 0, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 1, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 1, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 1, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 1, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 1, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 1, one, pieces
+92b2cc94a9af2d62a65b27b40b5f0178a575e5082744c654b2b0c65c34938c9b  brotli level 1, text, one call
+92b2cc94a9af2d62a65b27b40b5f0178a575e5082744c654b2b0c65c34938c9b  brotli level 1, text, one write
+92b2cc94a9af2d62a65b27b40b5f0178a575e5082744c654b2b0c65c34938c9b  brotli level 1, text, pieces
+4cef5047ea492d86e5bd0547bfebfc22fbe33efb75997f8ac211ff03aa86ff02  brotli level 1, mixed, one call
+4cef5047ea492d86e5bd0547bfebfc22fbe33efb75997f8ac211ff03aa86ff02  brotli level 1, mixed, one write
+4cef5047ea492d86e5bd0547bfebfc22fbe33efb75997f8ac211ff03aa86ff02  brotli level 1, mixed, pieces
+daae18905eef05641da5dd7d3ce6f4d2ba30b3969871205a4ba56c0eedf5b59f  brotli level 1, far, one call
+daae18905eef05641da5dd7d3ce6f4d2ba30b3969871205a4ba56c0eedf5b59f  brotli level 1, far, one write
+daae18905eef05641da5dd7d3ce6f4d2ba30b3969871205a4ba56c0eedf5b59f  brotli level 1, far, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 2, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 2, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 2, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 2, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 2, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 2, one, pieces
+da31b10a1273297820f43c633c3fbde3cdc040c808c5fbf1270d1ee1545682c0  brotli level 2, text, one call
+da31b10a1273297820f43c633c3fbde3cdc040c808c5fbf1270d1ee1545682c0  brotli level 2, text, one write
+da31b10a1273297820f43c633c3fbde3cdc040c808c5fbf1270d1ee1545682c0  brotli level 2, text, pieces
+394ff54944312a08b444aa33391a96f1ad627e07bf36dbba7dd957f4ee193e85  brotli level 2, mixed, one call
+394ff54944312a08b444aa33391a96f1ad627e07bf36dbba7dd957f4ee193e85  brotli level 2, mixed, one write
+394ff54944312a08b444aa33391a96f1ad627e07bf36dbba7dd957f4ee193e85  brotli level 2, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 3, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 3, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 3, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 3, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 3, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 3, one, pieces
+3cd89e796491bc1af671bbceb4162b9d8f6a91567e58512c8ea404a5d44f7d93  brotli level 3, text, one call
+3cd89e796491bc1af671bbceb4162b9d8f6a91567e58512c8ea404a5d44f7d93  brotli level 3, text, one write
+3cd89e796491bc1af671bbceb4162b9d8f6a91567e58512c8ea404a5d44f7d93  brotli level 3, text, pieces
+92d73ed6936eeef39072888056056c5308a4fabee5d4a7ebdc898f72def1df99  brotli level 3, mixed, one call
+92d73ed6936eeef39072888056056c5308a4fabee5d4a7ebdc898f72def1df99  brotli level 3, mixed, one write
+92d73ed6936eeef39072888056056c5308a4fabee5d4a7ebdc898f72def1df99  brotli level 3, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 4, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 4, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 4, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 4, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 4, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 4, one, pieces
+c783b6184da30e1ba1255f6ac78cedabc47e245eb54f26fa776f1528d6b269a5  brotli level 4, text, one call
+c783b6184da30e1ba1255f6ac78cedabc47e245eb54f26fa776f1528d6b269a5  brotli level 4, text, one write
+c783b6184da30e1ba1255f6ac78cedabc47e245eb54f26fa776f1528d6b269a5  brotli level 4, text, pieces
+4403337f68055325fc58cfa219b0cefe0e4b2ff6a778bd24dc84ba40a033c686  brotli level 4, mixed, one call
+4403337f68055325fc58cfa219b0cefe0e4b2ff6a778bd24dc84ba40a033c686  brotli level 4, mixed, one write
+4403337f68055325fc58cfa219b0cefe0e4b2ff6a778bd24dc84ba40a033c686  brotli level 4, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 5, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 5, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 5, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 5, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 5, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 5, one, pieces
+3ba60563e0adba3368b03ddf6eaa98c0264fa978ed7df39ddb0c9bd84ff81e07  brotli level 5, text, one call
+3ba60563e0adba3368b03ddf6eaa98c0264fa978ed7df39ddb0c9bd84ff81e07  brotli level 5, text, one write
+3ba60563e0adba3368b03ddf6eaa98c0264fa978ed7df39ddb0c9bd84ff81e07  brotli level 5, text, pieces
+76c49be71937285b96e86176ea1f74c9de561b8df17b3d1d57ef0cd9b1f3df28  brotli level 5, mixed, one call
+76c49be71937285b96e86176ea1f74c9de561b8df17b3d1d57ef0cd9b1f3df28  brotli level 5, mixed, one write
+76c49be71937285b96e86176ea1f74c9de561b8df17b3d1d57ef0cd9b1f3df28  brotli level 5, mixed, pieces
+3ab569e9403e210a3f719c249a31d503fad449e208c8ba1d3f24e7720bb90365  brotli level 5, far, one call
+3ab569e9403e210a3f719c249a31d503fad449e208c8ba1d3f24e7720bb90365  brotli level 5, far, one write
+3ab569e9403e210a3f719c249a31d503fad449e208c8ba1d3f24e7720bb90365  brotli level 5, far, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 6, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 6, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 6, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 6, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 6, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 6, one, pieces
+ec1f4d9e26c02e29f3dee99ff59c9497992af6bf78f81fc8462d926a3f19328d  brotli level 6, text, one call
+ec1f4d9e26c02e29f3dee99ff59c9497992af6bf78f81fc8462d926a3f19328d  brotli level 6, text, one write
+ec1f4d9e26c02e29f3dee99ff59c9497992af6bf78f81fc8462d926a3f19328d  brotli level 6, text, pieces
+473294d6d7e67b6ba56000d6b68e315190928fd33f1ee2eb1a97bb46d60b64dc  brotli level 6, mixed, one call
+473294d6d7e67b6ba56000d6b68e315190928fd33f1ee2eb1a97bb46d60b64dc  brotli level 6, mixed, one write
+473294d6d7e67b6ba56000d6b68e315190928fd33f1ee2eb1a97bb46d60b64dc  brotli level 6, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 7, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 7, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 7, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 7, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 7, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 7, one, pieces
+fc05789331b3f249ec757d0ed797c680aff8aa1d0dd24ee1eadaf3888d8adb72  brotli level 7, text, one call
+fc05789331b3f249ec757d0ed797c680aff8aa1d0dd24ee1eadaf3888d8adb72  brotli level 7, text, one write
+fc05789331b3f249ec757d0ed797c680aff8aa1d0dd24ee1eadaf3888d8adb72  brotli level 7, text, pieces
+a652d04fca9aeee5bf1ac55dbb949f3bc56554b1be6eed02e5eefee8e5c2c978  brotli level 7, mixed, one call
+a652d04fca9aeee5bf1ac55dbb949f3bc56554b1be6eed02e5eefee8e5c2c978  brotli level 7, mixed, one write
+a652d04fca9aeee5bf1ac55dbb949f3bc56554b1be6eed02e5eefee8e5c2c978  brotli level 7, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 8, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 8, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 8, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 8, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 8, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 8, one, pieces
+f56baf06c725ba35444e150cf242a9b71342e451250c4c2fd693f51ab20f9fbb  brotli level 8, text, one call
+f56baf06c725ba35444e150cf242a9b71342e451250c4c2fd693f51ab20f9fbb  brotli level 8, text, one write
+f56baf06c725ba35444e150cf242a9b71342e451250c4c2fd693f51ab20f9fbb  brotli level 8, text, pieces
+7ca51c7392f9a4f53a9f63260bf6e79ba206cfcc2d24b9e150fff1cec1618459  brotli level 8, mixed, one call
+7ca51c7392f9a4f53a9f63260bf6e79ba206cfcc2d24b9e150fff1cec1618459  brotli level 8, mixed, one write
+7ca51c7392f9a4f53a9f63260bf6e79ba206cfcc2d24b9e150fff1cec1618459  brotli level 8, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 9, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 9, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 9, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 9, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 9, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 9, one, pieces
+dde6a444cd7083c247f981acccc7dcdf6a7fad2d0d139c8d0ad833fc0d39817b  brotli level 9, text, one call
+dde6a444cd7083c247f981acccc7dcdf6a7fad2d0d139c8d0ad833fc0d39817b  brotli level 9, text, one write
+dde6a444cd7083c247f981acccc7dcdf6a7fad2d0d139c8d0ad833fc0d39817b  brotli level 9, text, pieces
+2a91800a6c840a7551488ca497665bfb56236aa749dde147aaca7353827d180a  brotli level 9, mixed, one call
+2a91800a6c840a7551488ca497665bfb56236aa749dde147aaca7353827d180a  brotli level 9, mixed, one write
+2a91800a6c840a7551488ca497665bfb56236aa749dde147aaca7353827d180a  brotli level 9, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 10, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 10, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 10, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 10, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 10, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 10, one, pieces
+6b18b5ec01211ea3cbb4c21065e126c03c34f88e50f1bd53524f71df25482a7d  brotli level 10, text, one call
+6b18b5ec01211ea3cbb4c21065e126c03c34f88e50f1bd53524f71df25482a7d  brotli level 10, text, one write
+6b18b5ec01211ea3cbb4c21065e126c03c34f88e50f1bd53524f71df25482a7d  brotli level 10, text, pieces
+4923771ff7a6ce3d2eda8ff80f41a6bffd9048e58c66ee9e5f18ac94707f61b8  brotli level 10, mixed, one call
+4923771ff7a6ce3d2eda8ff80f41a6bffd9048e58c66ee9e5f18ac94707f61b8  brotli level 10, mixed, one write
+4923771ff7a6ce3d2eda8ff80f41a6bffd9048e58c66ee9e5f18ac94707f61b8  brotli level 10, mixed, pieces
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 11, empty, one call
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 11, empty, one write
+41b805ea7ac014e23556e98bb374702a08344268f92489a02f0880849394a1e4  brotli level 11, empty, pieces
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 11, one, one call
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 11, one, one write
+6d97d81713cd3bb2173a76dd95d73c871a9fca2906b94fc08c95d26b43a81478  brotli level 11, one, pieces
+9da0082c7c2bf0a438c1a30593fc1a6f14ce4755e62735b0168a9bf5b9e394c8  brotli level 11, text, one call
+9da0082c7c2bf0a438c1a30593fc1a6f14ce4755e62735b0168a9bf5b9e394c8  brotli level 11, text, one write
+9da0082c7c2bf0a438c1a30593fc1a6f14ce4755e62735b0168a9bf5b9e394c8  brotli level 11, text, pieces
+62b93ec51df3d84d76f49f424df05d9c9f9da46f6ec8f1311743b5259bea81cc  brotli level 11, mixed, one call
+62b93ec51df3d84d76f49f424df05d9c9f9da46f6ec8f1311743b5259bea81cc  brotli level 11, mixed, one write
+62b93ec51df3d84d76f49f424df05d9c9f9da46f6ec8f1311743b5259bea81cc  brotli level 11, mixed, pieces
+c82685296a2d914c9acd6f6f6db1d1ad364f502b26af5e6ca8874c09880d5cf9  bzip2 level 1, empty, one call
+c82685296a2d914c9acd6f6f6db1d1ad364f502b26af5e6ca8874c09880d5cf9  bzip2 level 1, empty, one write
+c82685296a2d914c9acd6f6f6db1d1ad364f502b26af5e6ca8874c09880d5cf9  bzip2 level 1, empty, pieces
+7457406db26076a52259acbd5f3b50d09cf3248f3a80c015458ac09b6588ced6  bzip2 level 1, one, one call
+7457406db26076a52259acbd5f3b50d09cf3248f3a80c015458ac09b6588ced6  bzip2 level 1, one, one write
+7457406db26076a52259acbd5f3b50d09cf3248f3a80c015458ac09b6588ced6  bzip2 level 1, one, pieces
+50850adc4ce3fb3bc9439cc8cf129c8bec6f5b19a272ff79c4fb2f73f20ab280  bzip2 level 1, text, one call
+50850adc4ce3fb3bc9439cc8cf129c8bec6f5b19a272ff79c4fb2f73f20ab280  bzip2 level 1, text, one write
+50850adc4ce3fb3bc9439cc8cf129c8bec6f5b19a272ff79c4fb2f73f20ab280  bzip2 level 1, text, pieces
+4f5ac8b46fc8aff288c7da4662ce1b9871474007a8637a6162ae1147e0100eae  bzip2 level 1, mixed, one call
+4f5ac8b46fc8aff288c7da4662ce1b9871474007a8637a6162ae1147e0100eae  bzip2 level 1, mixed, one write
+4f5ac8b46fc8aff288c7da4662ce1b9871474007a8637a6162ae1147e0100eae  bzip2 level 1, mixed, pieces
+caf0ef0d03a0dc36998de825169d1da3a1bab86eb16b6db90e9e40e67ddb24c1  bzip2 level 1, far, one call
+caf0ef0d03a0dc36998de825169d1da3a1bab86eb16b6db90e9e40e67ddb24c1  bzip2 level 1, far, one write
+caf0ef0d03a0dc36998de825169d1da3a1bab86eb16b6db90e9e40e67ddb24c1  bzip2 level 1, far, pieces
+b9fb4c98c8b9fe5f20b5a5b3af8c8477e78395d7fd3e8ea504bb8ba4258f0b2d  bzip2 level 2, empty, one call
+b9fb4c98c8b9fe5f20b5a5b3af8c8477e78395d7fd3e8ea504bb8ba4258f0b2d  bzip2 level 2, empty, one write
+b9fb4c98c8b9fe5f20b5a5b3af8c8477e78395d7fd3e8ea504bb8ba4258f0b2d  bzip2 level 2, empty, pieces
+816cc47c6cb9eae26b52f42567f139b9e4130f0fcc312c5adf35365a81879b64  bzip2 level 2, one, one call
+816cc47c6cb9eae26b52f42567f139b9e4130f0fcc312c5adf35365a81879b64  bzip2 level 2, one, one write
+816cc47c6cb9eae26b52f42567f139b9e4130f0fcc312c5adf35365a81879b64  bzip2 level 2, one, pieces
+955f8fb7ebd2eec48caafeae32c42d0671d37683f946cd9b322dd2757a1c8b60  bzip2 level 2, text, one call
+955f8fb7ebd2eec48caafeae32c42d0671d37683f946cd9b322dd2757a1c8b60  bzip2 level 2, text, one write
+955f8fb7ebd2eec48caafeae32c42d0671d37683f946cd9b322dd2757a1c8b60  bzip2 level 2, text, pieces
+15b8b4e06cbbdb93deb08ff17e10d5cc82db02b7a69f60694bfee841a7816ec0  bzip2 level 2, mixed, one call
+15b8b4e06cbbdb93deb08ff17e10d5cc82db02b7a69f60694bfee841a7816ec0  bzip2 level 2, mixed, one write
+15b8b4e06cbbdb93deb08ff17e10d5cc82db02b7a69f60694bfee841a7816ec0  bzip2 level 2, mixed, pieces
+8e82a986c60ed805cf123a32032ffdd559b77a0c425b4a14335f7f18bca7675c  bzip2 level 3, empty, one call
+8e82a986c60ed805cf123a32032ffdd559b77a0c425b4a14335f7f18bca7675c  bzip2 level 3, empty, one write
+8e82a986c60ed805cf123a32032ffdd559b77a0c425b4a14335f7f18bca7675c  bzip2 level 3, empty, pieces
+73239e7c54ad4987c3181eb14550c1d778366021356b371280425a742f2f2c7b  bzip2 level 3, one, one call
+73239e7c54ad4987c3181eb14550c1d778366021356b371280425a742f2f2c7b  bzip2 level 3, one, one write
+73239e7c54ad4987c3181eb14550c1d778366021356b371280425a742f2f2c7b  bzip2 level 3, one, pieces
+f47f0a36aa49b83e9ccea6fbf38bcaadbf02af6b19cacfdab281cbcd0473ae16  bzip2 level 3, text, one call
+f47f0a36aa49b83e9ccea6fbf38bcaadbf02af6b19cacfdab281cbcd0473ae16  bzip2 level 3, text, one write
+f47f0a36aa49b83e9ccea6fbf38bcaadbf02af6b19cacfdab281cbcd0473ae16  bzip2 level 3, text, pieces
+449e954df03d5f11c93341caddb26cfde973db93a6a70bc85da737ffcd804ac5  bzip2 level 3, mixed, one call
+449e954df03d5f11c93341caddb26cfde973db93a6a70bc85da737ffcd804ac5  bzip2 level 3, mixed, one write
+449e954df03d5f11c93341caddb26cfde973db93a6a70bc85da737ffcd804ac5  bzip2 level 3, mixed, pieces
+06b194dc7a53155fa05e948adf16f82dfeb0df4257fd43d5b10e19b059f8b215  bzip2 level 4, empty, one call
+06b194dc7a53155fa05e948adf16f82dfeb0df4257fd43d5b10e19b059f8b215  bzip2 level 4, empty, one write
+06b194dc7a53155fa05e948adf16f82dfeb0df4257fd43d5b10e19b059f8b215  bzip2 level 4, empty, pieces
+6fa86ac8e30905b51291443043b291174b00fa385e25c1e2a6a8ad776961e79f  bzip2 level 4, one, one call
+6fa86ac8e30905b51291443043b291174b00fa385e25c1e2a6a8ad776961e79f  bzip2 level 4, one, one write
+6fa86ac8e30905b51291443043b291174b00fa385e25c1e2a6a8ad776961e79f  bzip2 level 4, one, pieces
+9efc291baa40c9d0c3de74f6a2d76242c8c7c5e95ba1d61c46ff75c39089df3c  bzip2 level 4, text, one call
+9efc291baa40c9d0c3de74f6a2d76242c8c7c5e95ba1d61c46ff75c39089df3c  bzip2 level 4, text, one write
+9efc291baa40c9d0c3de74f6a2d76242c8c7c5e95ba1d61c46ff75c39089df3c  bzip2 level 4, text, pieces
+bfdd2919eb14b361ced77f95b86b6e5968958593e52179325d4f45daa7a9f131  bzip2 level 4, mixed, one call
+bfdd2919eb14b361ced77f95b86b6e5968958593e52179325d4f45daa7a9f131  bzip2 level 4, mixed, one write
+bfdd2919eb14b361ced77f95b86b6e5968958593e52179325d4f45daa7a9f131  bzip2 level 4, mixed, pieces
+4755d72e05f47024e53b2ee49ee6914c991941267c14c1ad532fc5b86eb86972  bzip2 level 5, empty, one call
+4755d72e05f47024e53b2ee49ee6914c991941267c14c1ad532fc5b86eb86972  bzip2 level 5, empty, one write
+4755d72e05f47024e53b2ee49ee6914c991941267c14c1ad532fc5b86eb86972  bzip2 level 5, empty, pieces
+f980ba2673771251a8245afa0fdccd9de89c1f31629217c0648f8df76b4c2cac  bzip2 level 5, one, one call
+f980ba2673771251a8245afa0fdccd9de89c1f31629217c0648f8df76b4c2cac  bzip2 level 5, one, one write
+f980ba2673771251a8245afa0fdccd9de89c1f31629217c0648f8df76b4c2cac  bzip2 level 5, one, pieces
+c2f609ba522244b110bf511a4bdb9f3b2fddac5558b3480dcde1ab4a390c395e  bzip2 level 5, text, one call
+c2f609ba522244b110bf511a4bdb9f3b2fddac5558b3480dcde1ab4a390c395e  bzip2 level 5, text, one write
+c2f609ba522244b110bf511a4bdb9f3b2fddac5558b3480dcde1ab4a390c395e  bzip2 level 5, text, pieces
+a1316e4f2913fa0af7299c8c43ddb04735809a2ba6f782dc5f0aef7aceb090bd  bzip2 level 5, mixed, one call
+a1316e4f2913fa0af7299c8c43ddb04735809a2ba6f782dc5f0aef7aceb090bd  bzip2 level 5, mixed, one write
+a1316e4f2913fa0af7299c8c43ddb04735809a2ba6f782dc5f0aef7aceb090bd  bzip2 level 5, mixed, pieces
+bfadeac6559924112cd591fab97af8a5df2c552b6cc282ade4578a9038cd0036  bzip2 level 6, empty, one call
+bfadeac6559924112cd591fab97af8a5df2c552b6cc282ade4578a9038cd0036  bzip2 level 6, empty, one write
+bfadeac6559924112cd591fab97af8a5df2c552b6cc282ade4578a9038cd0036  bzip2 level 6, empty, pieces
+6d95b1d8b4996c9680cf93eb64dc97139ecc28c0b0aa0ffe703a5797c5bce7af  bzip2 level 6, one, one call
+6d95b1d8b4996c9680cf93eb64dc97139ecc28c0b0aa0ffe703a5797c5bce7af  bzip2 level 6, one, one write
+6d95b1d8b4996c9680cf93eb64dc97139ecc28c0b0aa0ffe703a5797c5bce7af  bzip2 level 6, one, pieces
+f799944827945de08ae270fcbe79f69914beac0ae1ff3f7f568b6c89183cf116  bzip2 level 6, text, one call
+f799944827945de08ae270fcbe79f69914beac0ae1ff3f7f568b6c89183cf116  bzip2 level 6, text, one write
+f799944827945de08ae270fcbe79f69914beac0ae1ff3f7f568b6c89183cf116  bzip2 level 6, text, pieces
+b38aff717aacab14aba2c550d9dd1f0db2276ba1512e684eb3023b4fa0857e7d  bzip2 level 6, mixed, one call
+b38aff717aacab14aba2c550d9dd1f0db2276ba1512e684eb3023b4fa0857e7d  bzip2 level 6, mixed, one write
+b38aff717aacab14aba2c550d9dd1f0db2276ba1512e684eb3023b4fa0857e7d  bzip2 level 6, mixed, pieces
+c43e7f7211d58037c7f11dafd279884c2a46d68edcdce655b864565208cd973b  bzip2 level 7, empty, one call
+c43e7f7211d58037c7f11dafd279884c2a46d68edcdce655b864565208cd973b  bzip2 level 7, empty, one write
+c43e7f7211d58037c7f11dafd279884c2a46d68edcdce655b864565208cd973b  bzip2 level 7, empty, pieces
+db0d15467422f2b1175cb6ffb8c65f0cdd5059631b0aa7edf8b4c7f1e5092cb8  bzip2 level 7, one, one call
+db0d15467422f2b1175cb6ffb8c65f0cdd5059631b0aa7edf8b4c7f1e5092cb8  bzip2 level 7, one, one write
+db0d15467422f2b1175cb6ffb8c65f0cdd5059631b0aa7edf8b4c7f1e5092cb8  bzip2 level 7, one, pieces
+6d3eccf88dee7d88007df00f1ceabe8784b97483a92318c1240c76d3bf415fe3  bzip2 level 7, text, one call
+6d3eccf88dee7d88007df00f1ceabe8784b97483a92318c1240c76d3bf415fe3  bzip2 level 7, text, one write
+6d3eccf88dee7d88007df00f1ceabe8784b97483a92318c1240c76d3bf415fe3  bzip2 level 7, text, pieces
+d61f7eee5d488be5dc093371e516a6f69278aeee70460d780c97712e780b56e1  bzip2 level 7, mixed, one call
+d61f7eee5d488be5dc093371e516a6f69278aeee70460d780c97712e780b56e1  bzip2 level 7, mixed, one write
+d61f7eee5d488be5dc093371e516a6f69278aeee70460d780c97712e780b56e1  bzip2 level 7, mixed, pieces
+5b5fffad5d41bdba930e8cf5492e1601ce0d6c79a50a093ea2f6a50b0fdc67d6  bzip2 level 8, empty, one call
+5b5fffad5d41bdba930e8cf5492e1601ce0d6c79a50a093ea2f6a50b0fdc67d6  bzip2 level 8, empty, one write
+5b5fffad5d41bdba930e8cf5492e1601ce0d6c79a50a093ea2f6a50b0fdc67d6  bzip2 level 8, empty, pieces
+296b83d8c44c8adb09a15fb2a46e3e66fa17f153e80966ee53c7eee3a1266f07  bzip2 level 8, one, one call
+296b83d8c44c8adb09a15fb2a46e3e66fa17f153e80966ee53c7eee3a1266f07  bzip2 level 8, one, one write
+296b83d8c44c8adb09a15fb2a46e3e66fa17f153e80966ee53c7eee3a1266f07  bzip2 level 8, one, pieces
+12b81a3c42caa4f67eeb17f478a303e9f085cd12685b7ad06ed802cd45aba1af  bzip2 level 8, text, one call
+12b81a3c42caa4f67eeb17f478a303e9f085cd12685b7ad06ed802cd45aba1af  bzip2 level 8, text, one write
+12b81a3c42caa4f67eeb17f478a303e9f085cd12685b7ad06ed802cd45aba1af  bzip2 level 8, text, pieces
+a6fd2ed2ea2b9f546f5dcdd85be70dd1bd545fb0376ee6b0141e586dde8c8ac0  bzip2 level 8, mixed, one call
+a6fd2ed2ea2b9f546f5dcdd85be70dd1bd545fb0376ee6b0141e586dde8c8ac0  bzip2 level 8, mixed, one write
+a6fd2ed2ea2b9f546f5dcdd85be70dd1bd545fb0376ee6b0141e586dde8c8ac0  bzip2 level 8, mixed, pieces
+d3dda84eb03b9738d118eb2be78e246106900493c0ae07819ad60815134a8058  bzip2 level 9, empty, one call
+d3dda84eb03b9738d118eb2be78e246106900493c0ae07819ad60815134a8058  bzip2 level 9, empty, one write
+d3dda84eb03b9738d118eb2be78e246106900493c0ae07819ad60815134a8058  bzip2 level 9, empty, pieces
+7080a7afb8e3a5fd428b10fda7d022e4df2e723e8e1df9088a419fcfaa5a98ea  bzip2 level 9, one, one call
+7080a7afb8e3a5fd428b10fda7d022e4df2e723e8e1df9088a419fcfaa5a98ea  bzip2 level 9, one, one write
+7080a7afb8e3a5fd428b10fda7d022e4df2e723e8e1df9088a419fcfaa5a98ea  bzip2 level 9, one, pieces
+ec9fb953ec2b6148919d1365d65c650abe3175eb9bc5e548321e30d592c02035  bzip2 level 9, text, one call
+ec9fb953ec2b6148919d1365d65c650abe3175eb9bc5e548321e30d592c02035  bzip2 level 9, text, one write
+ec9fb953ec2b6148919d1365d65c650abe3175eb9bc5e548321e30d592c02035  bzip2 level 9, text, pieces
+8556abe4f58beabcbdd224de1203829d4d713d9b60ddbc2f3eedcbf3e595b101  bzip2 level 9, mixed, one call
+8556abe4f58beabcbdd224de1203829d4d713d9b60ddbc2f3eedcbf3e595b101  bzip2 level 9, mixed, one write
+8556abe4f58beabcbdd224de1203829d4d713d9b60ddbc2f3eedcbf3e595b101  bzip2 level 9, mixed, pieces
+ff7edf9222b5da448608b98cc890cad3d68b1a87c702320c0a08227460f9b35c  bzip2 level 9, far, one call
+ff7edf9222b5da448608b98cc890cad3d68b1a87c702320c0a08227460f9b35c  bzip2 level 9, far, one write
+ff7edf9222b5da448608b98cc890cad3d68b1a87c702320c0a08227460f9b35c  bzip2 level 9, far, pieces
+2682e85e68d4eeaa91d437c69b17d6571df3e985175fd04f532b2f60d1702c41  lzma level 0, empty, one call
+657cf7c0dc8c41e1a12a6b6fd59ae471ae8a61e5ec71bc37507de37fff579f46  lzma level 0, empty, one write
+657cf7c0dc8c41e1a12a6b6fd59ae471ae8a61e5ec71bc37507de37fff579f46  lzma level 0, empty, pieces
+ba4f480ee7122410a2e955bd8136ca8a020c561d2151f0595d27cb7871c04822  lzma level 0, one, one call
+02848eb4374ff50f06169fe5297d14ef9ebaf458fe8a27f7f145514b6bafb5ce  lzma level 0, one, one write
+02848eb4374ff50f06169fe5297d14ef9ebaf458fe8a27f7f145514b6bafb5ce  lzma level 0, one, pieces
+28259b7805718b55dac9d6977e403b4a4ce4606dfef7cd5f31d1a1b98a7e66a5  lzma level 0, text, one call
+c6ea593bd082e5cffbebb3536fb706d7dea664da9144826ffc8125229da3f7d0  lzma level 0, text, one write
+c6ea593bd082e5cffbebb3536fb706d7dea664da9144826ffc8125229da3f7d0  lzma level 0, text, pieces
+f1553e28d847491392b3b390552b1162a39e032e95688baa4b8763a187ca8034  lzma level 0, mixed, one call
+9f0b4948326923fc44334d1dc9d538c1e34f1543900ab3a350279f3d7bc8913a  lzma level 0, mixed, one write
+9f0b4948326923fc44334d1dc9d538c1e34f1543900ab3a350279f3d7bc8913a  lzma level 0, mixed, pieces
+f0213c18d50c3406fb4b1c03e9e90aa936229a07605dc45789b8e9f11241d558  lzma level 1, empty, one call
+c2b340c40a9ea7e513d383f3913ac15269df08b3f73ce1ec10318e56f9f4ea3e  lzma level 1, empty, one write
+c2b340c40a9ea7e513d383f3913ac15269df08b3f73ce1ec10318e56f9f4ea3e  lzma level 1, empty, pieces
+83adc1ded7529ea9834580bedf796bd0f5b51f2262d08a527909263f9b6efac1  lzma level 1, one, one call
+01c60bb9f5a8ab6468009fa925fe646756ada71544be641bb042d8154b156ce2  lzma level 1, one, one write
+01c60bb9f5a8ab6468009fa925fe646756ada71544be641bb042d8154b156ce2  lzma level 1, one, pieces
+5e5ab910dabce2befbd42b45fedbadbec5ca7725e98d4bf0aadebbc2a8adb021  lzma level 1, text, one call
+eeed5509f37b3c8fb867d623fe1d9a9e15a578d341d646656d4c6cd826fd339b  lzma level 1, text, one write
+eeed5509f37b3c8fb867d623fe1d9a9e15a578d341d646656d4c6cd826fd339b  lzma level 1, text, pieces
+715e9f212e57a19124fae24a975dfa64fc91f061108a48c6c0e88a7b14b8d749  lzma level 1, mixed, one call
+66706844a6cba5d4133ac0adaa4f14a3dd4ceff0f70aabeb1c84d27e62ece280  lzma level 1, mixed, one write
+66706844a6cba5d4133ac0adaa4f14a3dd4ceff0f70aabeb1c84d27e62ece280  lzma level 1, mixed, pieces
+a990e13629c14cbb8c60b4ac9c16acaa8a9b224a13ed752f71309f0d22a4c749  lzma level 1, far, one call
+deee0d79877bd6bc959d6427a5168a24ef5bdce34a2b34d4891458447c0148dd  lzma level 1, far, one write
+deee0d79877bd6bc959d6427a5168a24ef5bdce34a2b34d4891458447c0148dd  lzma level 1, far, pieces
+ffb6ee6fe2b9df544bed9f523027958d50942b7a63b117a83fe4d70d0627392c  lzma level 2, empty, one call
+4d10fc9b8f9ffd4918f73a4acbbab209b8a24fa380c997e13f511942fbe0639d  lzma level 2, empty, one write
+4d10fc9b8f9ffd4918f73a4acbbab209b8a24fa380c997e13f511942fbe0639d  lzma level 2, empty, pieces
+a8024d8d5fabb71f7126396e6fb604fa0950e52725e0c284acd5afb096d6c9fa  lzma level 2, one, one call
+6f4af4e2d55bbc8ab0692c1097165f4ee99c376dce9f6d8617fead6ec4f3064f  lzma level 2, one, one write
+6f4af4e2d55bbc8ab0692c1097165f4ee99c376dce9f6d8617fead6ec4f3064f  lzma level 2, one, pieces
+b1dfc5ddc482c89e7100507449769429639fabb839a91c870c7fd5b06a035cbc  lzma level 2, text, one call
+453117de7be4c10726da4269954057a104f195203f14064c6de58e0806afb17f  lzma level 2, text, one write
+453117de7be4c10726da4269954057a104f195203f14064c6de58e0806afb17f  lzma level 2, text, pieces
+f1405a594fd2b7400b269bd5534c9677ffa04407fcfd6940d5c1c642d3c1a5f5  lzma level 2, mixed, one call
+c24e9af85ecf242c20861088220c34a280f301c55b59f58ab4a1b970350b7dc0  lzma level 2, mixed, one write
+c24e9af85ecf242c20861088220c34a280f301c55b59f58ab4a1b970350b7dc0  lzma level 2, mixed, pieces
+1c6ae673399dfae696643df5f0e79e3a521420c18a32436ae34f14931bac0f76  lzma level 3, empty, one call
+af1cf3011696c1e403ac24bccbecca387edf435aac7f04c64abd9ddd1f4d05c2  lzma level 3, empty, one write
+af1cf3011696c1e403ac24bccbecca387edf435aac7f04c64abd9ddd1f4d05c2  lzma level 3, empty, pieces
+7aadd9938d1427ee92c3ee41f7d55e831bb45302862df5504d4fc828e28ee65f  lzma level 3, one, one call
+9fa68b6afd3305d4151d6cad1df55a0f64e7386c609b43b7ec7ce29e8d5faa1f  lzma level 3, one, one write
+9fa68b6afd3305d4151d6cad1df55a0f64e7386c609b43b7ec7ce29e8d5faa1f  lzma level 3, one, pieces
+5a5a269a57136e6ff1a15d3e8f7e6e0964676f0749a0a7ff0861a24f00f9b697  lzma level 3, text, one call
+076e799fe0f2a4c12cb440afc1a547b6967199eb96f8191bb0403378370b3f5c  lzma level 3, text, one write
+076e799fe0f2a4c12cb440afc1a547b6967199eb96f8191bb0403378370b3f5c  lzma level 3, text, pieces
+9f9fbf0900a5137a0c8cabb7ccdfba090a1d7bc3fd5b8c07e29e2489191aa112  lzma level 3, mixed, one call
+47b0db6677d107fb915328278aaa3fe66620b32fc8776324c9e4cdd7d034587e  lzma level 3, mixed, one write
+47b0db6677d107fb915328278aaa3fe66620b32fc8776324c9e4cdd7d034587e  lzma level 3, mixed, pieces
+1c6ae673399dfae696643df5f0e79e3a521420c18a32436ae34f14931bac0f76  lzma level 4, empty, one call
+af1cf3011696c1e403ac24bccbecca387edf435aac7f04c64abd9ddd1f4d05c2  lzma level 4, empty, one write
+af1cf3011696c1e403ac24bccbecca387edf435aac7f04c64abd9ddd1f4d05c2  lzma level 4, empty, pieces
+7aadd9938d1427ee92c3ee41f7d55e831bb45302862df5504d4fc828e28ee65f  lzma level 4, one, one call
+9fa68b6afd3305d4151d6cad1df55a0f64e7386c609b43b7ec7ce29e8d5faa1f  lzma level 4, one, one write
+9fa68b6afd3305d4151d6cad1df55a0f64e7386c609b43b7ec7ce29e8d5faa1f  lzma level 4, one, pieces
+2ba0962accbc3efe3cda3076a6afcbbeb6ea4239f6b0f8f773b6a04ba95b55c0  lzma level 4, text, one call
+5d0b14e41a348aa98e80d93d1095f62c25c83c48612a7d1ab51a90526886277f  lzma level 4, text, one write
+5d0b14e41a348aa98e80d93d1095f62c25c83c48612a7d1ab51a90526886277f  lzma level 4, text, pieces
+5ba497a64ae65dd98e8d7975cb4eeb969bb8e98b5a710514f90294bbcd76d1aa  lzma level 4, mixed, one call
+47deb80e9e596763302ec470e34df59fb5b4bc6afe239e2423659071cde6d9be  lzma level 4, mixed, one write
+47deb80e9e596763302ec470e34df59fb5b4bc6afe239e2423659071cde6d9be  lzma level 4, mixed, pieces
+c3f94b1c85bd8c65059ed4b6e7a96f43f488b422839307109ac4306f1a487e8b  lzma level 5, empty, one call
+b8d8686989e9c36d659dddb4f0c7e800c778cf973adf59fc3e1022bfeaac4874  lzma level 5, empty, one write
+b8d8686989e9c36d659dddb4f0c7e800c778cf973adf59fc3e1022bfeaac4874  lzma level 5, empty, pieces
+dfcaf2693a599d28d7c311f6b259501a600f1d12dde3e9888c159316b503c555  lzma level 5, one, one call
+b138a25337d2de86e07dbfe0dd494f5de574a0d1c6cdc60ef7c158d13aa1882e  lzma level 5, one, one write
+b138a25337d2de86e07dbfe0dd494f5de574a0d1c6cdc60ef7c158d13aa1882e  lzma level 5, one, pieces
+6d85f270e994af96147178a5ac7a497d7bed927f44f8d85ff0c12255953a8e3e  lzma level 5, text, one call
+c0fb47aaa3b1d62f21779ec88a9cb65dae6db40410d320b362ebe499e3f1e7d4  lzma level 5, text, one write
+c0fb47aaa3b1d62f21779ec88a9cb65dae6db40410d320b362ebe499e3f1e7d4  lzma level 5, text, pieces
+db1f34fbb9308b712247ab21592d6f72b3a5b09a431c6f59da903e069cf14c08  lzma level 5, mixed, one call
+a145aa5411d917cd80604a9ca7912d6ccbdfb254daafca11c299996d3d434042  lzma level 5, mixed, one write
+a145aa5411d917cd80604a9ca7912d6ccbdfb254daafca11c299996d3d434042  lzma level 5, mixed, pieces
+c3f94b1c85bd8c65059ed4b6e7a96f43f488b422839307109ac4306f1a487e8b  lzma level 6, empty, one call
+b8d8686989e9c36d659dddb4f0c7e800c778cf973adf59fc3e1022bfeaac4874  lzma level 6, empty, one write
+b8d8686989e9c36d659dddb4f0c7e800c778cf973adf59fc3e1022bfeaac4874  lzma level 6, empty, pieces
+dfcaf2693a599d28d7c311f6b259501a600f1d12dde3e9888c159316b503c555  lzma level 6, one, one call
+b138a25337d2de86e07dbfe0dd494f5de574a0d1c6cdc60ef7c158d13aa1882e  lzma level 6, one, one write
+b138a25337d2de86e07dbfe0dd494f5de574a0d1c6cdc60ef7c158d13aa1882e  lzma level 6, one, pieces
+6d85f270e994af96147178a5ac7a497d7bed927f44f8d85ff0c12255953a8e3e  lzma level 6, text, one call
+c0fb47aaa3b1d62f21779ec88a9cb65dae6db40410d320b362ebe499e3f1e7d4  lzma level 6, text, one write
+c0fb47aaa3b1d62f21779ec88a9cb65dae6db40410d320b362ebe499e3f1e7d4  lzma level 6, text, pieces
+b5b2fdb4912aca3efdf749cf0d04140435cb6e3aa77638ec0ddb19b0ac0726f5  lzma level 6, mixed, one call
+8bf68b28560b87153f6f147fc6af3f0c2305b789946b19968da55d8c3bf5558a  lzma level 6, mixed, one write
+8bf68b28560b87153f6f147fc6af3f0c2305b789946b19968da55d8c3bf5558a  lzma level 6, mixed, pieces
+cbab259f7893aa61cd0c393064e12b6e09e3f2daaa017ea2f70f04f26edd0630  lzma level 6, far, one call
+9cc695ece69d924e56c8a120b5c4d9b32213dfad37717269a2f818fc3c634c25  lzma level 6, far, one write
+74c1f12bd48d9ce6983ba7d5884c396a24e8b1a4f167d1ab91eff73a8cde9b52  lzma level 6, far, pieces
+6196a4d495c2801d2a776b4edf5f533ec31ad99d03ecb033d53dfdeecdd1d08a  lzma level 7, empty, one call
+0cdce741791ec5f69cb8fc84af633e467b3f4155e402a85f1f67ff9b52722717  lzma level 7, one, one call
+d39d79ac11d86856bd122f2ca85695944a1035e4627d99f63785979a2885d726  lzma level 7, text, one call
+5024ab062312e4ead20d5d7c09613bf1dafd5401924a08d3b04133133f91c74e  lzma level 7, mixed, one call
+6631062d38dbce375785caad5764deaadfcc81116c23c132ba41d1aeb6e65d53  lzma level 7, mixed, pieces
+e3461aaf98a8d9c5c6bb285429f744be1a9e4c523401d7565fdd3037a419cacf  lzma level 8, empty, one call
+6eff76a43b7bcaa6f97d0114ed1a8513f70a575c82dac0efb0e9e24be9aab2cb  lzma level 8, one, one call
+0c5b815d5c8898b3827a2f13715b19db2f2c42cfc0305d5261e455d5d92e37f2  lzma level 8, text, one call
+dd0926d0e8a870d415490d8e2f8325c27cf6d53fb1c4198320e8c88e2b30eb34  lzma level 8, mixed, one call
+d24f27d1e52ab97340763d995b6dbddf2104b6228b5e47c39e975d7a54b9e14f  lzma level 8, mixed, pieces
+f92e78090f7b92f54e663d4a397f93c96e121ce88d47b474fa7dd6de18299bd6  lzma level 9, empty, one call
+110065aaaa26a4aadf4427b371daf382fcec0d7186cf1aa5fc8f7513b677d3e0  lzma level 9, one, one call
+761f064600bb4728939f893825db0de042b029621d293758d3873b3ab2cc9ba9  lzma level 9, text, one call
+7922d5fa53116133fb0c348b22a877c5936f533da10bc28d539ef03970a0ec91  lzma level 9, mixed, one call
+5efd578ec044637ca63803d8fdef1c4dfbdea02b770d0e1b579d58e01e590dc1  lzma level 9, mixed, pieces
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 0, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 0, one, one call
+23bc685539b0a999b13de529dec8751ccd36bf7103fab79a74a3d1a4f3ffc7ed  lzma2 level 0, text, one call
+3a05ea3452788b125cb54e570812fd200e23d1526fbe24e451d15ed8b5e18cbc  lzma2 level 0, mixed, one call
+a4b3a3305c910ed2830cefb9dedabbd472e9250a5b8cc42487fac1cc8fe2a1d0  lzma2 level 0, far, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 1, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 1, one, one call
+bba62c3b520840b220dcd02d42c2567d301e096136dd0f2376eb0d7ad68f8fb0  lzma2 level 1, text, one call
+818382f71709dc2b60fb4330559548b5a8f3896a6021cfe46152067e00cbd4f1  lzma2 level 1, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 2, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 2, one, one call
+7bed763076e83729114149face61fd657a0a96600958fbc8045770cbbb9cddfa  lzma2 level 2, text, one call
+a89954808ef6cba9a1f4f72a5db7de5e28e08a2f7b0bec0b5c2362290998882b  lzma2 level 2, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 3, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 3, one, one call
+cc234333a5666078414d451e2e4533c893cd4ac8e27d87c3abf5195e33f9cbac  lzma2 level 3, text, one call
+36fa979d1207ca4f7bdecbfeac13fdb6965ae0296d17107719a5018be5250117  lzma2 level 3, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 4, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 4, one, one call
+9ff45131cfde7b2d3f210dff1a06f3a1e82726541fe185988de50f6948c0c9b1  lzma2 level 4, text, one call
+cd409fa5d338bc933dd4b10deb5aa515b8e19d799a52aa3f4bd3273fd40276de  lzma2 level 4, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 5, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 5, one, one call
+3cd1d62f204cc9cdc5407285afac98622fefbaaee15c60df6d9305aa3ef9eb81  lzma2 level 5, text, one call
+b8c5d3b769e44980cf5a868b33e7cdab974894cc2982e1d6c4e00e489d2be101  lzma2 level 5, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 6, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 6, one, one call
+3cd1d62f204cc9cdc5407285afac98622fefbaaee15c60df6d9305aa3ef9eb81  lzma2 level 6, text, one call
+18f9d34b690f68c81340464fe5df4cc67a63ae392dad97120f6922f65c9f460a  lzma2 level 6, mixed, one call
+950b19a65037c6929ec6256fec14e647eab20c63fcf1d388bd0f63e16b469a49  lzma2 level 6, far, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 7, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 7, one, one call
+3cd1d62f204cc9cdc5407285afac98622fefbaaee15c60df6d9305aa3ef9eb81  lzma2 level 7, text, one call
+18f9d34b690f68c81340464fe5df4cc67a63ae392dad97120f6922f65c9f460a  lzma2 level 7, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 8, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 8, one, one call
+3cd1d62f204cc9cdc5407285afac98622fefbaaee15c60df6d9305aa3ef9eb81  lzma2 level 8, text, one call
+18f9d34b690f68c81340464fe5df4cc67a63ae392dad97120f6922f65c9f460a  lzma2 level 8, mixed, one call
+6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d  lzma2 level 9, empty, one call
+3b890a463ccdb07d0a548ed1afca6c587331c5425284b437301e45f1aa8f4804  lzma2 level 9, one, one call
+3cd1d62f204cc9cdc5407285afac98622fefbaaee15c60df6d9305aa3ef9eb81  lzma2 level 9, text, one call
+18f9d34b690f68c81340464fe5df4cc67a63ae392dad97120f6922f65c9f460a  lzma2 level 9, mixed, one call
+b5b2fdb4912aca3efdf749cf0d04140435cb6e3aa77638ec0ddb19b0ac0726f5  lzma extreme, mixed
+950b19a65037c6929ec6256fec14e647eab20c63fcf1d388bd0f63e16b469a49  lzma2 default options, far
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 0, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 0, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 0, empty, pieces
+00634d1abadb5a6baeea1cf35c61e52b1cfaffc671b53049287fe5a3509cb765  xz level 0, one, one call
+00634d1abadb5a6baeea1cf35c61e52b1cfaffc671b53049287fe5a3509cb765  xz level 0, one, one write
+00634d1abadb5a6baeea1cf35c61e52b1cfaffc671b53049287fe5a3509cb765  xz level 0, one, pieces
+0538e611347f5d37f990f6bc277384b69b758aab41512f0921c53b66f3432d59  xz level 0, text, one call
+0538e611347f5d37f990f6bc277384b69b758aab41512f0921c53b66f3432d59  xz level 0, text, one write
+0538e611347f5d37f990f6bc277384b69b758aab41512f0921c53b66f3432d59  xz level 0, text, pieces
+5de9c1efdcdd5ef0bed3b35f92932e070d9376c535c2d50cce4b4da2fca8c990  xz level 0, mixed, one call
+5de9c1efdcdd5ef0bed3b35f92932e070d9376c535c2d50cce4b4da2fca8c990  xz level 0, mixed, one write
+5de9c1efdcdd5ef0bed3b35f92932e070d9376c535c2d50cce4b4da2fca8c990  xz level 0, mixed, pieces
+6586d13ed46cca540e746d382e2dea6d5629526616d51e38a3d000e3f0b34679  xz level 0, far, one call
+6586d13ed46cca540e746d382e2dea6d5629526616d51e38a3d000e3f0b34679  xz level 0, far, one write
+6586d13ed46cca540e746d382e2dea6d5629526616d51e38a3d000e3f0b34679  xz level 0, far, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 1, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 1, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 1, empty, pieces
+4d3d846aaad20d8e813230d0fd6aa4cc99aae6e73cfdd857a1ca833dbe94e104  xz level 1, one, one call
+4d3d846aaad20d8e813230d0fd6aa4cc99aae6e73cfdd857a1ca833dbe94e104  xz level 1, one, one write
+4d3d846aaad20d8e813230d0fd6aa4cc99aae6e73cfdd857a1ca833dbe94e104  xz level 1, one, pieces
+20590f2f0f44c22b0e467aa395abf0ddad16cdb0d7537d73626ee0e82f522ebe  xz level 1, text, one call
+20590f2f0f44c22b0e467aa395abf0ddad16cdb0d7537d73626ee0e82f522ebe  xz level 1, text, one write
+20590f2f0f44c22b0e467aa395abf0ddad16cdb0d7537d73626ee0e82f522ebe  xz level 1, text, pieces
+42c08bc6ed2b87e45926242769c2372851c2f186f8a0cb1e1372942fa6f71e57  xz level 1, mixed, one call
+42c08bc6ed2b87e45926242769c2372851c2f186f8a0cb1e1372942fa6f71e57  xz level 1, mixed, one write
+42c08bc6ed2b87e45926242769c2372851c2f186f8a0cb1e1372942fa6f71e57  xz level 1, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 2, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 2, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 2, empty, pieces
+13d6df70e5b7e8a0afdaab509c96215e11f56c11810e3086d1cf7baa5932e1b0  xz level 2, one, one call
+13d6df70e5b7e8a0afdaab509c96215e11f56c11810e3086d1cf7baa5932e1b0  xz level 2, one, one write
+13d6df70e5b7e8a0afdaab509c96215e11f56c11810e3086d1cf7baa5932e1b0  xz level 2, one, pieces
+c9e90a374ed679f670691642b54f584325c1f1b490d8bc2b319c33f6f3ff77fb  xz level 2, text, one call
+c9e90a374ed679f670691642b54f584325c1f1b490d8bc2b319c33f6f3ff77fb  xz level 2, text, one write
+c9e90a374ed679f670691642b54f584325c1f1b490d8bc2b319c33f6f3ff77fb  xz level 2, text, pieces
+aeff14b93b1042455f11ae5fe1f4236d987dc3f9c2ab8d993873ff6a7e54917e  xz level 2, mixed, one call
+aeff14b93b1042455f11ae5fe1f4236d987dc3f9c2ab8d993873ff6a7e54917e  xz level 2, mixed, one write
+aeff14b93b1042455f11ae5fe1f4236d987dc3f9c2ab8d993873ff6a7e54917e  xz level 2, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 3, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 3, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 3, empty, pieces
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 3, one, one call
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 3, one, one write
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 3, one, pieces
+807d5431a4f918e4180eb30fc38106cb00b7cfacdc8ea6da467e210e09d063b2  xz level 3, text, one call
+807d5431a4f918e4180eb30fc38106cb00b7cfacdc8ea6da467e210e09d063b2  xz level 3, text, one write
+807d5431a4f918e4180eb30fc38106cb00b7cfacdc8ea6da467e210e09d063b2  xz level 3, text, pieces
+7ef84660430e60925d42f583711aaba61c4c2787f53a0c48e31c386d380627eb  xz level 3, mixed, one call
+7ef84660430e60925d42f583711aaba61c4c2787f53a0c48e31c386d380627eb  xz level 3, mixed, one write
+7ef84660430e60925d42f583711aaba61c4c2787f53a0c48e31c386d380627eb  xz level 3, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 4, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 4, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 4, empty, pieces
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 4, one, one call
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 4, one, one write
+e3a90e4f0a5b72775f288dd2328c392af13f17fd99193d715330d0ee44e1813c  xz level 4, one, pieces
+0375bef759fb033dbecd1e48500edae1097dcf7977c34e6262eb615190541845  xz level 4, text, one call
+0375bef759fb033dbecd1e48500edae1097dcf7977c34e6262eb615190541845  xz level 4, text, one write
+0375bef759fb033dbecd1e48500edae1097dcf7977c34e6262eb615190541845  xz level 4, text, pieces
+a65606a94361399c70a04c7acbe3c2b3697b6a29df341bdf780b8847962d03a1  xz level 4, mixed, one call
+a65606a94361399c70a04c7acbe3c2b3697b6a29df341bdf780b8847962d03a1  xz level 4, mixed, one write
+a65606a94361399c70a04c7acbe3c2b3697b6a29df341bdf780b8847962d03a1  xz level 4, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 5, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 5, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 5, empty, pieces
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 5, one, one call
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 5, one, one write
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 5, one, pieces
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 5, text, one call
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 5, text, one write
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 5, text, pieces
+3726702293146cf182719b480360335e2ecc42131d6cbcf0d2e52c8a671f556f  xz level 5, mixed, one call
+3726702293146cf182719b480360335e2ecc42131d6cbcf0d2e52c8a671f556f  xz level 5, mixed, one write
+3726702293146cf182719b480360335e2ecc42131d6cbcf0d2e52c8a671f556f  xz level 5, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 6, empty, one call
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 6, empty, one write
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 6, empty, pieces
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 6, one, one call
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 6, one, one write
+f69a666de01ed990f211245a3d079c4fa52317b7813c28bc9d837f3e9940e483  xz level 6, one, pieces
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 6, text, one call
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 6, text, one write
+c9c18c6efefd4744c74ebb26e421b408c0fc2d04216e54935d44f5d52315cb37  xz level 6, text, pieces
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  xz level 6, mixed, one call
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  xz level 6, mixed, one write
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  xz level 6, mixed, pieces
+93e530c228e69f513c2a9c3ac05a13551ad92bb334e562006aea2828158bff46  xz level 6, far, one call
+93e530c228e69f513c2a9c3ac05a13551ad92bb334e562006aea2828158bff46  xz level 6, far, one write
+93e530c228e69f513c2a9c3ac05a13551ad92bb334e562006aea2828158bff46  xz level 6, far, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 7, empty, one call
+708ab8c54145da22ee7bd32e57a32106ada878228ad08b9c80c8d7c3d64107bc  xz level 7, one, one call
+3cd0d0388cbd4433573d18323b00847ba700041e687dc8a394098bb74ddf9e02  xz level 7, text, one call
+bdfb1d1b1c8f1e8ad4e84720f231a11dc4638953a01d12ce26249ddb99898a5e  xz level 7, mixed, one call
+bdfb1d1b1c8f1e8ad4e84720f231a11dc4638953a01d12ce26249ddb99898a5e  xz level 7, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 8, empty, one call
+f119fb42e5042aff54751b1469bad579e0c116bf8bf4f46511ddc95c586acd45  xz level 8, one, one call
+f0ed8505e84a268f26d060d0f8f853084723113520eec4526661fe89f237aae7  xz level 8, text, one call
+47dadcfd79b6cc04fd2fac6f361b0c5bedc3a6880dd4d48d11028409ba6203ce  xz level 8, mixed, one call
+47dadcfd79b6cc04fd2fac6f361b0c5bedc3a6880dd4d48d11028409ba6203ce  xz level 8, mixed, pieces
+0040f94d11d0039505328a90b2ff48968db873e9e7967307631bf40ef5679275  xz level 9, empty, one call
+6825a039c41394eb41cc8e0c1f2bd7fb25a2e3a707adb21bd91672cc57e6245a  xz level 9, one, one call
+318858f2d07e0ccdedcd8a39e3c4314e4536a5234dd8a7e46a34071475b2b49f  xz level 9, text, one call
+093f59d6a712700718d0526715f2e31e8055eafbd118e702b43a62e3bd24cd28  xz level 9, mixed, one call
+093f59d6a712700718d0526715f2e31e8055eafbd118e702b43a62e3bd24cd28  xz level 9, mixed, pieces
+9048ccdabbdbcf314076a113d7187e67d3a02f9149624157c1d7900e5db1e6ce  xz check None, mixed
+9ce296646f85a4f2a7dfb6658009e6d7fe4c68f16f07222d5e6c9cb774b213b4  xz check Crc32, mixed
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  xz check Crc64, mixed
+f5fd5f4e9b683e31418df7d9ab5fcfcb9941f048c272b465461800587bce8710  xz check Sha256, mixed
+04d82c1c65e249fdfe6f87df9f71bbf18682d86bdcac8e9125f8d3ed196a80e9  xz level 1, large
+7ed7f849a64e608f7164e3774344aa38eaa343b663149fb1ba2fdc9636ecb640  xz blocks of 100000, mixed
+415e94af707889699dfb0a6dee3cddcdfac04e9d7b5bee75128e9436510ec414  xz delta filter, mixed
+8bb67f16cf6f0bd19f091ebe765585a0b351a73d7439b72d8900cb96b21a7c5e  xz x86 filter, mixed
+6d448cd2c16fe621acdda61754ccb9ae227298863b8f09e4b985fc96170c24ad  lzip level 0, empty, one call
+6d448cd2c16fe621acdda61754ccb9ae227298863b8f09e4b985fc96170c24ad  lzip level 0, empty, one write
+6d448cd2c16fe621acdda61754ccb9ae227298863b8f09e4b985fc96170c24ad  lzip level 0, empty, pieces
+3b4c1e58563eee8c10afdb3d0b071c1b1fa12c16d6f616d5a2d36602d2dbeddc  lzip level 0, one, one call
+3b4c1e58563eee8c10afdb3d0b071c1b1fa12c16d6f616d5a2d36602d2dbeddc  lzip level 0, one, one write
+3b4c1e58563eee8c10afdb3d0b071c1b1fa12c16d6f616d5a2d36602d2dbeddc  lzip level 0, one, pieces
+c32a6a761ab2aaa1dc0bd2127230971dd30a096d9ad714c839bcbd354d5043cf  lzip level 0, text, one call
+c32a6a761ab2aaa1dc0bd2127230971dd30a096d9ad714c839bcbd354d5043cf  lzip level 0, text, one write
+c32a6a761ab2aaa1dc0bd2127230971dd30a096d9ad714c839bcbd354d5043cf  lzip level 0, text, pieces
+e42bf20971b63bbc8bc62d04ba1b63807598acddf71ff9272ede1343377666ef  lzip level 0, mixed, one call
+e42bf20971b63bbc8bc62d04ba1b63807598acddf71ff9272ede1343377666ef  lzip level 0, mixed, one write
+e42bf20971b63bbc8bc62d04ba1b63807598acddf71ff9272ede1343377666ef  lzip level 0, mixed, pieces
+c39e3c80fdf876a0fc772e5539ef74ade0d349a7aa76b168ccd7f1bbb2e356fc  lzip level 1, empty, one call
+c39e3c80fdf876a0fc772e5539ef74ade0d349a7aa76b168ccd7f1bbb2e356fc  lzip level 1, empty, one write
+c39e3c80fdf876a0fc772e5539ef74ade0d349a7aa76b168ccd7f1bbb2e356fc  lzip level 1, empty, pieces
+5b316f2db5011310b55ef71f4c40b4e31de54b78717419443503f4d986c1d751  lzip level 1, one, one call
+5b316f2db5011310b55ef71f4c40b4e31de54b78717419443503f4d986c1d751  lzip level 1, one, one write
+5b316f2db5011310b55ef71f4c40b4e31de54b78717419443503f4d986c1d751  lzip level 1, one, pieces
+cb902533fd7193945df04f55eadc593cadb116856d797bb27b1bcea95bcd6a2a  lzip level 1, text, one call
+cb902533fd7193945df04f55eadc593cadb116856d797bb27b1bcea95bcd6a2a  lzip level 1, text, one write
+cb902533fd7193945df04f55eadc593cadb116856d797bb27b1bcea95bcd6a2a  lzip level 1, text, pieces
+edb854eee42d27c59132104668bde8d33c9a02b18a1722c56f7466f2bb4827e2  lzip level 1, mixed, one call
+edb854eee42d27c59132104668bde8d33c9a02b18a1722c56f7466f2bb4827e2  lzip level 1, mixed, one write
+edb854eee42d27c59132104668bde8d33c9a02b18a1722c56f7466f2bb4827e2  lzip level 1, mixed, pieces
+7c8abf2e76b479400f3fb83287baf38f8f207f9ed25271e9c5cf2de8f430abca  lzip level 1, far, one call
+7c8abf2e76b479400f3fb83287baf38f8f207f9ed25271e9c5cf2de8f430abca  lzip level 1, far, one write
+c63f6d4d9a73c2b281edb314eb556e8d0df4d7abb7533ab78a07e76ef3a45e83  lzip level 1, far, pieces
+6b380a9e7073a652663731e91f8613c67c1694a100ab0c75206abb5b93bdf8c8  lzip level 2, empty, one call
+6b380a9e7073a652663731e91f8613c67c1694a100ab0c75206abb5b93bdf8c8  lzip level 2, empty, one write
+6b380a9e7073a652663731e91f8613c67c1694a100ab0c75206abb5b93bdf8c8  lzip level 2, empty, pieces
+31aff82ea1e7fd0b4c3cff2509c85ce64d5063537402e7e795ea5d1670ae592d  lzip level 2, one, one call
+31aff82ea1e7fd0b4c3cff2509c85ce64d5063537402e7e795ea5d1670ae592d  lzip level 2, one, one write
+31aff82ea1e7fd0b4c3cff2509c85ce64d5063537402e7e795ea5d1670ae592d  lzip level 2, one, pieces
+508df155208b66db6d6090477f3254b66e6d6fc03b98bda2d9c3f4260ed02c15  lzip level 2, text, one call
+508df155208b66db6d6090477f3254b66e6d6fc03b98bda2d9c3f4260ed02c15  lzip level 2, text, one write
+508df155208b66db6d6090477f3254b66e6d6fc03b98bda2d9c3f4260ed02c15  lzip level 2, text, pieces
+4aebdd0c0a2f1e7d9ac74cd4855dc50a0f1667a7efa9d78b4c8efb4046f29ead  lzip level 2, mixed, one call
+4aebdd0c0a2f1e7d9ac74cd4855dc50a0f1667a7efa9d78b4c8efb4046f29ead  lzip level 2, mixed, one write
+4aebdd0c0a2f1e7d9ac74cd4855dc50a0f1667a7efa9d78b4c8efb4046f29ead  lzip level 2, mixed, pieces
+31fa35b9a409a284386de290d3259389148af4f4e2036026638e61b4f8167c38  lzip level 3, empty, one call
+31fa35b9a409a284386de290d3259389148af4f4e2036026638e61b4f8167c38  lzip level 3, empty, one write
+31fa35b9a409a284386de290d3259389148af4f4e2036026638e61b4f8167c38  lzip level 3, empty, pieces
+4ae4c9a1d4d29b9437854794df8735464021e86ac0a439e88882c0caf1537690  lzip level 3, one, one call
+4ae4c9a1d4d29b9437854794df8735464021e86ac0a439e88882c0caf1537690  lzip level 3, one, one write
+4ae4c9a1d4d29b9437854794df8735464021e86ac0a439e88882c0caf1537690  lzip level 3, one, pieces
+7d4eacf61d574a7afcb74376f4032da2c7a5e10871dd77b703d70c3461bc6b12  lzip level 3, text, one call
+7d4eacf61d574a7afcb74376f4032da2c7a5e10871dd77b703d70c3461bc6b12  lzip level 3, text, one write
+7d4eacf61d574a7afcb74376f4032da2c7a5e10871dd77b703d70c3461bc6b12  lzip level 3, text, pieces
+d7a4a0212a2b49f3becdf382fec10772c5973a6ddf5864a305bb4190fdb028bb  lzip level 3, mixed, one call
+d7a4a0212a2b49f3becdf382fec10772c5973a6ddf5864a305bb4190fdb028bb  lzip level 3, mixed, one write
+d7a4a0212a2b49f3becdf382fec10772c5973a6ddf5864a305bb4190fdb028bb  lzip level 3, mixed, pieces
+42754c440d208f8c4d2d28e9ef9e5682335e5df99f0347a3ffea2c2f820e8a74  lzip level 4, empty, one call
+42754c440d208f8c4d2d28e9ef9e5682335e5df99f0347a3ffea2c2f820e8a74  lzip level 4, empty, one write
+42754c440d208f8c4d2d28e9ef9e5682335e5df99f0347a3ffea2c2f820e8a74  lzip level 4, empty, pieces
+f3984e55002f2eef3d1961f699969562e29421bc190af0decec2cca3af833e19  lzip level 4, one, one call
+f3984e55002f2eef3d1961f699969562e29421bc190af0decec2cca3af833e19  lzip level 4, one, one write
+f3984e55002f2eef3d1961f699969562e29421bc190af0decec2cca3af833e19  lzip level 4, one, pieces
+93f05a6e3b57e98ef1d3538bcac437fa77796963a5dadf78a7091556bd070814  lzip level 4, text, one call
+93f05a6e3b57e98ef1d3538bcac437fa77796963a5dadf78a7091556bd070814  lzip level 4, text, one write
+93f05a6e3b57e98ef1d3538bcac437fa77796963a5dadf78a7091556bd070814  lzip level 4, text, pieces
+f8d9164bb79c45f42a2b5cb4b147fb1bc51db3ce7e9c8f0d877a050c97034a80  lzip level 4, mixed, one call
+f8d9164bb79c45f42a2b5cb4b147fb1bc51db3ce7e9c8f0d877a050c97034a80  lzip level 4, mixed, one write
+f8d9164bb79c45f42a2b5cb4b147fb1bc51db3ce7e9c8f0d877a050c97034a80  lzip level 4, mixed, pieces
+c9d55c5a88bac58aa8322f3eba200be0e090b0b11a4bf25e56236e4751930e09  lzip level 5, empty, one call
+c9d55c5a88bac58aa8322f3eba200be0e090b0b11a4bf25e56236e4751930e09  lzip level 5, empty, one write
+c9d55c5a88bac58aa8322f3eba200be0e090b0b11a4bf25e56236e4751930e09  lzip level 5, empty, pieces
+890f88dee9521cfa2b637728c0ab88418b97185812035dd8d14c408367e88c89  lzip level 5, one, one call
+890f88dee9521cfa2b637728c0ab88418b97185812035dd8d14c408367e88c89  lzip level 5, one, one write
+890f88dee9521cfa2b637728c0ab88418b97185812035dd8d14c408367e88c89  lzip level 5, one, pieces
+5b1739c633021ceaa6c0e6efff6834f0bd6599f88f8da65938943ba84227df74  lzip level 5, text, one call
+5b1739c633021ceaa6c0e6efff6834f0bd6599f88f8da65938943ba84227df74  lzip level 5, text, one write
+5b1739c633021ceaa6c0e6efff6834f0bd6599f88f8da65938943ba84227df74  lzip level 5, text, pieces
+a66e1974fa7b7386eebb162683654a7c4bb750782b93bc46ffadaaa4e4841a68  lzip level 5, mixed, one call
+a66e1974fa7b7386eebb162683654a7c4bb750782b93bc46ffadaaa4e4841a68  lzip level 5, mixed, one write
+a66e1974fa7b7386eebb162683654a7c4bb750782b93bc46ffadaaa4e4841a68  lzip level 5, mixed, pieces
+3b73bb6ddf1f0dc41d0cf5f2eb4231abbd1ef3613878fe7101ebcd4d22624c27  lzip level 6, empty, one call
+3b73bb6ddf1f0dc41d0cf5f2eb4231abbd1ef3613878fe7101ebcd4d22624c27  lzip level 6, empty, one write
+3b73bb6ddf1f0dc41d0cf5f2eb4231abbd1ef3613878fe7101ebcd4d22624c27  lzip level 6, empty, pieces
+f8b6a4cfd89fab76086e959bfd9dad948d5094a56f571cc903a8b497f8411d81  lzip level 6, one, one call
+f8b6a4cfd89fab76086e959bfd9dad948d5094a56f571cc903a8b497f8411d81  lzip level 6, one, one write
+f8b6a4cfd89fab76086e959bfd9dad948d5094a56f571cc903a8b497f8411d81  lzip level 6, one, pieces
+8d1c02b46e23b95c9cc3462a5ca0478367bf7ee0c672e6487785ad4cb5d0252d  lzip level 6, text, one call
+8d1c02b46e23b95c9cc3462a5ca0478367bf7ee0c672e6487785ad4cb5d0252d  lzip level 6, text, one write
+8d1c02b46e23b95c9cc3462a5ca0478367bf7ee0c672e6487785ad4cb5d0252d  lzip level 6, text, pieces
+1c586899ef73ceba29cf3a050d17f77f75af8d6b5c54917dc22b974358da5256  lzip level 6, mixed, one call
+1c586899ef73ceba29cf3a050d17f77f75af8d6b5c54917dc22b974358da5256  lzip level 6, mixed, one write
+1c586899ef73ceba29cf3a050d17f77f75af8d6b5c54917dc22b974358da5256  lzip level 6, mixed, pieces
+09a5f5da0aa0473960d95e1edd21ebfbeb1441dee586e695b7f40f80d2c38cdf  lzip level 6, far, one call
+09a5f5da0aa0473960d95e1edd21ebfbeb1441dee586e695b7f40f80d2c38cdf  lzip level 6, far, one write
+38272dd455c2a542ca499c7791f6ae9b1cffd53c5168ff64d3e86a4b7f44c278  lzip level 6, far, pieces
+094f02020c1f92c0b98f9bed6dcebb2578243d5687927f5b376ff629eac15783  lzip level 7, empty, one call
+09df552ad0b235e22e3669d877a7dbb9453e8ef2aaa03d203e919b5a0491c968  lzip level 7, one, one call
+109a877a358b9b0c76da4e271df02c8ff5b7919fc561d9e9ce2359a150fc6c70  lzip level 7, text, one call
+b24a24003123228159e73ffc83602c650ebb5544ada4b6ad51fa2d921914c749  lzip level 7, mixed, one call
+b24a24003123228159e73ffc83602c650ebb5544ada4b6ad51fa2d921914c749  lzip level 7, mixed, pieces
+6873c3c2fe3b6fda240b4984e604f8ac76a7dba07af91e86f6593f1735a36475  lzip level 8, empty, one call
+0e2eeffdf21d40a3e10525c1c3576b890bd63b671cd25750646b29368d111931  lzip level 8, one, one call
+3a8143ad2e03c215db5326736c80cc248973bcbeec495222711b413bb59f4555  lzip level 8, text, one call
+664ba92dd052fa9d638cb36f42d275624581d4ecac822a8cd865d8038ae8f373  lzip level 8, mixed, one call
+664ba92dd052fa9d638cb36f42d275624581d4ecac822a8cd865d8038ae8f373  lzip level 8, mixed, pieces
+9fb29972dc1cb044f3115f407a839c705516028c74558e8841ca7b41bedc703c  lzip level 9, empty, one call
+5ff3643d31a8ae59fd5246054176aee09214fef7616cbf7592715ae9fda1dcd0  lzip level 9, one, one call
+6b4d4af157897d5d900acc72a79076eb2d39b71817a163c82c1e7f3ac1fadec0  lzip level 9, text, one call
+7a299187b8a03efc295773449c2f1c0ffd0c8ac0659411b821e401cbd3dc4adc  lzip level 9, mixed, one call
+7a299187b8a03efc295773449c2f1c0ffd0c8ac0659411b821e401cbd3dc4adc  lzip level 9, mixed, pieces
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 2, empty, one call
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 2, empty, one write
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 2, empty, pieces
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 2, one, one call
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 2, one, one write
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 2, one, pieces
+34304514de7864dbe5ce963fb011cf9806fcec30a3bcc015a896304868a2e3da  ppmd H order level 2, text, one call
+34304514de7864dbe5ce963fb011cf9806fcec30a3bcc015a896304868a2e3da  ppmd H order level 2, text, one write
+34304514de7864dbe5ce963fb011cf9806fcec30a3bcc015a896304868a2e3da  ppmd H order level 2, text, pieces
+44b27e405429d5c0f13e01f7468706d87212f0f7823566adbdb43e735f1e9a53  ppmd H order level 2, mixed, one call
+44b27e405429d5c0f13e01f7468706d87212f0f7823566adbdb43e735f1e9a53  ppmd H order level 2, mixed, one write
+44b27e405429d5c0f13e01f7468706d87212f0f7823566adbdb43e735f1e9a53  ppmd H order level 2, mixed, pieces
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 6, empty, one call
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 6, empty, one write
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 6, empty, pieces
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 6, one, one call
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 6, one, one write
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 6, one, pieces
+1cf90232cc15b418c32c5f993c9224d615615c365c653a01420cfd8c1f9fac84  ppmd H order level 6, text, one call
+1cf90232cc15b418c32c5f993c9224d615615c365c653a01420cfd8c1f9fac84  ppmd H order level 6, text, one write
+1cf90232cc15b418c32c5f993c9224d615615c365c653a01420cfd8c1f9fac84  ppmd H order level 6, text, pieces
+5d01d0d0bbdae917b4cf8e439ad1fa98aeb3f9eb54d735c7219a9ddf18d5d153  ppmd H order level 6, mixed, one call
+5d01d0d0bbdae917b4cf8e439ad1fa98aeb3f9eb54d735c7219a9ddf18d5d153  ppmd H order level 6, mixed, one write
+5d01d0d0bbdae917b4cf8e439ad1fa98aeb3f9eb54d735c7219a9ddf18d5d153  ppmd H order level 6, mixed, pieces
+11f66599b2bacef9717b045b8fd8f1373b24b64eef1d7ec2faf9890955f70de2  ppmd H order level 6, far, one call
+11f66599b2bacef9717b045b8fd8f1373b24b64eef1d7ec2faf9890955f70de2  ppmd H order level 6, far, one write
+11f66599b2bacef9717b045b8fd8f1373b24b64eef1d7ec2faf9890955f70de2  ppmd H order level 6, far, pieces
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 16, empty, one call
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 16, empty, one write
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 16, empty, pieces
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 16, one, one call
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 16, one, one write
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 16, one, pieces
+06e2dbbda9e93b21f95346134b6f7ea7ea4b316997b0977e3a3dc38a30fb7a43  ppmd H order level 16, text, one call
+06e2dbbda9e93b21f95346134b6f7ea7ea4b316997b0977e3a3dc38a30fb7a43  ppmd H order level 16, text, one write
+06e2dbbda9e93b21f95346134b6f7ea7ea4b316997b0977e3a3dc38a30fb7a43  ppmd H order level 16, text, pieces
+0d38dc6e56c8f6e174628e5b1ec39ec650167003e40241af5c1e4751d7587ef6  ppmd H order level 16, mixed, one call
+0d38dc6e56c8f6e174628e5b1ec39ec650167003e40241af5c1e4751d7587ef6  ppmd H order level 16, mixed, one write
+0d38dc6e56c8f6e174628e5b1ec39ec650167003e40241af5c1e4751d7587ef6  ppmd H order level 16, mixed, pieces
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 32, empty, one call
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 32, empty, one write
+8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4  ppmd H order level 32, empty, pieces
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 32, one, one call
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 32, one, one write
+b0e8d552e18b9e1de8cda5d8703d05595ba9b27949db6823c768b58ec042d363  ppmd H order level 32, one, pieces
+648961df4b26383addd4861068f095559c30721b6ea0cc00c2c32125db59c8a1  ppmd H order level 32, text, one call
+648961df4b26383addd4861068f095559c30721b6ea0cc00c2c32125db59c8a1  ppmd H order level 32, text, one write
+648961df4b26383addd4861068f095559c30721b6ea0cc00c2c32125db59c8a1  ppmd H order level 32, text, pieces
+697732811f9716036ceb6fff6f30aa99c90646e31d2a0c5b05f9995150a991c1  ppmd H order level 32, mixed, one call
+697732811f9716036ceb6fff6f30aa99c90646e31d2a0c5b05f9995150a991c1  ppmd H order level 32, mixed, one write
+697732811f9716036ceb6fff6f30aa99c90646e31d2a0c5b05f9995150a991c1  ppmd H order level 32, mixed, pieces
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 2, empty, one call
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 2, empty, one write
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 2, empty, pieces
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 2, one, one call
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 2, one, one write
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 2, one, pieces
+5bd1b71cb93962d0ae9b7a315d8619d0e213203621a164c174f0b849e78c6983  ppmd I order level 2, text, one call
+5bd1b71cb93962d0ae9b7a315d8619d0e213203621a164c174f0b849e78c6983  ppmd I order level 2, text, one write
+5bd1b71cb93962d0ae9b7a315d8619d0e213203621a164c174f0b849e78c6983  ppmd I order level 2, text, pieces
+96a5914ecd1e0e80dcffb406d19d2de21664fb78dbd0b77b2e082fdd3dd70e68  ppmd I order level 2, mixed, one call
+96a5914ecd1e0e80dcffb406d19d2de21664fb78dbd0b77b2e082fdd3dd70e68  ppmd I order level 2, mixed, one write
+96a5914ecd1e0e80dcffb406d19d2de21664fb78dbd0b77b2e082fdd3dd70e68  ppmd I order level 2, mixed, pieces
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 6, empty, one call
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 6, empty, one write
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 6, empty, pieces
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 6, one, one call
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 6, one, one write
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 6, one, pieces
+88718fea6d5b64b58b2ce90b8a7c03582e44bc3e300821676c0565f91a4a5525  ppmd I order level 6, text, one call
+88718fea6d5b64b58b2ce90b8a7c03582e44bc3e300821676c0565f91a4a5525  ppmd I order level 6, text, one write
+88718fea6d5b64b58b2ce90b8a7c03582e44bc3e300821676c0565f91a4a5525  ppmd I order level 6, text, pieces
+18097b7dadccc5f8ebcb818c8b463b40f97fb8b48bbba6dca4ba226f37397a5d  ppmd I order level 6, mixed, one call
+18097b7dadccc5f8ebcb818c8b463b40f97fb8b48bbba6dca4ba226f37397a5d  ppmd I order level 6, mixed, one write
+18097b7dadccc5f8ebcb818c8b463b40f97fb8b48bbba6dca4ba226f37397a5d  ppmd I order level 6, mixed, pieces
+83bb6604f534b0fdc4da6bebb6d39418c077f164465ac41947c34b2550eec4ce  ppmd I order level 6, far, one call
+83bb6604f534b0fdc4da6bebb6d39418c077f164465ac41947c34b2550eec4ce  ppmd I order level 6, far, one write
+83bb6604f534b0fdc4da6bebb6d39418c077f164465ac41947c34b2550eec4ce  ppmd I order level 6, far, pieces
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 16, empty, one call
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 16, empty, one write
+f54349ac689dd363f5b992d13cbb3eca317a377166f486c8e7e7f530ecac20f7  ppmd I order level 16, empty, pieces
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 16, one, one call
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 16, one, one write
+d6ae2056c1d13b39c964db9e1c296af96db1710926cf4b1058fa78e059478139  ppmd I order level 16, one, pieces
+fdd4cfd5fc82be81586d222c064f0216af35f1d47e4618d081137e6d0d86921c  ppmd I order level 16, text, one call
+fdd4cfd5fc82be81586d222c064f0216af35f1d47e4618d081137e6d0d86921c  ppmd I order level 16, text, one write
+fdd4cfd5fc82be81586d222c064f0216af35f1d47e4618d081137e6d0d86921c  ppmd I order level 16, text, pieces
+35d565b795d0b828ded75fd2dcdcba64a6fe9701c59a8729e73b41e83e5cbb04  ppmd I order level 16, mixed, one call
+35d565b795d0b828ded75fd2dcdcba64a6fe9701c59a8729e73b41e83e5cbb04  ppmd I order level 16, mixed, one write
+35d565b795d0b828ded75fd2dcdcba64a6fe9701c59a8729e73b41e83e5cbb04  ppmd I order level 16, mixed, pieces
+d3a9e87182b9f5d998c12fca2113a4be7d6861521d8a4a98aa310de45ac5cf16  zip Store, whole
+d3a9e87182b9f5d998c12fca2113a4be7d6861521d8a4a98aa310de45ac5cf16  zip Store, pieces
+d524798fd7e7040000675663882601451bf097f7727133f864a2a3ffba98c6cf  zip Deflate, whole
+d524798fd7e7040000675663882601451bf097f7727133f864a2a3ffba98c6cf  zip Deflate, pieces
+ba7b67d3691864f51128a5cad9d4556ddb76029123c789f4f4202347aa16e8ed  zip Deflate64, whole
+ba7b67d3691864f51128a5cad9d4556ddb76029123c789f4f4202347aa16e8ed  zip Deflate64, pieces
+653e1fe9ec922ad2184a795b58cb133a61e71ea53a3089bc45eb94a850847d13  zip BZip2, whole
+653e1fe9ec922ad2184a795b58cb133a61e71ea53a3089bc45eb94a850847d13  zip BZip2, pieces
+a33260aabf77e658d6aa1bfb8b17b6b9bbef6ca9d3f8bef7d89c572ae19a8118  zip Zstd, whole
+a33260aabf77e658d6aa1bfb8b17b6b9bbef6ca9d3f8bef7d89c572ae19a8118  zip Zstd, pieces
+5c87e38ecc6d21bacdc73fcb4bde41fd1e03edb883eda395a4f09bb0a85ae67e  zip Ppmd, whole
+5c87e38ecc6d21bacdc73fcb4bde41fd1e03edb883eda395a4f09bb0a85ae67e  zip Ppmd, pieces
+c7f4dbc08f91c6d09f0dfc5ce3a5506a74577f494b25734fc79dc7a9f4bb52a2  zip Deflate level 1, whole
+c7f4dbc08f91c6d09f0dfc5ce3a5506a74577f494b25734fc79dc7a9f4bb52a2  zip Deflate level 1, pieces
+551d158e77418a8f0948a9f19fe0455cdf61dc8c9a915869171e5318c90ada7d  zip Deflate level 4, whole
+551d158e77418a8f0948a9f19fe0455cdf61dc8c9a915869171e5318c90ada7d  zip Deflate level 4, pieces
+34b5516f29d0f7c44f9795192c821ebef17504b6816f8c8cd1977a6a310fa0bc  zip Deflate level 9, whole
+34b5516f29d0f7c44f9795192c821ebef17504b6816f8c8cd1977a6a310fa0bc  zip Deflate level 9, pieces
+8e4e53a3aeb3cc3b17ea4819eab22ddbbce2cf35d368843b4b36912f0343c5ed  zip zip64 with comment, whole
+8e4e53a3aeb3cc3b17ea4819eab22ddbbce2cf35d368843b4b36912f0343c5ed  zip zip64 with comment, pieces
+4394e257c9798ab976401f79641c60659d2147339cdd7c118178e80beeb39e79  zip data descriptors, whole
+4394e257c9798ab976401f79641c60659d2147339cdd7c118178e80beeb39e79  zip data descriptors, pieces
+4394e257c9798ab976401f79641c60659d2147339cdd7c118178e80beeb39e79  zip to a stream that cannot seek, whole
+4394e257c9798ab976401f79641c60659d2147339cdd7c118178e80beeb39e79  zip to a stream that cannot seek, pieces
+18f2a394d80ae18ed5883c1075ba6d663aaa06e1cc1d5f3a727fcd14c7f38053  zip AES, whole
+18f2a394d80ae18ed5883c1075ba6d663aaa06e1cc1d5f3a727fcd14c7f38053  zip AES, pieces
+e315f71fc7f89bac737fa7faba8617026a7d6b956bd73d640552c4c003999f05  zip raw entry, method Store, flags 0, version needed unset
+4e2b2256fe6acde8a8cd199d7c0cc0dbd98a5374d42a4108b586f69598dcebb5  zip raw entry, method Store, flags 0, version needed 20
+8dd6ba531cb8d5cc5e915c28cea87c8926aadeb110854d3673a682e6fe710f88  zip raw entry, method Deflate, flags 0, version needed unset
+8dd6ba531cb8d5cc5e915c28cea87c8926aadeb110854d3673a682e6fe710f88  zip raw entry, method Deflate, flags 0, version needed 20
+d40314a0a44d0e89227b639dad9e3312e6be4ca9944cdb25bfdd7c595f529db1  zip raw entry, method Lzma, flags 2, version needed unset
+008a38760a4a63f67ef0374704fbda947782ffbbfc92b94ea6cda521f08d85b4  zip raw entry, method Lzma, flags 2, version needed 20
+aede242ca4628c1bd30deecf4ea7df332c62e6f4d7a27f0237af977e7d1a2b12  zip raw entry, method Xz, flags 0, version needed unset
+d9e1af20d4d436bf4aedfb197dab8f727ec3c4ded63c5046309e44a44f3a4969  zip raw entry, method Xz, flags 0, version needed 20
+05847c2a223583f5d0e806de17e555bcbbd268bcf7daa20d873f977e33920f04  zip raw entry, method Deflate, flags 1, version needed unset
+05847c2a223583f5d0e806de17e555bcbbd268bcf7daa20d873f977e33920f04  zip raw entry, method Deflate, flags 1, version needed 20
+e5efec5a815cf1d756bba5cacbd5f11aa9109ce40eb2226367a1af5f41b44541  zip raw entry, method Store, flags 1, version needed unset
+165be6a49afd5807ec9d65693905a6a23d17c62b2e9e3b0984b26ad7f1330a53  zip raw entry, method Store, flags 1, version needed 20
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z Lzma2 solid, whole
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z Lzma2 solid, pieces
+b720a45893a4f97ba401f253906d40f1277bb12005636cea75d27d3d68fa67df  7z Lzma2, whole
+b720a45893a4f97ba401f253906d40f1277bb12005636cea75d27d3d68fa67df  7z Lzma2, pieces
+7d7da843877fd91f5f6924058d98b7ea3b29aa2d99e7a7f0cfe6032ea9ce7e6d  7z Lzma solid, whole
+7d7da843877fd91f5f6924058d98b7ea3b29aa2d99e7a7f0cfe6032ea9ce7e6d  7z Lzma solid, pieces
+73d4f648a1def7d6c1f8198651fb2abdcb9e7b0d8f4f404832bb78a182148477  7z Lzma, whole
+73d4f648a1def7d6c1f8198651fb2abdcb9e7b0d8f4f404832bb78a182148477  7z Lzma, pieces
+4411e8d06666d24e56e68694a6bcb0dfe2cb419af4484d525abaafbf3c1ad404  7z Copy solid, whole
+4411e8d06666d24e56e68694a6bcb0dfe2cb419af4484d525abaafbf3c1ad404  7z Copy solid, pieces
+b3d8019c0f803f29ce885e10b5b8695780d6c884f1daeab5531ab85a98d4e5a0  7z Copy, whole
+b3d8019c0f803f29ce885e10b5b8695780d6c884f1daeab5531ab85a98d4e5a0  7z Copy, pieces
+3c683b419a6827f05268ae83ceb108dfeb2c989330a6df81ed0c2e5ba12a006e  7z Deflate solid, whole
+3c683b419a6827f05268ae83ceb108dfeb2c989330a6df81ed0c2e5ba12a006e  7z Deflate solid, pieces
+005616c054beac5c927605c8c56e34f972298764ba922981ccf7341aa9146351  7z Deflate, whole
+005616c054beac5c927605c8c56e34f972298764ba922981ccf7341aa9146351  7z Deflate, pieces
+63e385faef9b64554e62f7de6bf0058f168e2f05d55364c8caacd3bcee95db22  7z Zstd solid, whole
+63e385faef9b64554e62f7de6bf0058f168e2f05d55364c8caacd3bcee95db22  7z Zstd solid, pieces
+a873aabaaab1717266ce5101b654aa8b2acaf7dd677dc6de2f4d816c2512c2f9  7z Zstd, whole
+a873aabaaab1717266ce5101b654aa8b2acaf7dd677dc6de2f4d816c2512c2f9  7z Zstd, pieces
+ec4eb5150ff3e81652dfdb20b757c2592b9ab791c4f9c3ffe2b430584a247d67  7z Deflate64 solid, whole
+ec4eb5150ff3e81652dfdb20b757c2592b9ab791c4f9c3ffe2b430584a247d67  7z Deflate64 solid, pieces
+ee5fd1c6a4e4c8f9aad140ad9ad3bacb162f7812898068c00912b2b032b92035  7z Deflate64, whole
+ee5fd1c6a4e4c8f9aad140ad9ad3bacb162f7812898068c00912b2b032b92035  7z Deflate64, pieces
+cfff089570a1b5b09a5faeab2888332ff881ca6577c450591e73325c7cf86e02  7z Ppmd solid, whole
+cfff089570a1b5b09a5faeab2888332ff881ca6577c450591e73325c7cf86e02  7z Ppmd solid, pieces
+e1d9aa001ff6ad4436c40075e45b794cebb8760ef6b849e728a1a9b51d24e3bd  7z Ppmd, whole
+e1d9aa001ff6ad4436c40075e45b794cebb8760ef6b849e728a1a9b51d24e3bd  7z Ppmd, pieces
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z default options, whole
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z default options, pieces
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z filter Auto
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  7z filter None
+b542d076e5abe8e2ed04e11625a36de907593d9b5536eae2f5ae90e766c9310c  7z filter Delta
+1701cf249ca1b4ee53adac6166a44fd20217630cc30f04980b8d37f6075a9314  7z filter X86
+71471a8a99ca64de635e4568f01b5749eab04ada39e465a7b7a39acd12b7125f  7z filter PowerPc
+aefb75da2759159a9a99df38c495d2060aab65a0a53d37e74ed70ac0da1bbeb8  7z filter Ia64
+057ddbb299cb44c656018ab75939f6558837d5e4b868b99d424540820e632431  7z filter Arm
+15a03293071eee590ec40d85f52a69c359a241fd55d233cce6e6acae1df398e3  7z filter ArmThumb
+a000064a246052b1408d9af4b385295f3f52dad80301ffabd49ee917447eaf90  7z filter Sparc
+3b23a9af0c03feeae73673a9531628e24fd9c80b1a594a4bc0f036d4724cfbc8  7z filter Arm64
+83d8269134ba81e207c7e7079045bd0afd5b013dff162c4f8d93b8ba55ed9bb0  7z filter RiscV
+668e14d3d2cff84efdf239a51f54580cb2ffa15dba2c9aea28767e3c36c2d1d2  7z level 1
+48dd35aa0b655a601b4c4d00c6ea5a1f67592873ad23d5898e8c13cf9ce1fdc3  7z level 9
+eda6e9e4c081fe1550839868c4dab82778780c7c567fac70dae9da3203b69811  7z solid blocks of two files, plain header
+beee3aac788987793a52415f454585681598bb3ecfc7f07bfa5351e69678652f  7z AES
+0b62d3ee4e60c1da4190b33fb3817908332d7629a35a6a0a1a7c66f03a18d71e  7z level 1, large
+57fe3d161695daefc7b392cd57f25f939fb26b84f71cd65fcd24a045de1b9976  7z far
+e449321fe2538a1f3d68bad51587ea9c0ec602eded25c51c4de9afd1bdc67035  tar Ustar, whole
+e449321fe2538a1f3d68bad51587ea9c0ec602eded25c51c4de9afd1bdc67035  tar Ustar, pieces
+1a1f41636408fa84e396f423d9b1bf7599368fbbfcc0c86415981d864bc61202  tar Pax, whole
+1a1f41636408fa84e396f423d9b1bf7599368fbbfcc0c86415981d864bc61202  tar Pax, pieces
+d88e588152654d6e7f80f873cd24573d0c9a3f0cc7faf29f3ac39f0fa6cb7622  cpio Odc, whole
+d88e588152654d6e7f80f873cd24573d0c9a3f0cc7faf29f3ac39f0fa6cb7622  cpio Odc, pieces
+aa336aaab4e2e02e64ecfaaada4e309338b07fbe3d763dc05a0ba8e30a30ee9d  cpio Odc, inode set on one entry only
+9a5f057be4178b3bb6d412ab96b692bae3cb8d84bee5a54c8cb7ea25fd4f3425  cpio Newc, whole
+9a5f057be4178b3bb6d412ab96b692bae3cb8d84bee5a54c8cb7ea25fd4f3425  cpio Newc, pieces
+decf29e83f3b3e5683ae8f3385404831674c8a2377990117a703861bc81b5922  cpio Newc, inode set on one entry only
+8e94170a782ea21e0a8a1910d6a569c60af656d09c17ddb63d3dc69ebf4154b0  cpio Crc, whole
+8e94170a782ea21e0a8a1910d6a569c60af656d09c17ddb63d3dc69ebf4154b0  cpio Crc, pieces
+9d5b7aca014a76afbf90362bd6e12b6e07b648d7ff69563076b4cd7fe1bb3a3f  cpio Crc, inode set on one entry only
+9e15f56557f750ac742191911af77f853099c90cc32bb327f9c76cbc1fcbf0b9  ar Gnu, whole
+9e15f56557f750ac742191911af77f853099c90cc32bb327f9c76cbc1fcbf0b9  ar Gnu, pieces
+f12e498eef3af8f330e5239157f5e14a9e5306d43a86f0e5a599142bd503d714  ar Bsd, whole
+f12e498eef3af8f330e5239157f5e14a9e5306d43a86f0e5a599142bd503d714  ar Bsd, pieces
+2c096315848b6f0936bf44bf1eafe61718af193c4e09f4b6d515f56ef99d4414  ar Common, whole
+2c096315848b6f0936bf44bf1eafe61718af193c4e09f4b6d515f56ef99d4414  ar Common, pieces
+ebcb0fa0a221987739447eb76f23e3cd4cad63b1b72b2b228991599627a660c8  ar Gnu, name with a slash, whole
+ebcb0fa0a221987739447eb76f23e3cd4cad63b1b72b2b228991599627a660c8  ar Gnu, name with a slash, pieces
+c150dc10c6a4f7820fa8da71048b893d9e48c8962444cb9bd58022fd6e51f063  iso, whole
+c150dc10c6a4f7820fa8da71048b893d9e48c8962444cb9bd58022fd6e51f063  iso, pieces
+38d3bc339433fea534db4a20bc510942248dde998d497bc2dd5c0d80a9c559b6  iso plain, whole
+38d3bc339433fea534db4a20bc510942248dde998d497bc2dd5c0d80a9c559b6  iso plain, pieces
+4a1296aef53164b32e98aee8f5b4c883a3a206e7a4c80e5c2771f378d4785f70  compound file, entries without times
+3841cabc12371d6a7190472a5d9c957fd42718faffe6dccc50617717674f6518  compound file, stream entry with a modified time
+d524798fd7e7040000675663882601451bf097f7727133f864a2a3ffba98c6cf  Archive.Create Zip None
+4bca69317bead6c504cd95162e4611d8e93aa9255b5aac52bc7d0649c2628ae1  Archive.Create SevenZip None
+1a1f41636408fa84e396f423d9b1bf7599368fbbfcc0c86415981d864bc61202  Archive.Create Tar None
+71f7dafb82d0951a6c65af38d5b917e38e712592baa29515d748abb20fbda063  Archive.Create Tar Zstd
+ca921f485945dc31420b81103ec2fcea6bd0c9dbdc2a6a69696d125f9d253e90  Archive.Create Tar Lz4
+ec8caa590866de55005e3506b27acf8385a344e47ccd1c4e65982314d274d096  Archive.Create Tar Gzip
+c11d8282da29dd1998f690116f701eda25ebd5fd4294249934ccdaf79c62742b  Archive.Create Tar Bzip2
+ef3f9944ddd2b2fafac14e44d591452277cd9ac4617be4252f1e0789526b5223  Archive.Create Tar Xz
+d7ddf84c42a14a557d193dc44a3b9c9f5b7a73c189d4d55775d40b2caeba20e8  Archive.Create Tar Lzip
+fe610ac77ea786e87288f873aea69c221bf9b20d7d397bce954f706bb9ec7def  Archive.Create Tar Brotli
+df87f39361bbf9847f3185b15407f65881267a421c6727d7935a78bf972aa10c  Archive.Create single file Zstd
+d43644058b4bb3068c1fb63ffdb6d89e8bfe4e8f501121ecc3090c806d0e1a74  Archive.Create single file Lz4
+903488f4f0ab7b1cd0700ed326fe2e75491ef37713b4346963d1e9c685076d8f  Archive.Create single file Gzip
+8556abe4f58beabcbdd224de1203829d4d713d9b60ddbc2f3eedcbf3e595b101  Archive.Create single file Bzip2
+264fb592687d9502a5bfbd40b97378e2d275a3522f5bdf3e0947fc8ff426faa3  Archive.Create single file Xz
+1c586899ef73ceba29cf3a050d17f77f75af8d6b5c54917dc22b974358da5256  Archive.Create single file Lzip
+76c49be71937285b96e86176ea1f74c9de561b8df17b3d1d57ef0cd9b1f3df28  Archive.Create single file Brotli
+de81233bffc6aa7436e50e1055b86af96a2a0de04fc2dd801c6f933f4c5c1c91  Archive.Create Tar Zstd, far
+72004068c75d3186fb1a554b35b77f9c5a782ecd0a3a945c1ac94688d5a9cfc3  Archive.Create single file Zstd, far
+d25bed26112b641a359e9ec49bedbf45da898d703cba89ade3102a1f731f1620  Archive.Create Tar Lz4, far
+7a760c5d4f1d5a3edbc4104b4e1a2776e837599cace37e648dceb2fdfd396a8d  Archive.Create single file Lz4, far
+a7b040bd5eb5dcc60b0cbfa65117b1bc4d1ac9119a6df1397b29319b1b125d50  Archive.Create Tar Gzip, far
+4546abbea054015f12d2439390e6a5b8267e6099547599ad334b7a6c914e1f0a  Archive.Create single file Gzip, far
+38d16e29c20ac96bddf848c3e184f1b798954d8f64301e2b9b5b4d72895275f6  Archive.Create Tar Bzip2, far
+ff7edf9222b5da448608b98cc890cad3d68b1a87c702320c0a08227460f9b35c  Archive.Create single file Bzip2, far
+cd45e230c6bbaae001ecad8de62c17a390203cb2428a8f44be95c3c54237bfc9  Archive.Create Tar Xz, far
+93e530c228e69f513c2a9c3ac05a13551ad92bb334e562006aea2828158bff46  Archive.Create single file Xz, far
+6119741b0871d89f5b36925dd9186a292831221d12fc57d84fded5984805622d  Archive.Create Tar Lzip, far
+38272dd455c2a542ca499c7791f6ae9b1cffd53c5168ff64d3e86a4b7f44c278  Archive.Create single file Lzip, far
+97f393cecf1b3013b3f2137b2c09a37e703cd4f1d3f58399f3387e93b76d5864  Archive.Create Tar Brotli, far
+3ab569e9403e210a3f719c249a31d503fad449e208c8ba1d3f24e7720bb90365  Archive.Create single file Brotli, far
+57fe3d161695daefc7b392cd57f25f939fb26b84f71cd65fcd24a045de1b9976  7z Lzma2, far, whole
+57fe3d161695daefc7b392cd57f25f939fb26b84f71cd65fcd24a045de1b9976  7z Lzma2, far, pieces
+3bd6d3ae8ec4260d93474246b91b3d1257aefec55b017d35888af0a3ca7ec21e  7z Lzma, far, whole
+3bd6d3ae8ec4260d93474246b91b3d1257aefec55b017d35888af0a3ca7ec21e  7z Lzma, far, pieces
+63aad634bc3113e3a92d6d2aad101a0745292456136e60c5d61aa2959b43bbd5  7z Copy, far, whole
+63aad634bc3113e3a92d6d2aad101a0745292456136e60c5d61aa2959b43bbd5  7z Copy, far, pieces
+f4ba4e1340082320436db201de1ab42dc2c9568354dfabaed4d2f14bce619970  7z Deflate, far, whole
+f4ba4e1340082320436db201de1ab42dc2c9568354dfabaed4d2f14bce619970  7z Deflate, far, pieces
+b490cf11364efca409458b46efc63acd0eacb229f6f8303e9bf892c0ce7628ea  7z Zstd, far, whole
+b490cf11364efca409458b46efc63acd0eacb229f6f8303e9bf892c0ce7628ea  7z Zstd, far, pieces
+838c445d7d7a063f92db96c6810b71c1d223d80ab2d546b8751838a09903080c  7z Deflate64, far, whole
+838c445d7d7a063f92db96c6810b71c1d223d80ab2d546b8751838a09903080c  7z Deflate64, far, pieces
+244776776677b014477a2ec904683d884d520e4c28915a451872baa24c9c1aa2  7z Ppmd, far, whole
+244776776677b014477a2ec904683d884d520e4c28915a451872baa24c9c1aa2  7z Ppmd, far, pieces

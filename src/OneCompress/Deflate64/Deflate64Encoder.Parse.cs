@@ -17,9 +17,8 @@ public sealed partial class Deflate64Encoder
         };
     }
 
-    // A long match enters only its last positions into the finder: inside a near repeat every position would find the same
-    // earlier copy anyway. It enters at least this many, and at least as many as its distance, so that data with a long period
-    // still has a copy in the window after the earlier one has left it.
+    // A match longer than this enters only its last this-many positions into the finder: inside a long repeat every position
+    // would find the same earlier copy anyway.
     private const int MaxInsert = 64;
 
     private int[] _head = [];
@@ -173,10 +172,10 @@ public sealed partial class Deflate64Encoder
     }
 
     // Enters positions first..last-1 (those with three bytes behind them) into the finder.
-    private void InsertRange(int first, int last, int hashEnd, int distance)
+    private void InsertRange(int first, int last, int hashEnd)
     {
         last = Math.Min(last, hashEnd);
-        first = Math.Max(first, last - Math.Max(MaxInsert, distance));
+        first = Math.Max(first, last - MaxInsert);
         for (int p = first; p < last; p++)
         {
             Insert(p);
@@ -242,7 +241,7 @@ public sealed partial class Deflate64Encoder
 
             PutMatch(length, distance);
             int end = position + length;
-            InsertRange(Math.Max(hashedTo, position + 1), end, hashEnd, distance);
+            InsertRange(Math.Max(hashedTo, position + 1), end, hashEnd);
             position = end;
             CheckBlock();
         }

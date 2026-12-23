@@ -43,7 +43,7 @@ internal readonly struct LevelParameters
     /// <summary>
     /// Greedy and lazy: after this many literals in a row with no match (0 = never), the parser stops searching at every position:
     /// it emits (misses - SkipAfter) / 8 further bytes as literals without looking for matches, so data that does not compress costs
-    /// little time (some of those bytes are still entered into the finder, see <c>SkipInsertStride</c>). A match resets the count.
+    /// little time. A match resets the count.
     /// </summary>
     public int SkipAfter { get; init; }
 
@@ -79,10 +79,6 @@ public sealed partial class DeflateEncoder
     private const int LazyMargin = 1;
 
     private const int SkipShift = 3;
-
-    // Positions stepped over are not searched, but every fourth is still entered: data that repeats a stretch without matches,
-    // like a second copy of compressed data, then finds it.
-    private const int SkipInsertStride = 4;
 
     private static int Gain(int length, int distance) => length * 4 - (31 - System.Numerics.BitOperations.LeadingZeroCount((uint)distance));
 
@@ -248,11 +244,6 @@ public sealed partial class DeflateEncoder
             if (misses > skipT)
             {
                 int extra = Math.Min(Math.Min((misses - skipT) >> SkipShift, limit - position), checkAt - count - 1);
-                for (int q = position; q < Math.Min(position + extra, insertEnd); q += SkipInsertStride)
-                {
-                    finder.InsertBound(q);
-                }
-
                 for (int i = 0; i < extra; i++)
                 {
                     PutLiteral(literalCounts, ref count, window[position++]);
@@ -334,11 +325,6 @@ public sealed partial class DeflateEncoder
             if (misses > skipT)
             {
                 int extra = Math.Min(Math.Min((misses - skipT) >> SkipShift, limit - position), checkAt - count - 1);
-                for (int q = position; q < Math.Min(position + extra, insertEnd); q += SkipInsertStride)
-                {
-                    finder.InsertFirstUnchecked(window, q);
-                }
-
                 for (int i = 0; i < extra; i++)
                 {
                     PutLiteral(literalCounts, ref count, window[position++]);
@@ -404,11 +390,6 @@ public sealed partial class DeflateEncoder
                 if (misses > skipT)
                 {
                     int extra = Math.Min(Math.Min((misses - skipT) >> SkipShift, limit - position), checkAt - count - 1);
-                    for (int q = position; q < Math.Min(position + extra, insertEnd); q += SkipInsertStride)
-                    {
-                        finder.InsertBound(q);
-                    }
-
                     for (int i = 0; i < extra; i++)
                     {
                         PutLiteral(literalCounts, ref count, window[position++]);

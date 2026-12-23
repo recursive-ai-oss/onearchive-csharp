@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Makes the hashes that tests/OneArchive.Tests/ReleaseBytes compares against, by running the same cases against the
+    published packages, run from this folder as "dotnet run -c Release" with the argument ../../tests/OneArchive.Tests/ReleaseBytes/release-hashes.txt
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ReleaseVersion>1.2.2</ReleaseVersion>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../tests/OneArchive.Tests/ReleaseBytes/ReleaseBytes.cs" Link="ReleaseBytes.cs" />
+    <Compile Include="../hashmatrix/Host/Inputs.cs" Link="Inputs.cs" />
+    <PackageReference Include="$(PackagePrefix).$(ArchiveName)" Version="[$(ReleaseVersion)]" />
+  </ItemGroup>
+
+</Project>

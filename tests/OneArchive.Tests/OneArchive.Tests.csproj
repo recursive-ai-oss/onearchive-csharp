@@ -34,6 +34,12 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The released-bytes test: its inputs come from the hash matrix, its expected hashes from tools/release-hashes. -->
+  <ItemGroup>
+    <Compile Include="../../tools/hashmatrix/Host/Inputs.cs" Link="ReleaseBytes/Inputs.cs" />
+    <Content Include="ReleaseBytes/release-hashes.txt" Link="testdata/release/release-hashes.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The LZX test compressor is shared with the codec tests so that cabinets with LZX folders can be built here. -->
   <ItemGroup>
     <Compile Include="../OneCompress.Tests/Lzx/LzxTestEncoder.cs" Link="Cab/LzxTestEncoder.cs" />
