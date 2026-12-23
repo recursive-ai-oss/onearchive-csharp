@@ -45,15 +45,18 @@ public sealed class LzmaDecoder : IStepDecoder
 
     /// <summary>Creates a decoder for the <c>.lzma</c> format.</summary>
     /// <param name="options">Limits; <see langword="null"/> for <see cref="LzmaDecompressionOptions.Default"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><c>MaxOutputSize</c> is negative.</exception>
     public LzmaDecoder(LzmaDecompressionOptions? options = null)
     {
         _options = options ?? LzmaDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MaxOutputSize, nameof(options));
         _phase = Phase.Header;
     }
 
     private LzmaDecoder(LzmaProperties properties, long uncompressedSize, LzmaDecompressionOptions? options)
     {
         _options = options ?? LzmaDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MaxOutputSize, nameof(options));
         _raw = true;
         _rawProperties = properties;
         _rawSize = uncompressedSize;

@@ -79,9 +79,11 @@ public sealed class LzipDecoder : IStepDecoder
 
     /// <summary>Creates a decoder.</summary>
     /// <param name="options">Limits and checks; <see langword="null"/> for <see cref="LzipDecompressionOptions.Default"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><c>MaxOutputSize</c> is negative.</exception>
     public LzipDecoder(LzipDecompressionOptions? options = null)
     {
         _options = options ?? LzipDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MaxOutputSize, nameof(options));
     }
 
     /// <summary>Gets a value indicating whether the decoder is between members: nothing of a member is partly read.</summary>

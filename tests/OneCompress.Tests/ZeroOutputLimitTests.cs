@@ -1,3 +1,5 @@
+using RecursiveAI.OneCompress.Xz;
+using RecursiveAI.OneCompress.Lzip;
 using RecursiveAI.OneCompress.Deflate;
 using RecursiveAI.OneCompress.Lz4;
 using RecursiveAI.OneCompress.Lzma;
@@ -75,6 +77,10 @@ public class ZeroOutputLimitTests
     [InlineData("deflate")]
     [InlineData("zlib")]
     [InlineData("gzip")]
+    [InlineData("lzma")]
+    [InlineData("lzma2")]
+    [InlineData("xz")]
+    [InlineData("lzip")]
     public void NegativeLimitIsRefused(string codec)
     {
         (byte[] compressed, _) = Make(codec, One);
@@ -83,8 +89,34 @@ public class ZeroOutputLimitTests
         {
             "deflate" => Deflate.Deflate.Decompress(compressed, options),
             "zlib" => ZLib.Decompress(compressed, options),
-            _ => GZip.Decompress(compressed, options),
+            "gzip" => GZip.Decompress(compressed, options),
+            "lzma" => Lzma.Lzma.Decompress(compressed, new() { MaxOutputSize = -1 }),
+            "lzma2" => Lzma2.Decompress(compressed, 0, new() { MaxOutputSize = -1 }),
+            "xz" => Xz.Xz.Decompress(compressed, new() { MaxOutputSize = -1 }),
+            _ => Lzip.Lzip.Decompress(compressed, new() { MaxOutputSize = -1 }),
         });
+    }
+
+    [Fact]
+    public void NegativeLimitIsRefusedWhenADecoderOrStreamIsMade()
+    {
+        var lzma = new LzmaDecompressionOptions { MaxOutputSize = -1 };
+        var xz = new XzDecompressionOptions { MaxOutputSize = -1 };
+        var lzip = new LzipDecompressionOptions { MaxOutputSize = -1 };
+        Action[] made =
+        [
+            () => _ = new LzmaDecoder(lzma),
+            () => _ = new Lzma2Decoder(0, lzma),
+            () => _ = new XzDecoder(xz),
+            () => _ = new LzipDecoder(lzip),
+            () => _ = new LzmaStream(new MemoryStream(), lzma),
+            () => _ = new XzStream(new MemoryStream(), xz),
+            () => _ = new LzipStream(new MemoryStream(), lzip),
+        ];
+        foreach (Action make in made)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(make);
+        }
     }
 
     private static byte[] Streamed(byte[] data, Func<MemoryStream, Stream> wrap)

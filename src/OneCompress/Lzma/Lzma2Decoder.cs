@@ -55,9 +55,11 @@ public sealed class Lzma2Decoder : IStepDecoder
     /// <param name="options">Limits; <see langword="null"/> for <see cref="LzmaDecompressionOptions.Default"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="dictionaryProperty"/> is above 40.</exception>
     /// <exception cref="CompressionLimitException">The dictionary size is above <see cref="LzmaDecompressionOptions.MaxDictionarySize"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><c>MaxOutputSize</c> is negative.</exception>
     public Lzma2Decoder(byte dictionaryProperty, LzmaDecompressionOptions? options = null)
     {
         _options = options ?? LzmaDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MaxOutputSize, nameof(options));
         Configure(dictionaryProperty, 0);
     }
 
