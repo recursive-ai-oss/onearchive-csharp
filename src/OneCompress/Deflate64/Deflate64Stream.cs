@@ -31,6 +31,7 @@ public sealed class Deflate64Stream : Stream
     private int _end;
     private bool _innerEnded;
     private bool _finished;
+    private bool _streamEnded;
 
     /// <summary>Creates a stream that decompresses <paramref name="stream"/>.</summary>
     /// <param name="stream">A readable stream of compressed data.</param>
@@ -191,19 +192,37 @@ public sealed class Deflate64Stream : Stream
                 return true;
             }
 
+            // Trailing bytes may arrive in a later read than the end of the stream, so the end is looked for.
+            if (_streamEnded)
+            {
+                if (_start < _end)
+                {
+                    throw new CompressionFormatException("deflate64", decoder.TotalConsumed, "the input to end with the stream");
+                }
+
+                if (!_innerEnded)
+                {
+                    return written > 0;
+                }
+
+                _finished = true;
+                return true;
+            }
+
             OperationStatus status = decoder.Decompress(input.AsSpan(_start, _end - _start), buffer[written..], out int consumed, out int w);
             _start += consumed;
             written += w;
             switch (status)
             {
                 case OperationStatus.Done:
-                    if (_start < _end && !_allowTrailing)
+                    if (_allowTrailing)
                     {
-                        throw new CompressionFormatException("deflate64", decoder.TotalConsumed, "the input to end with the stream");
+                        _finished = true;
+                        return true;
                     }
 
-                    _finished = true;
-                    return true;
+                    _streamEnded = true;
+                    break;
                 case OperationStatus.DestinationTooSmall:
                     return true;
                 default: // NeedMoreData

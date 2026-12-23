@@ -18,8 +18,9 @@ Tier 1 calls tier 2, tier 2 calls tier 3. The stream is `DeflateCodecStream` bec
 A unit is one raw Deflate stream, one zlib stream or one gzip member. `Decompress` returns `Done` when a unit is complete and
 fully written, and then stops; the next call starts a new unit (a gzip file with several members is decoded by calling again with
 the bytes not consumed; tier 1 and the stream do this). Each unit starts with an empty window. Tier 1 and the stream refuse bytes
-after the end of a raw or zlib stream unless `AllowTrailingData` is set; for gzip, bytes after a member are the next member
-(trailing bytes that do not start with 1F 8B are ignored under `AllowTrailingData` and an error otherwise).
+after the end of a raw or zlib stream unless `AllowTrailingData` is set, whether they arrive in the same read as the end or a later
+one; for gzip, bytes after a member are the next member
+(trailing bytes that do not start with 1F 8B are ignored under `AllowTrailingData` and an error otherwise; a last byte 1F with nothing after it is such a trailing byte).
 
 A call that returns `NeedMoreData` has consumed all of its input: bits and partial header fields are kept inside the decoder,
 so the caller never holds input back. `consumed` and `written` are set even when the call throws.
