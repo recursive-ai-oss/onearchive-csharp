@@ -111,7 +111,7 @@ internal sealed class ArchiveExtractor
             {
                 ArchiveEntry? entry = async
                     ? await reader.GetNextEntryAsync(ct).ConfigureAwait(false)
-                    : reader.GetNextEntry();
+                    : reader.GetNextEntry(ct);
                 if (entry is null)
                 {
                     break;
@@ -587,7 +587,7 @@ internal sealed class ArchiveExtractor
         }
 
         bool sparse = entry is TarEntry { SparseFormat: not TarSparseFormat.None };
-        Stream content = reader.OpenEntryStream();
+        Stream content = reader.OpenEntryStream(ct);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(80 * 1024);
         try
         {

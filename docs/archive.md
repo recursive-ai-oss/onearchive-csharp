@@ -67,6 +67,25 @@ gzip (RFC 1952, all members in a row), bzip2, xz and lzip are read and written; 
 `CompressionLevel`, default 6, one member). The xz and lzip dictionary sizes are checked against `MaxWindowSize` before any allocation.
 The place for a new layer is `Internal/CompressionFilters.cs` (`OpenDecompress`, `OpenCompress`, `CanCompress`).
 
+### Is it an archive?
+
+`Archive.CanOpen(path or stream, out format)` answers without throwing for what the data holds. It opens the archive by content
+alone (no file name; `ArchiveOpenOptions.Format` and `Compression` are honoured) and reads the first entry. The stream must be
+seekable; it is left open at its old position. True promises that much only: later entries and any content may still be damaged,
+over a limit, encrypted or unsupported, and no check value of a compressed stream has been verified. False covers unknown data
+and data that cannot be read with these options. With zip or compound-file recovery on, which accept garbage and list nothing,
+true needs at least one entry. Brotli and a tar with no entries have no mark of their own and are false unless the options name
+them. I/O errors of the source still throw.
+
+### Cancellation
+
+`ArchiveReader.GetNextEntry(token)`, `OpenEntryStream(token)` and `OpenEntryStream(entry, token)` are the synchronous
+counterparts of the token that `GetNextEntryAsync` takes. The token is checked before the call and before every read of the
+returned stream. In a reader that `Archive` opened it is also checked at every read from the source while such a call runs, so a
+long skip or the decoding of a solid folder stops partway. A format reader constructed directly is only checked between calls,
+plus wherever it checks the token itself. After a call cancelled partway the reader is at an unknown position: dispose it.
+`Archive.Extract` passes its token to both.
+
 ## Formats
 
 | Format | `ArchiveFormat` | Reader / writer | Notes |

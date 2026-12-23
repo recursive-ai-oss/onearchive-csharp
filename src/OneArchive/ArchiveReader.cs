@@ -7,7 +7,7 @@ namespace RecursiveAI.OneArchive;
 /// path limits of <see cref="ArchiveLimits"/> to whatever the format reader finds, so a container only parses.
 /// </summary>
 /// <remarks>
-/// <para>Call <see cref="GetNextEntry"/> until it returns <see langword="null"/>. After each entry, <see cref="OpenEntryStream()"/> gives the
+/// <para>Call <see cref="GetNextEntry()"/> until it returns <see langword="null"/>. After each entry, <see cref="OpenEntryStream()"/> gives the
 /// content; whatever is not read is skipped by the next call. A reader is not thread-safe.</para>
 /// <para>A reader that <see cref="Archive"/> opened over a compressed stream verifies the compression format's check values
 /// when it reaches the end of the entries; stopping early skips that.</para>
@@ -33,7 +33,7 @@ public abstract class ArchiveReader : IDisposable, IAsyncDisposable
     /// <summary>Gets the container format.</summary>
     public ArchiveFormat Format { get; }
 
-    /// <summary>Gets the entry most recently returned by <see cref="GetNextEntry"/>, or <see langword="null"/> before the first call and after the last.</summary>
+    /// <summary>Gets the entry most recently returned by <see cref="GetNextEntry()"/>, or <see langword="null"/> before the first call and after the last.</summary>
     public ArchiveEntry? CurrentEntry { get; private set; }
 
     /// <summary>Gets the limits in force.</summary>
@@ -51,6 +51,21 @@ public abstract class ArchiveReader : IDisposable, IAsyncDisposable
     /// <exception cref="CompressionLimitException">A limit was exceeded.</exception>
     /// <exception cref="ArchiveUnsupportedException">The archive uses an unsupported feature.</exception>
     public ArchiveEntry? GetNextEntry() => Internal.Sync.Result(NextCoreAsync(false, default));
+
+    /// <summary>Advances to the next entry, skipping the rest of the current one, with a token that can stop it.</summary>
+    /// <remarks>
+    /// The token is checked before the call, and in a reader that <see cref="Archive"/> opened also at every read from the
+    /// source, so it stops a long skip. In a reader you constructed yourself, a skip under way is only stopped if the format
+    /// reader checks the token itself; otherwise the next call sees it. Cancelling a skip under way leaves the reader at an
+    /// unknown position: dispose it.
+    /// </remarks>
+    /// <param name="cancellationToken">A token that cancels the read.</param>
+    /// <returns>The entry, or <see langword="null"/> at the end of the archive.</returns>
+    /// <exception cref="CompressionFormatException">The archive is malformed or truncated.</exception>
+    /// <exception cref="CompressionLimitException">A limit was exceeded.</exception>
+    /// <exception cref="ArchiveUnsupportedException">The archive uses an unsupported feature.</exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    public ArchiveEntry? GetNextEntry(CancellationToken cancellationToken) => Internal.Sync.Result(NextCoreAsync(false, cancellationToken));
 
     /// <summary>Advances to the next entry, skipping the rest of the current one.</summary>
     /// <param name="cancellationToken">A token that cancels the read.</param>
@@ -72,6 +87,68 @@ public abstract class ArchiveReader : IDisposable, IAsyncDisposable
     /// <exception cref="ArgumentException">The entry did not come from this reader.</exception>
     public virtual Stream OpenEntryStream(ArchiveEntry entry) => throw new NotSupportedException("This archive reader cannot open entries out of order.");
 
+    /// <summary>Opens the content of the current entry with a token that stops its reading.</summary>
+    /// <remarks>
+    /// The token is checked here and before every read of the returned stream; in a reader that <see cref="Archive"/> opened
+    /// it is also checked at every read from the source while one of those calls runs, such as a solid folder being decoded
+    /// up to the entry. After a cancelled read, dispose the reader.
+    /// </remarks>
+    /// <param name="cancellationToken">A token that cancels the reading.</param>
+    /// <returns>A read-only stream, as from <see cref="OpenEntryStream()"/>.</returns>
+    /// <exception cref="InvalidOperationException">There is no current entry.</exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    public Stream OpenEntryStream(CancellationToken cancellationToken) => OpenCancellable(null, cancellationToken);
+
+    /// <summary>Opens the content of an entry this reader returned earlier, with a token that stops its reading, as in <see cref="OpenEntryStream(CancellationToken)"/>.</summary>
+    /// <param name="entry">An entry returned by this reader.</param>
+    /// <param name="cancellationToken">A token that cancels the reading.</param>
+    /// <returns>A read-only stream, as from <see cref="OpenEntryStream(ArchiveEntry)"/>.</returns>
+    /// <exception cref="NotSupportedException"><see cref="SupportsRandomAccess"/> is false.</exception>
+    /// <exception cref="ArgumentException">The entry did not come from this reader.</exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    public Stream OpenEntryStream(ArchiveEntry entry, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return OpenCancellable(entry, cancellationToken);
+    }
+
+    // Set by Archive, which owns the stream the format reader reads from.
+    internal Internal.CancellationGate? Gate { get; set; }
+
+    private Stream OpenCancellable(ArchiveEntry? entry, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!cancellationToken.CanBeCanceled)
+        {
+            return OpenAt(entry);
+        }
+
+        CancellationToken previous = SwapToken(cancellationToken);
+        try
+        {
+            Stream content = OpenAt(entry);
+            return new Internal.CancellableEntryStream(content, Gate, cancellationToken);
+        }
+        finally
+        {
+            SwapToken(previous);
+        }
+    }
+
+    private Stream OpenAt(ArchiveEntry? entry) => entry is null ? OpenEntryStream() : OpenEntryStream(entry);
+
+    private CancellationToken SwapToken(CancellationToken token)
+    {
+        if (Gate is not { } gate)
+        {
+            return default;
+        }
+
+        CancellationToken previous = gate.Token;
+        gate.Token = token;
+        return previous;
+    }
+
     /// <summary>Reads the next entry's header and its metadata records.</summary>
     /// <param name="async">True when the call should use asynchronous I/O.</param>
     /// <param name="cancellationToken">The cancellation token (honoured when <paramref name="async"/> is true).</param>
@@ -86,7 +163,17 @@ public abstract class ArchiveReader : IDisposable, IAsyncDisposable
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         CurrentEntry = null;
-        ArchiveEntry? entry = await ReadNextEntryAsync(async, cancellationToken).ConfigureAwait(false);
+        ArchiveEntry? entry;
+        CancellationToken previous = SwapToken(cancellationToken);
+        try
+        {
+            entry = await ReadNextEntryAsync(async, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            SwapToken(previous);
+        }
+
         if (entry is not null)
         {
             Admit(entry);

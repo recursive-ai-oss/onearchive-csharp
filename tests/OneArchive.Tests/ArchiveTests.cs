@@ -487,4 +487,150 @@ public class ArchiveTests
         Archive.Extract(new MemoryStream(tar), t.Combine("out"));
         Assert.Equal("body", File.ReadAllText(t.Combine("out/link")));
     }
+
+    // ---- probing ----
+
+    [Theory]
+    [InlineData("x.zip", ArchiveFormat.Zip)]
+    [InlineData("x.7z", ArchiveFormat.SevenZip)]
+    [InlineData("x.tar", ArchiveFormat.Tar)]
+    [InlineData("x.tar.zst", ArchiveFormat.Tar)]
+    [InlineData("x.zst", ArchiveFormat.SingleStream)]
+    [InlineData("x.cpio", ArchiveFormat.Cpio)]
+    [InlineData("x.a", ArchiveFormat.Ar)]
+    [InlineData("x.iso", ArchiveFormat.Iso)]
+    [InlineData("x.cfb", ArchiveFormat.CompoundFile)]
+    public void CanOpenFindsTheFormatByContentAndRestoresThePosition(string name, ArchiveFormat expected)
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t.Combine("f"), "content");
+        Archive.Create(t.Combine(name)).Add(t.Combine("f")).Save();
+        var stream = new MemoryStream([.. new byte[7], .. File.ReadAllBytes(t.Combine(name))]) { Position = 7 };
+        Assert.True(Archive.CanOpen(stream, out ArchiveFormat format));
+        Assert.Equal(expected, format);
+        Assert.Equal(7, stream.Position);
+        Assert.True(stream.CanRead);
+        Assert.True(Archive.CanOpen(t.Combine(name), out _));
+    }
+
+    [Fact]
+    public void CanOpenIsFalseForGarbageAndDamageWithoutThrowing()
+    {
+        var noise = new byte[100_000];
+        new Random(1).NextBytes(noise);
+        byte[][] inputs =
+        [
+            [],
+            noise,
+            [.. "PK\u0003\u0004"u8, .. noise],
+            [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, .. noise],
+            [0x28, 0xB5, 0x2F, 0xFD, .. noise],
+            [0x1F, 0x8B, .. noise],
+            [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, .. noise],
+        ];
+        var recover = new ArchiveOpenOptions { Zip = new RecursiveAI.OneArchive.Zip.ZipReaderOptions { Recovery = true }, CompoundFile = new RecursiveAI.OneArchive.Cfb.CompoundFileReaderOptions { Recovery = true } };
+        var forced = new ArchiveOpenOptions { Format = ArchiveFormat.Zip, Zip = new RecursiveAI.OneArchive.Zip.ZipReaderOptions { Recovery = true } };
+        foreach (byte[] input in inputs)
+        {
+            foreach (ArchiveOpenOptions? options in new[] { null, recover, forced })
+            {
+                var stream = new MemoryStream(input);
+                Assert.False(Archive.CanOpen(stream, out ArchiveFormat format, options));
+                Assert.Equal(ArchiveFormat.Unknown, format);
+                Assert.Equal(0, stream.Position);
+            }
+        }
+    }
+
+    [Fact]
+    public void CanOpenWithRecoveryAcceptsAZipThatStillHasAnEntry()
+    {
+        var output = new MemoryStream();
+        Archive.Create(output, new ArchiveCreateOptions { Format = ArchiveFormat.Zip, LeaveOpen = true }).Add(new ArchiveEntry { Name = "a", Size = 3 }, "abc"u8.ToArray()).Save();
+        byte[] cut = output.ToArray()[..^30];
+        Assert.True(Archive.CanOpen(new MemoryStream(cut), out ArchiveFormat format, new ArchiveOpenOptions { Zip = new RecursiveAI.OneArchive.Zip.ZipReaderOptions { Recovery = true } }));
+        Assert.Equal(ArchiveFormat.Zip, format);
+    }
+
+    // ---- cancellation of synchronous reads ----
+
+    // Cancels once the source has been read past a point, and counts what is read.
+    private sealed class Watched(byte[] data, CancellationTokenSource source) : MemoryStream(data, writable: false)
+    {
+        public long CancelAfter { get; set; } = long.MaxValue;
+
+        public long Furthest { get; private set; }
+
+        public override bool CanSeek => false;
+
+        public override int Read(byte[] buffer, int offset, int count) => Seen(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            byte[] copy = new byte[buffer.Length];
+            int n = Read(copy, 0, copy.Length);
+            copy.AsSpan(0, n).CopyTo(buffer);
+            return n;
+        }
+
+        private int Seen(int n)
+        {
+            Furthest = Math.Max(Furthest, Position);
+            if (Position > CancelAfter)
+            {
+                source.Cancel();
+            }
+
+            return n;
+        }
+    }
+
+    [Theory]
+    [InlineData("x.tar")]
+    [InlineData("x.tar.lz4")]
+    [InlineData("x.zip")]
+    public void ASynchronousSkipStopsAtTheToken(string name)
+    {
+        using var t = new TempDir();
+        var big = new byte[4 << 20];
+        new Random(2).NextBytes(big);
+        File.WriteAllBytes(t.Combine("big"), big);
+        Archive.Create(t.Combine(name)).Add(t.Combine("big")).Add(t.Combine("big"), "again").Save();
+        byte[] data = File.ReadAllBytes(t.Combine(name));
+
+        using var cancel = new CancellationTokenSource();
+        var source = new Watched(data, cancel);
+        using var archive = Archive.Open(source);
+        using ArchiveReader reader = archive.OpenReader();
+        Assert.NotNull(reader.GetNextEntry(cancel.Token));
+        source.CancelAfter = 1 << 20;
+        Assert.ThrowsAny<OperationCanceledException>(() => reader.GetNextEntry(cancel.Token));
+        Assert.InRange(source.Furthest, 1, 2 << 20);
+    }
+
+    [Theory]
+    [InlineData("x.7z")]
+    [InlineData("x.tar")]
+    public void AnEntryStreamStopsAtItsToken(string name)
+    {
+        using var t = new TempDir();
+        var big = new byte[1 << 20];
+        new Random(3).NextBytes(big);
+        File.WriteAllBytes(t.Combine("big"), big);
+        Archive.Create(t.Combine(name)).Add(t.Combine("big")).Add(t.Combine("big"), "again").Save();
+
+        using var archive = Archive.Open(t.Combine(name));
+        using ArchiveReader reader = archive.OpenReader();
+        reader.GetNextEntry();
+        reader.GetNextEntry();
+        using var cancel = new CancellationTokenSource();
+        using (Stream content = reader.OpenEntryStream(cancel.Token))
+        {
+            Assert.True(content.Read(new byte[100]) > 0);
+            cancel.Cancel();
+            Assert.ThrowsAny<OperationCanceledException>(() => _ = content.Read(new byte[100]));
+        }
+
+        Assert.ThrowsAny<OperationCanceledException>(() => reader.OpenEntryStream(cancel.Token));
+    }
 }

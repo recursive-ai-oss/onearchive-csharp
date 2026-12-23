@@ -145,6 +145,80 @@ public sealed class Archive : IDisposable, IAsyncDisposable
         }
     }
 
+    // ---- probing ----
+
+    /// <summary>Says whether a file is an archive that can be opened, judged by its content alone, without throwing for what it holds. See <see cref="CanOpen(Stream, out ArchiveFormat, ArchiveOpenOptions?)"/>.</summary>
+    /// <param name="path">The file's path.</param>
+    /// <param name="format">The container format found, or <see cref="ArchiveFormat.Unknown"/> when the result is false.</param>
+    /// <param name="options">Limits and overrides; <see langword="null"/> for the defaults.</param>
+    /// <returns>Whether the file opens as an archive.</returns>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    public static bool CanOpen(string path, out ArchiveFormat format, ArchiveOpenOptions? options = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        using FileStream stream = File.OpenRead(path);
+        return CanOpen(stream, out format, options);
+    }
+
+    /// <summary>
+    /// Says whether a stream holds an archive that can be opened, judged by its content alone, without throwing for what it
+    /// holds. The stream is left open, at the position it had.
+    /// </summary>
+    /// <remarks>
+    /// <para>The archive is opened and its first entry read. A <see langword="true"/> result promises that much and no more:
+    /// later entries, and any entry's content, may still be damaged, over a limit, encrypted or compressed with an unsupported
+    /// method, and for a compressed archive no check value has been verified. A compressed file that holds no container is
+    /// an archive of one file (<see cref="ArchiveFormat.SingleStream"/>).</para>
+    /// <para>False covers data of no known format, and data that looks like one but cannot be read with these options: damage,
+    /// a limit, an unsupported feature, or a password needed to list the entries. No file name is consulted, so a format
+    /// that has no mark of its own (Brotli, a tar without entries) is false unless
+    /// <see cref="ArchiveOpenOptions.Format"/> or <see cref="ArchiveOpenOptions.Compression"/> says what to expect.</para>
+    /// <para>Zip and compound-file recovery accept almost any input that has the right start (or any at all, when the format is
+    /// forced) and report no entries for garbage. With recovery on, the result is therefore true only if at least one entry
+    /// is found; finding it may read the whole input.</para>
+    /// </remarks>
+    /// <param name="stream">A readable, seekable stream positioned at the start of the archive.</param>
+    /// <param name="format">The container format found, or <see cref="ArchiveFormat.Unknown"/> when the result is false.</param>
+    /// <param name="options">Limits and overrides; <see langword="null"/> for the defaults. <see cref="ArchiveOpenOptions.FileName"/> and <see cref="ArchiveOpenOptions.LeaveOpen"/> are ignored.</param>
+    /// <returns>Whether the stream opens as an archive.</returns>
+    /// <exception cref="ArgumentException">The stream cannot be read or cannot seek: probing it would use it up.</exception>
+    /// <exception cref="IOException">The stream fails to be read.</exception>
+    public static bool CanOpen(Stream stream, out ArchiveFormat format, ArchiveOpenOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("The stream must be readable and seekable.", nameof(stream));
+        }
+
+        options ??= new ArchiveOpenOptions();
+        format = ArchiveFormat.Unknown;
+        long origin = stream.Position;
+        try
+        {
+            using Archive archive = Internal.Sync.Result(DetectAndOpenAsync(stream, leaveOpen: true, name: null, options, async: false, default));
+            using ArchiveReader reader = archive.NewReader();
+            bool recovering = (archive.Format == ArchiveFormat.Zip && options.Zip is { Recovery: true })
+                || (archive.Format == ArchiveFormat.CompoundFile && options.CompoundFile is { Recovery: true });
+            if (reader.GetNextEntry() is null && recovering)
+            {
+                return false;
+            }
+
+            format = archive.Format;
+            return true;
+        }
+        catch (CompressionException)
+        {
+            return false;
+        }
+        finally
+        {
+            stream.Position = origin;
+        }
+    }
+
     private static async ValueTask<int> ReadUpToAsync(Stream stream, byte[] buffer, bool async, CancellationToken ct)
     {
         int total = 0;
@@ -305,62 +379,54 @@ public sealed class Archive : IDisposable, IAsyncDisposable
 
     private static ArchiveReader CreateReader(ArchiveFormat format, Stream stream, bool ownsTop, ArchiveOpenOptions options, ExpansionMeter? meter, string? singleName, DateTimeOffset? singleTime, string? sourceName)
     {
+        // Readers that need to seek get a copy in memory when the source cannot.
+        if (!stream.CanSeek && format is ArchiveFormat.SevenZip or ArchiveFormat.Cab or ArchiveFormat.CompoundFile or ArchiveFormat.Iso)
+        {
+            Stream spooled = SpoolToMemory(stream, options.Limits, format switch
+            {
+                ArchiveFormat.Cab => CabReader.Name,
+                ArchiveFormat.CompoundFile => CompoundFileReader.Name,
+                ArchiveFormat.Iso => IsoReader.Name,
+                _ => "7z",
+            });
+            if (ownsTop)
+            {
+                stream.Dispose();
+            }
+
+            stream = spooled;
+            ownsTop = true;
+        }
+
+        var gate = new CancellationGate(stream, leaveOpen: !ownsTop);
+        ArchiveReader reader = NewFormatReader(format, gate, options, meter, singleName, singleTime, sourceName);
+        reader.Gate = gate;
+        return reader;
+    }
+
+    // The gate closes the stream under it if the archive owns that, so a reader always closes its gate.
+    private static ArchiveReader NewFormatReader(ArchiveFormat format, Stream stream, ArchiveOpenOptions options, ExpansionMeter? meter, string? singleName, DateTimeOffset? singleTime, string? sourceName)
+    {
         switch (format)
         {
             case ArchiveFormat.Zip:
                 ZipReaderOptions zip = options.Zip is { } z
                     ? new ZipReaderOptions { Limits = options.Limits, VerifyChecksum = z.VerifyChecksum, ForceStreaming = z.ForceStreaming, LazyDirectory = z.LazyDirectory, LegacyNameEncoding = z.LegacyNameEncoding, MaxCentralDirectorySize = z.MaxCentralDirectorySize, Recovery = z.Recovery, MaxRecoveryBytes = z.MaxRecoveryBytes, Password = options.Password.IsEmpty ? z.Password : options.Password }
                     : new ZipReaderOptions { Limits = options.Limits, Password = options.Password };
-                return new ZipReader(stream, zip, leaveOpen: !ownsTop);
+                return new ZipReader(stream, zip, leaveOpen: false);
             case ArchiveFormat.SevenZip:
                 SevenZipReaderOptions sz = options.SevenZip is { } s7
                     ? new SevenZipReaderOptions { Limits = options.Limits, VerifyChecksum = s7.VerifyChecksum, MaxHeaderSize = s7.MaxHeaderSize, MaxDictionarySize = s7.MaxDictionarySize, MaxCodersPerFolder = s7.MaxCodersPerFolder, MaxKeyDerivationPower = s7.MaxKeyDerivationPower, Password = options.Password.IsEmpty ? s7.Password : options.Password }
                     : new SevenZipReaderOptions { Limits = options.Limits, Password = options.Password };
-                if (!stream.CanSeek)
-                {
-                    // The header is at the end of a 7z file: a source that cannot seek is copied into memory first.
-                    Stream spooled = SpoolToMemory(stream, options.Limits);
-                    if (ownsTop)
-                    {
-                        stream.Dispose();
-                    }
-
-                    return new SevenZipReader(spooled, sz, leaveOpen: false);
-                }
-
-                return new SevenZipReader(stream, sz, leaveOpen: !ownsTop);
+                return new SevenZipReader(stream, sz, leaveOpen: false);
             case ArchiveFormat.Cab:
                 CabReaderOptions cab = options.Cab is { } cb
                     ? new CabReaderOptions { Limits = options.Limits, VerifyChecksum = cb.VerifyChecksum, LegacyNameEncoding = cb.LegacyNameEncoding }
                     : new CabReaderOptions { Limits = options.Limits };
-                if (!stream.CanSeek)
-                {
-                    // The file table points at the data blocks: a source that cannot seek is copied into memory first.
-                    Stream spooled = SpoolToMemory(stream, options.Limits, CabReader.Name);
-                    if (ownsTop)
-                    {
-                        stream.Dispose();
-                    }
-
-                    return new CabReader(spooled, cab, leaveOpen: false);
-                }
-
-                return new CabReader(stream, cab, leaveOpen: !ownsTop);
+                return new CabReader(stream, cab, leaveOpen: false);
             case ArchiveFormat.CompoundFile:
                 var cfb = new CompoundFileReaderOptions { Limits = options.Limits, MaxDirectoryEntries = options.CompoundFile?.MaxDirectoryEntries ?? CompoundFileReaderOptions.DefaultMaxDirectoryEntries, Recovery = options.CompoundFile?.Recovery ?? false, MaxRecoveryBytes = options.CompoundFile?.MaxRecoveryBytes ?? CompoundFileReaderOptions.Default.MaxRecoveryBytes };
-                if (!stream.CanSeek)
-                {
-                    // Sector chains are followed by offset: a source that cannot seek is copied into memory first.
-                    Stream spooled = SpoolToMemory(stream, options.Limits, CompoundFileReader.Name);
-                    if (ownsTop)
-                    {
-                        stream.Dispose();
-                    }
-
-                    return new CompoundFileReader(spooled, cfb, leaveOpen: false);
-                }
-
-                return new CompoundFileReader(stream, cfb, leaveOpen: !ownsTop);
+                return new CompoundFileReader(stream, cfb, leaveOpen: false);
             case ArchiveFormat.Rar:
                 RarReaderOptions rar = options.Rar is { } rr
                     ? new RarReaderOptions { Limits = options.Limits, VerifyChecksum = rr.VerifyChecksum, Volumes = rr.Volumes, MaxSfxSize = rr.MaxSfxSize }
@@ -370,27 +436,15 @@ public sealed class Archive : IDisposable, IAsyncDisposable
                     rar = new RarReaderOptions { Limits = rar.Limits, VerifyChecksum = rar.VerifyChecksum, MaxSfxSize = rar.MaxSfxSize, Volumes = RarVolumes.ForFile(sourceName) };
                 }
 
-                return new RarReader(stream, rar, leaveOpen: !ownsTop);
+                return new RarReader(stream, rar, leaveOpen: false);
 
             case ArchiveFormat.Iso:
                 IsoReaderOptions iso = options.Iso is { } io
                     ? new IsoReaderOptions { Limits = options.Limits, Tree = io.Tree, UseRockRidge = io.UseRockRidge, MaxDirectorySize = io.MaxDirectorySize, MaxSystemUseSize = io.MaxSystemUseSize, MaxContinuationBytes = io.MaxContinuationBytes }
                     : new IsoReaderOptions { Limits = options.Limits };
-                if (!stream.CanSeek)
-                {
-                    // Directories and files are found by block number: a source that cannot seek is copied into memory first.
-                    Stream spooled = SpoolToMemory(stream, options.Limits, IsoReader.Name);
-                    if (ownsTop)
-                    {
-                        stream.Dispose();
-                    }
-
-                    return new IsoReader(spooled, iso, leaveOpen: false);
-                }
-
-                return new IsoReader(stream, iso, leaveOpen: !ownsTop);
+                return new IsoReader(stream, iso, leaveOpen: false);
             case ArchiveFormat.SingleStream:
-                return new SingleStreamReader(stream, singleName ?? "data", singleTime, options.Limits, leaveOpen: !ownsTop, drainAtEnd: meter is not null);
+                return new SingleStreamReader(stream, singleName ?? "data", singleTime, options.Limits, leaveOpen: false, drainAtEnd: meter is not null);
             case ArchiveFormat.Tar:
                 TarReaderOptions tar = options.Tar is { } t
                     ? new TarReaderOptions
@@ -402,11 +456,11 @@ public sealed class Archive : IDisposable, IAsyncDisposable
                         RequireEndOfArchive = t.RequireEndOfArchive,
                     }
                     : new TarReaderOptions { Limits = options.Limits };
-                return new TarReader(stream, tar, leaveOpen: !ownsTop, meter);
+                return new TarReader(stream, tar, leaveOpen: false, meter);
             case ArchiveFormat.Cpio:
-                return new CpioReader(stream, options.Cpio is { } c ? new CpioReaderOptions { Limits = options.Limits, VerifyChecksum = c.VerifyChecksum, RequireTrailer = c.RequireTrailer, ResolveLinkStubs = c.ResolveLinkStubs } : new CpioReaderOptions { Limits = options.Limits }, leaveOpen: !ownsTop, drainAtEnd: meter is not null);
+                return new CpioReader(stream, options.Cpio is { } c ? new CpioReaderOptions { Limits = options.Limits, VerifyChecksum = c.VerifyChecksum, RequireTrailer = c.RequireTrailer, ResolveLinkStubs = c.ResolveLinkStubs } : new CpioReaderOptions { Limits = options.Limits }, leaveOpen: false, drainAtEnd: meter is not null);
             case ArchiveFormat.Ar:
-                return new ArReader(stream, options.Ar is { } a ? new ArReaderOptions { Limits = options.Limits, MaxNameTableSize = a.MaxNameTableSize, IncludeSpecialMembers = a.IncludeSpecialMembers } : new ArReaderOptions { Limits = options.Limits }, leaveOpen: !ownsTop, drainAtEnd: meter is not null);
+                return new ArReader(stream, options.Ar is { } a ? new ArReaderOptions { Limits = options.Limits, MaxNameTableSize = a.MaxNameTableSize, IncludeSpecialMembers = a.IncludeSpecialMembers } : new ArReaderOptions { Limits = options.Limits }, leaveOpen: false, drainAtEnd: meter is not null);
             default:
                 throw new ArchiveUnsupportedException("archive", $"the {format} format");
         }

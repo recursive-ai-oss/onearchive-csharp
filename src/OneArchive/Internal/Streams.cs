@@ -309,3 +309,162 @@ internal sealed class ReaderOwnedStream(Stream inner, ArchiveReader owner) : Str
         base.Dispose(disposing);
     }
 }
+
+/// <summary>
+/// Sits between a reader and its source. It holds the token of the call in progress and checks it at every read, so that a
+/// token given to a synchronous call stops a long skip or decode inside a format reader that knows nothing of it.
+/// </summary>
+internal sealed class CancellationGate(Stream inner, bool leaveOpen) : Stream
+{
+    public CancellationToken Token { get; set; }
+
+    public override bool CanRead => inner.CanRead;
+
+    public override bool CanSeek => inner.CanSeek;
+
+    public override bool CanWrite => false;
+
+    public override long Length => inner.Length;
+
+    public override long Position
+    {
+        get => inner.Position;
+        set => inner.Position = value;
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        Token.ThrowIfCancellationRequested();
+        return inner.Read(buffer, offset, count);
+    }
+
+    public override int Read(Span<byte> buffer)
+    {
+        Token.ThrowIfCancellationRequested();
+        return inner.Read(buffer);
+    }
+
+    public override int ReadByte()
+    {
+        Token.ThrowIfCancellationRequested();
+        return inner.ReadByte();
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        Token.ThrowIfCancellationRequested();
+        return inner.ReadAsync(buffer, offset, count, cancellationToken);
+    }
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        Token.ThrowIfCancellationRequested();
+        return inner.ReadAsync(buffer, cancellationToken);
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !leaveOpen)
+        {
+            inner.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        if (!leaveOpen)
+        {
+            await inner.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await base.DisposeAsync().ConfigureAwait(false);
+    }
+}
+
+/// <summary>An entry's content that stops at a token: checked before every read, and by the reader's source while the read runs.</summary>
+internal sealed class CancellableEntryStream(Stream inner, CancellationGate? gate, CancellationToken token) : Stream
+{
+    public override bool CanRead => inner.CanRead;
+
+    public override bool CanSeek => inner.CanSeek;
+
+    public override bool CanWrite => false;
+
+    public override long Length => inner.Length;
+
+    public override long Position
+    {
+        get => inner.Position;
+        set => inner.Position = value;
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        token.ThrowIfCancellationRequested();
+        if (gate is null)
+        {
+            return inner.Read(buffer);
+        }
+
+        CancellationToken previous = gate.Token;
+        gate.Token = token;
+        try
+        {
+            return inner.Read(buffer);
+        }
+        finally
+        {
+            gate.Token = previous;
+        }
+    }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        // The token given to the open call applies to asynchronous reads too, beside the read's own.
+        token.ThrowIfCancellationRequested();
+        return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            inner.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await inner.DisposeAsync().ConfigureAwait(false);
+        await base.DisposeAsync().ConfigureAwait(false);
+    }
+}
