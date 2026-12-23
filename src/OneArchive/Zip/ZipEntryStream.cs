@@ -625,7 +625,6 @@ internal sealed class ZipEntryStream : Stream
         return true;
     }
 
-    /// <summary>Moves the input to the end of the entry without delivering its content.</summary>
     // A byte lost from, added to or changed in the signature moves the fields or hides that they are signed. CRC-32 and
     // both sizes agreeing a few bytes further on still identify the descriptor of this entry's content.
     private bool FindShiftedDescriptor(ReadOnlySpan<byte> d, uint crc)
@@ -645,6 +644,7 @@ internal sealed class ZipEntryStream : Stream
         return false;
     }
 
+    /// <summary>Moves the input to the end of the entry without delivering its content.</summary>
     public async ValueTask DrainAsync(bool async, CancellationToken ct)
     {
         if (_done)
