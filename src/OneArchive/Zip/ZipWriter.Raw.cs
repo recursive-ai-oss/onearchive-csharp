@@ -230,9 +230,9 @@ public sealed partial class ZipWriter
         }
     }
 
-    // The version a raw entry needs when the caller left it unset: the same table the ordinary writer uses for the entry's method
-    // (APPNOTE 4.4.3.2), and at least 20 for a directory. A WinZip AES entry is judged by the method named in its AES field (7 data bytes, the
-    // real method last), as the ordinary writer does.
+    // The version a raw entry needs when the caller left it unset: ZipFormat.VersionNeeded, as the ordinary writer uses, raised for
+    // directories and traditional encryption. A WinZip AES entry is judged by the method named in its AES field (7 data bytes, the
+    // real method last).
     private static ushort DefaultVersionNeeded(ZipRawEntry header, bool directory)
     {
         ZipMethod method = header.Method;
@@ -248,7 +248,10 @@ public sealed partial class ZipWriter
             }
         }
 
-        ushort needed = method switch { ZipMethod.Zstd or ZipMethod.Ppmd => 63, ZipMethod.Deflate => 20, ZipMethod.Deflate64 => 21, ZipMethod.BZip2 => 46, _ => 10 };
-        return directory ? Math.Max(needed, (ushort)20) : needed;
+        ushort needed = ZipFormat.VersionNeeded(method);
+
+        // 4.4.3.2 also asks 2.0 for a directory and for traditional encryption (bit 0 without the AES method).
+        bool traditional = (header.Flags & ZipFormat.FlagEncrypted) != 0 && header.Method != ZipMethod.Aes;
+        return directory || traditional ? Math.Max(needed, (ushort)20) : needed;
     }
 }

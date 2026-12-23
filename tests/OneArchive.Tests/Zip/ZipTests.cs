@@ -493,6 +493,83 @@ public class ZipTests
         Assert.Null(forward.GetNextEntry());
     }
 
+    private static RawZip Small(int count)
+    {
+        var raw = new RawZip();
+        for (int i = 0; i < count; i++)
+        {
+            raw.Add(RawZip.Stored("e" + i, []));
+        }
+
+        return raw;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryCountThatIsTooLowHidesNothing(bool lazy)
+    {
+        var options = new ZipReaderOptions { LazyDirectory = lazy };
+        foreach (byte[] zip in new[] { Small(2).Finish(countOverride: 1), Small(2).Finish(countOverride: 0) })
+        {
+            Assert.Throws<CompressionFormatException>(() => List(zip, options));
+        }
+
+        // A directory size that leaves the second record out does not hide it either.
+        Assert.Throws<CompressionFormatException>(() => List(Small(2).Finish(countOverride: 1, directorySizeOverride: 48), options));
+    }
+
+    [Theory]
+    [InlineData(false, 65535)]
+    [InlineData(false, 65538)]
+    [InlineData(true, 65538)]
+    public void ASixteenBitEntryCountWithoutZip64IsReadInFull(bool lazy, int count)
+    {
+        // The end record holds the count modulo 65536.
+        byte[] zip = Small(count).Finish();
+        Assert.Equal(count, List(zip, new ZipReaderOptions { LazyDirectory = lazy }).Count);
+
+        var limits = new ArchiveLimits { MaxEntryCount = 65536 };
+        if (count > limits.MaxEntryCount)
+        {
+            Assert.Throws<CompressionLimitException>(() => List(zip, new ZipReaderOptions { LazyDirectory = lazy, Limits = limits }));
+        }
+    }
+
+    [Fact]
+    public void AUnicodeCommentFieldGivesTheComment()
+    {
+        byte[] stored = [0x63, 0x61, 0x66, 0x82]; // "caf\u00e9" in code page 437
+        byte[] field = [1, 0, 0, 0, 0, .. "caf\u00e9 \u2603"u8];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(field.AsSpan(1), RawZip.Crc(stored));
+        var w = new MemoryStream();
+        using (var writer = new ZipWriter(w, leaveOpen: true))
+        {
+            writer.WriteRawEntry(new ZipRawEntry { RawName = "a"u8.ToArray(), RawComment = stored, ExtraFields = [new ZipExtraField(0x6375, field)] }, Stream.Null);
+        }
+
+        Assert.Equal("caf\u00e9 \u2603", List(w.ToArray())[0].Comment);
+
+        field[1] ^= 1; // the field belongs to some other comment
+        var stale = new MemoryStream();
+        using (var writer = new ZipWriter(stale, leaveOpen: true))
+        {
+            writer.WriteRawEntry(new ZipRawEntry { RawName = "a"u8.ToArray(), RawComment = stored, ExtraFields = [new ZipExtraField(0x6375, field)] }, Stream.Null);
+        }
+
+        Assert.Equal("caf\u00e9", List(stale.ToArray())[0].Comment);
+    }
+
+    [Fact]
+    public void UndefinedAesSettingsAreRefused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { Password = "fake-password-1", AesStrength = (ZipAesStrength)100 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ZipWriter(new MemoryStream(), new ZipWriterOptions { Password = "fake-password-1", AesVersion = (ZipAesVersion)3 }));
+
+        // Without a password they are not used, and stay accepted.
+        new ZipWriter(new MemoryStream(), new ZipWriterOptions { AesStrength = (ZipAesStrength)100, AesVersion = (ZipAesVersion)3 }).Dispose();
+    }
+
     [Fact]
     public void ArchiveCommentRoundTrips()
     {

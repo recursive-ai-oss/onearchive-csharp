@@ -311,7 +311,7 @@ public sealed class Archive : IDisposable, IAsyncDisposable
                 ZipReaderOptions zip = options.Zip is { } z
                     ? new ZipReaderOptions { Limits = options.Limits, VerifyChecksum = z.VerifyChecksum, ForceStreaming = z.ForceStreaming, LazyDirectory = z.LazyDirectory, LegacyNameEncoding = z.LegacyNameEncoding, MaxCentralDirectorySize = z.MaxCentralDirectorySize, Recovery = z.Recovery, MaxRecoveryBytes = z.MaxRecoveryBytes, Password = options.Password.IsEmpty ? z.Password : options.Password }
                     : new ZipReaderOptions { Limits = options.Limits, Password = options.Password };
-                return new ZipReader(stream, zip, leaveOpen: !ownsTop);
+                return new ZipReader(stream, zip, leaveOpen: !ownsTop) { DrainAtEnd = meter is not null };
             case ArchiveFormat.SevenZip:
                 SevenZipReaderOptions sz = options.SevenZip is { } s7
                     ? new SevenZipReaderOptions { Limits = options.Limits, VerifyChecksum = s7.VerifyChecksum, MaxHeaderSize = s7.MaxHeaderSize, MaxDictionarySize = s7.MaxDictionarySize, MaxCodersPerFolder = s7.MaxCodersPerFolder, MaxKeyDerivationPower = s7.MaxKeyDerivationPower, Password = options.Password.IsEmpty ? s7.Password : options.Password }

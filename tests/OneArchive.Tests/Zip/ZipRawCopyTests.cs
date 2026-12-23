@@ -395,6 +395,10 @@ public class ZipRawCopyTests
         Assert.Equal(((ushort)20, (ushort)20), WrittenVersions(Raw(ZipMethod.Deflate, null)));
         Assert.Equal(((ushort)20, (ushort)20), WrittenVersions(Raw(ZipMethod.Store, null, name: "dir/"u8.ToArray(), size: 0)));
 
+        Assert.Equal(((ushort)63, (ushort)63), WrittenVersions(Raw(ZipMethod.Lzma, null)));
+        Assert.Equal(((ushort)63, (ushort)63), WrittenVersions(Raw(ZipMethod.Xz, null)));
+        Assert.Equal(((ushort)20, (ushort)20), WrittenVersions(Raw(ZipMethod.Store, null, flags: 1)));
+
         // An explicit value is kept, small ones included; descriptor and zip64 still raise it.
         Assert.Equal(((ushort)0, (ushort)0), WrittenVersions(Raw(ZipMethod.Store, 0)));
         Assert.Equal(((ushort)63, (ushort)63), WrittenVersions(Raw(ZipMethod.Store, 63)));

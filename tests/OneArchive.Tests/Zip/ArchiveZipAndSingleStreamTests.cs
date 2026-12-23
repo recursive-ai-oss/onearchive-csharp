@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using RecursiveAI.OneArchive.Tar;
 using RecursiveAI.OneArchive.Zip;
+using RecursiveAI.OneCompress;
 
 namespace RecursiveAI.OneArchive.Tests;
 
@@ -309,5 +310,51 @@ public class ArchiveZipAndSingleStreamTests
         string path = temp.Combine("junk.bin");
         File.WriteAllBytes(path, new byte[100]);
         Assert.Throws<RecursiveAI.OneCompress.CompressionFormatException>(() => Archive.Open(path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AZipInACompressedStreamHasItsCheckValueVerified(bool async)
+    {
+        var zip = new MemoryStream();
+        using (var w = new ZipWriter(zip, leaveOpen: true))
+        {
+            // A central directory longer than the reader's buffer, so that listing the entries does not reach the trailer by itself.
+            for (int i = 0; i < 3000; i++)
+            {
+                w.WriteEntry(new ArchiveEntry { Name = $"f{i}.txt", Size = 0 }, Array.Empty<byte>());
+            }
+        }
+
+        var gz = new MemoryStream();
+        using (var z = new GZipStream(gz, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(zip.ToArray());
+        }
+
+        byte[] good = gz.ToArray(), bad = [.. good];
+        bad[^8] ^= 1; // the gzip CRC-32 (RFC 1952 section 2.3.1)
+        foreach (byte[] data in new[] { good, bad })
+        {
+            using Archive archive = Archive.Open(new MemoryStream(data));
+            Assert.Equal(ArchiveFormat.Zip, archive.Format);
+            ArchiveReader reader = archive.OpenReader();
+            async Task<ArchiveEntry?> Next() => async ? await reader.GetNextEntryAsync() : reader.GetNextEntry();
+            for (int i = 0; i < 3000; i++)
+            {
+                Assert.Equal($"f{i}.txt", (await Next())!.Name);
+            }
+
+            if (data == good)
+            {
+                Assert.Null(await Next());
+                Assert.Null(await Next());
+            }
+            else
+            {
+                await Assert.ThrowsAnyAsync<CompressionException>(Next);
+            }
+        }
     }
 }

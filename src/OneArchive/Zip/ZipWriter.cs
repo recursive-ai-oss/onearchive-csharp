@@ -96,6 +96,17 @@ public sealed partial class ZipWriter : ArchiveWriter
         _stream = stream;
         _leaveOpen = leaveOpen;
         _options = options ?? new ZipWriterOptions();
+        // The two AES settings are used, and written, only with a password.
+        if (!_options.Password.IsEmpty && !Enum.IsDefined(_options.AesStrength))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), _options.AesStrength, "ZipWriterOptions.AesStrength is not a defined AES key size.");
+        }
+
+        if (!_options.Password.IsEmpty && !Enum.IsDefined(_options.AesVersion))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), _options.AesVersion, "ZipWriterOptions.AesVersion is not AE-1 or AE-2.");
+        }
+
         _seekable = stream.CanSeek;
         _origin = _seekable ? stream.Position : 0;
         _descriptors = _options.DataDescriptors switch
@@ -356,7 +367,7 @@ public sealed partial class ZipWriter : ArchiveWriter
         var ms = new MemoryStream();
         foreach (ZipExtraField f in z.ExtraFields)
         {
-            if (f.Id is ZipFormat.ExtraZip64 or ZipFormat.ExtraExtendedTime or ZipFormat.ExtraNtfs or ZipFormat.ExtraUnicodePath or ZipEncryptionInfo.ExtraAes)
+            if (f.Id is ZipFormat.ExtraZip64 or ZipFormat.ExtraExtendedTime or ZipFormat.ExtraNtfs or ZipFormat.ExtraUnicodePath or ZipFormat.ExtraUnicodeComment or ZipEncryptionInfo.ExtraAes)
             {
                 continue;
             }
@@ -429,7 +440,7 @@ public sealed partial class ZipWriter : ArchiveWriter
             throw new ArgumentException("The entry's extra fields are longer than 65535 bytes.", nameof(entry));
         }
 
-        ushort needed = p.Method switch { ZipMethod.Zstd or ZipMethod.Ppmd => 63, ZipMethod.Deflate => 20, ZipMethod.Deflate64 => 21, ZipMethod.BZip2 => 46, _ => 10 };
+        ushort needed = ZipFormat.VersionNeeded(p.Method);
         if (p.Kind == ArchiveEntryKind.Directory || p.Descriptor)
         {
             needed = Math.Max(needed, (ushort)20);

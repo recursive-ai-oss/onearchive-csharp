@@ -109,6 +109,46 @@ public class ZipRecoveryTests
     public static TheoryData<bool, bool> Modes => new() { { true, false }, { false, false }, { true, true }, { false, true } };
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AStoredZipInsideACutArchiveIsNotTakenForTheArchive(bool lazy, bool cutAfterTheInnerZip)
+    {
+        byte[] inner = new RawZip().Add(RawZip.Stored("nested-one", s_a)).Add(RawZip.Stored("nested-two", s_b)).Finish();
+        var outer = new RawZip();
+        outer.Add(RawZip.Stored("outer.zip", inner));
+        if (!cutAfterTheInnerZip)
+        {
+            outer.Add(RawZip.Stored("after.txt", s_c));
+        }
+
+        byte[] cut = outer.WithoutDirectory();
+
+        using (var strict = new ZipReader(new MemoryStream(cut), new ZipReaderOptions { LazyDirectory = lazy }))
+        {
+            Assert.Throws<CompressionFormatException>(() => strict.GetNextEntry());
+            Assert.Throws<CompressionFormatException>(() => strict.GetNextEntry());
+        }
+
+        var (got, damage) = Run(cut, true, new ZipReaderOptions { Recovery = true, LazyDirectory = lazy });
+        Assert.Equal(cutAfterTheInnerZip ? ["outer.zip"] : ["outer.zip", "after.txt"], got.Select(g => g.Name));
+        Assert.Equal(inner, got[0].Data);
+        Assert.Contains(damage, d => d.Kind == ZipDamageKind.DirectoryUnusable);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStubHoldingAHeaderSignatureIsStillAStub(bool lazy)
+    {
+        byte[] stub = [.. "#!stub PK"u8, 3, 4, .. new byte[60], .. "PK"u8, 1, 2];
+        byte[] zip = [.. stub, .. Build().Zip];
+        using var reader = new ZipReader(new MemoryStream(zip), new ZipReaderOptions { LazyDirectory = lazy });
+        Assert.Equal("a.txt", reader.GetNextEntry()!.Name);
+    }
+
+    [Theory]
     [MemberData(nameof(Modes))]
     public void CleanArchiveReportsNothing(bool seekable, bool deflate)
     {

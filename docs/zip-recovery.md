@@ -10,6 +10,8 @@ descriptor), 4.3.12 (central directory), 4.3.16 (end record), 4.4 (field meaning
   offset; if the directory is missing or unusable (no end record, bad offsets or sizes, any `CompressionFormatException` while
   loading it) or any entry's offset does not hold `PK\3\4`, the reader records a `DirectoryUnusable` damage record and reads
   the local headers from the start of the archive, as a forward-only stream is read. `SupportsRandomAccess` is then false.
+  This includes a directory holding more or fewer records than the end record counts, and an end record that lies inside an
+  entry of an earlier archive (an archive cut before its central directory whose last end record belongs to a stored zip).
 - **Forward.** A local header is read where one is expected: at the start, after an entry, after a data descriptor. If the bytes
   there are not `PK\3\4`, or the header does not parse (zero-length name, unusable zip64 field, a field that runs past the end),
   the reader scans forward for the next candidate and resumes there. Central directory, zip64 end and end record signatures at an

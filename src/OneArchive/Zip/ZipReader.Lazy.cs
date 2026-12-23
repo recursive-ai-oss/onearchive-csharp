@@ -26,16 +26,20 @@ public sealed partial class ZipReader
         public long[]? Sorted;              // all local header offsets, ascending (unordered directories)
     }
 
-    private async ValueTask StartLazyDirectoryAsync(ulong total, long dirStart, long dirSize, long adjust, bool async, CancellationToken ct)
+    private async ValueTask StartLazyDirectoryAsync(DirectoryShape shape, long adjust, long endPos, bool async, CancellationToken ct)
     {
-        long[]? sorted;
-        using (var check = new ZipInputBuffer(_stream, _origin, dirStart))
+        LazyCheck result;
+        using (var check = new ZipInputBuffer(_stream, _origin, shape.Start))
         {
-            sorted = await ValidateLazyDirectoryAsync(check, total, dirStart, dirSize, adjust, async, ct).ConfigureAwait(false);
+            result = await ValidateLazyDirectoryAsync(check, shape, adjust, async, ct).ConfigureAwait(false);
         }
 
-        _lazy = new LazyDirectory(new ZipInputBuffer(_stream, _origin, dirStart), dirStart, dirSize, adjust, total) { Sorted = sorted };
+        // Before the directory is kept, so that a refused archive yields no entries on a later call either.
+        await CheckEndRecordNotInsideAnEntryAsync(result.Lowest, endPos, async, ct).ConfigureAwait(false);
+        _lazy = new LazyDirectory(new ZipInputBuffer(_stream, _origin, shape.Start), shape.Start, shape.Size, adjust, result.Count) { Sorted = result.Sorted };
     }
+
+    private readonly record struct LazyCheck(long[]? Sorted, ulong Count, long Lowest);
 
     private async ValueTask<Rec> ReadLazyRecordAsync(ZipInputBuffer buf, long dirStart, long dirSize, long adjust, bool decode, bool async, CancellationToken ct)
     {
@@ -47,14 +51,17 @@ public sealed partial class ZipReader
         return await ReadDirectoryRecordAsync(buf, adjust, dirStart, async, ct, decode).ConfigureAwait(false);
     }
 
-    // Reads the whole directory once, keeping only the previous record. Returns the sorted offsets when the directory is not in
-    // offset order, otherwise null.
-    private async ValueTask<long[]?> ValidateLazyDirectoryAsync(ZipInputBuffer buf, ulong total, long dirStart, long dirSize, long adjust, bool async, CancellationToken ct)
+    // Reads the whole directory once, keeping only the previous record. Returns the number of records, the lowest offset, and
+    // the sorted offsets when the directory is not in offset order.
+    private async ValueTask<LazyCheck> ValidateLazyDirectoryAsync(ZipInputBuffer buf, DirectoryShape shape, long adjust, bool async, CancellationToken ct)
     {
+        (long dirStart, long dirSize) = (shape.Start, shape.Size);
+        ulong count = 0;
         Rec? prev = null;
         bool ordered = true;
+        long lowest = dirStart;
         byte[] sig = new byte[4];
-        for (ulong i = 0; i < total; i++)
+        for (; await HasRecordAsync(buf, count, shape, shape.End, async, ct).ConfigureAwait(false); count++)
         {
             Rec r = await ReadLazyRecordAsync(buf, dirStart, dirSize, adjust, decode: false, async, ct).ConfigureAwait(false);
             if (r.RawName.Length == 0)
@@ -86,6 +93,7 @@ public sealed partial class ZipReader
             }
 
             prev = r;
+            lowest = Math.Min(lowest, r.LocalOffset);
         }
 
         if (ordered)
@@ -95,11 +103,12 @@ public sealed partial class ZipReader
                 CheckExtent(prev, dirStart);
             }
 
-            return null;
+            // In increasing order the first record has the lowest offset.
+            return new LazyCheck(null, count, lowest);
         }
 
         // Second pass: the offsets, sorted. A repeated offset means two entries share a local header.
-        long[] offsets = new long[(int)total];
+        long[] offsets = new long[(int)count];
         buf.SeekTo(dirStart);
         for (int i = 0; i < offsets.Length; i++)
         {
@@ -123,7 +132,7 @@ public sealed partial class ZipReader
             CheckExtent(r, NextOffset(offsets, r.LocalOffset, dirStart));
         }
 
-        return offsets;
+        return new LazyCheck(offsets, count, offsets[0]);
     }
 
     private static long NextOffset(long[] sorted, long offset, long dirStart)
