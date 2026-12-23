@@ -130,38 +130,30 @@ public class ExtractionAttackTests
         Assert.Equal(2, Archive.Extract(new MemoryStream(tar), t.Combine("out")).EntriesExtracted);
     }
 
-    private sealed class FailsToClose(byte[] data) : MemoryStream(data, writable: false)
-    {
-        protected override void Dispose(bool disposing)
-        {
-            base.Dispose(disposing);
-            if (disposing)
-            {
-                throw new IOException("closing failed");
-            }
-        }
-    }
-
-    // The archive is asked to close its source with the extraction's own error on the way out.
+    // A step of finishing up fails after the extraction has already failed, or has found a link to remove.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AFailureWhileClosingDoesNotReplaceTheError(bool async)
+    [InlineData("../bad", "path-traversal")]
+    [InlineData(null, "link-escape")]
+    public void AFailureWhileFinishingDoesNotReplaceTheError(string? bad, string rule)
     {
+        TestLinks.Require();
         using var t = new TempDir();
-        byte[] tar = new RawTar().Entry("../bad").End();
-        using Archive archive = Archive.Open(new FailsToClose(tar), new() { LeaveOpen = true });
-        await Assert.ThrowsAsync<ArchiveSafetyException>(async () =>
+        Directory.CreateDirectory(t.Combine("out/sub"));
+        Directory.CreateDirectory(t.Combine("outside"));
+        Directory.CreateSymbolicLink(t.Combine("out/sub/ext"), t.Combine("outside"));
+        var tar = new RawTar();
+        if (bad is null)
         {
-            if (async)
-            {
-                await archive.ExtractAsync(t.Combine("out"), null, TestContext.Current.CancellationToken);
-            }
-            else
-            {
-                archive.Extract(t.Combine("out"), null, TestContext.Current.CancellationToken);
-            }
-        });
+            tar.Entry("x", '2', link: "y/ext").Entry("y", '2', link: "sub");
+        }
+        else
+        {
+            tar.Entry(bad);
+        }
+
+        var hook = new LinkKindHook { BeforeRemaking = () => throw new IOException("finishing failed") };
+        var e = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar.End()), t.Combine("out"), new() { LinkKinds = hook }));
+        Assert.Equal(rule, e.Rule);
     }
 
     public static TheoryData<string, bool> Containers => new()
