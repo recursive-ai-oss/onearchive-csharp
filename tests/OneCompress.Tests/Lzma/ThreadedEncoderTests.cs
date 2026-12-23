@@ -134,7 +134,17 @@ public class ThreadedEncoderTests
         Assert.Equal(4 << 20, LzmaJobs.AutoJobSize(1 << 20));
         Assert.Equal(12 << 20, LzmaJobs.AutoJobSize((1 << 20) + 1));
         Assert.Equal(12 << 20, LzmaJobs.AutoJobSize(1u << 29));
-        Assert.Equal(3 << 20, LzmaJobs.AutoBlockSize(1 << 20));
+
+        // xz blocks: three dictionaries between 1 and 48 MiB, by preset 0 to 9 and then for larger dictionaries.
+        int[] blocks = [1, 3, 6, 12, 12, 24, 24, 48, 48, 48];
+        for (int preset = 0; preset < blocks.Length; preset++)
+        {
+            Assert.Equal(blocks[preset] << 20, LzmaJobs.AutoBlockSize(new LzmaOptions { Preset = preset }.Resolve().DictionarySize));
+        }
+
+        Assert.Equal(1 << 20, LzmaJobs.AutoBlockSize(1 << 12));
+        Assert.Equal(48 << 20, LzmaJobs.AutoBlockSize((48u << 20) + 1));
+        Assert.Equal(48 << 20, LzmaJobs.AutoBlockSize(768u << 20));
 
         byte[] input = Data((9 << 20) + 5);
         byte[] auto = Lzma2.Compress(input, out byte property, Lzma(4, LzmaOptions.AutoJobSize));

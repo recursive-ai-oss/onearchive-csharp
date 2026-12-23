@@ -116,7 +116,11 @@ public sealed class XzCompressionOptions
     /// Gets the uncompressed size of a block. 0 (the default) writes the whole input as one block while <see cref="Workers"/> is 1,
     /// and takes <see cref="AutoBlockSize"/> otherwise. A smaller size writes independent blocks
     /// (each restarts the dictionary and the filters), which costs some ratio and lets blocks be compressed or decompressed in parallel.
-    /// <see cref="AutoBlockSize"/> picks three times the dictionary size, at least 1 MiB and at most 1 GiB.
+    /// <see cref="AutoBlockSize"/> picks three times the dictionary size, at least 1 MiB and at most 48 MiB. No match reaches
+    /// outside its block, so a dictionary larger than a block gains nothing. The automatic size usually costs under 1% at
+    /// presets 6 and 9 and under 2% at preset 1; data that repeats at long distances can lose more. It also limits the threads
+    /// that find work to the number of blocks: 50 MB at preset 6 is two or three. A smaller size uses more threads and
+    /// compresses less.
     /// </summary>
     public long BlockSize { get; init; }
 
