@@ -8,6 +8,7 @@ namespace RecursiveAI.OneArchive.Tests;
 /// The guide promises that each codec and level writes the same bytes in every release of a major version. The expected
 /// hashes in release-hashes.txt were made from the published 1.2.2 packages by tools/release-hashes.
 /// </summary>
+[Collection(nameof(LargeMemory))]
 public class ReleaseBytesTests
 {
     // The only outputs allowed to differ from 1.2.2, each with its new hash. Do not add to this list to make the test pass:

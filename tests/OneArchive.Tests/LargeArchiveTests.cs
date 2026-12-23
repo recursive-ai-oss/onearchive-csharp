@@ -4,6 +4,7 @@ using RecursiveAI.OneCompress;
 namespace RecursiveAI.OneArchive.Tests;
 
 /// <summary>ArchiveLimits.LargeArchive with a generated million-entry zip, the size of a mail export. Nothing here is committed: the fixture is written to a temporary directory.</summary>
+[Collection(nameof(LargeMemory))]
 public class LargeArchiveTests
 {
     private const int Count = 1_000_000;

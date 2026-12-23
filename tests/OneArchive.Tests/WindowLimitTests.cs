@@ -15,6 +15,7 @@ namespace RecursiveAI.OneArchive.Tests;
 /// The default window limit admits what the common tools write at their highest levels, and costs nothing for a stream that only
 /// claims such a window: decoders grow their windows with the data they produce.
 /// </summary>
+[Collection(nameof(LargeMemory))]
 public class WindowLimitTests
 {
     private const long Window = ArchiveLimits.DefaultMaxWindowSize;
