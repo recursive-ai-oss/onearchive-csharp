@@ -1095,6 +1095,18 @@ public sealed partial class ZipReader : ArchiveReader
             }
 
             long dataStart = at + ZipFormat.LocalHeaderSize + nameLen + extraLen;
+
+            // Recovery: a local header whose extra field length is wrong puts the data in the wrong place. The directory gives
+            // its length, and it ends where the next thing starts. The CRC-32 is what shows the guess right.
+            long atEnd = e.Boundary - e.CompressedSize;
+            if (_options.Recovery && !raw && _options.VerifyChecksum && info.Kind == ZipEncryption.None && !e.HasDataDescriptor
+                && dataStart != atEnd && atEnd >= at + ZipFormat.LocalHeaderSize + nameLen && (dataStart > atEnd || !IsExtraChain(extra)))
+            {
+                NoteExtraLength(e.Name, at);
+                dataStart = atEnd;
+                buf.SeekTo(dataStart);
+            }
+
             if (dataStart > e.Boundary || e.CompressedSize > e.Boundary - dataStart)
             {
                 throw ZipFormat.Bad(at, $"the data of entry '{Printable(e.Name)}' to end before the next entry or the central directory (the local header's extra field or the compressed size overlaps it)");
@@ -1333,7 +1345,14 @@ public sealed partial class ZipReader : ArchiveReader
         }
 
         r.RawName = name;
-        r.Extra = ZipFormat.ParseExtra(extra, at + ZipFormat.LocalHeaderSize + nameLen);
+        long? moved = null;
+        if (_options.Recovery && buf.CanSeek && _options.VerifyChecksum && (r.Flags & (ZipFormat.FlagDescriptor | ZipFormat.FlagEncrypted)) == 0
+            && comp32 != ZipFormat.Max32 && size32 != ZipFormat.Max32 && !IsExtraChain(extra))
+        {
+            moved = await FindDataByWhatFollowsAsync(at + ZipFormat.LocalHeaderSize + nameLen, extraLen, comp32, async, ct).ConfigureAwait(false);
+        }
+
+        r.Extra = moved is null ? ZipFormat.ParseExtra(extra, at + ZipFormat.LocalHeaderSize + nameLen) : [];
         r.Zip64 = ZipFormat.Has(r.Extra, ZipFormat.ExtraZip64);
         r.Name = ZipFormat.DecodeName(name, r.Flags, ZipFormat.Find(r.Extra, ZipFormat.ExtraUnicodePath), _options.LegacyNameEncoding);
         r.Modified = ZipFormat.FromDos(dosDate, dosTime);
@@ -1384,6 +1403,12 @@ public sealed partial class ZipReader : ArchiveReader
         }
 
         ZipEntry entry = Make(r, null);
+        if (moved is { } data)
+        {
+            NoteExtraLength(r.Name, at);
+            buf.SeekTo(data);
+        }
+
         _currentRec = r;
         _entryStream = null;
         if (r.SizeKnown)
@@ -1411,8 +1436,14 @@ public sealed partial class ZipReader : ArchiveReader
         CheckForwardStreamable(r);
         bool descriptor = (r.Flags & ZipFormat.FlagDescriptor) != 0;
         ZipDecryptor? crypt = CreateDecryptor(info, r.Name, r.Crc, r.DosTime, descriptor);
-        return new ZipEntryStream(
+        var stream = new ZipEntryStream(
             _buf!, false, (ZipMethod)info.ActualMethod, r.SizeKnown ? r.CompressedSize : -1, r.SizeKnown ? r.Size : -1, r.Crc, _options.VerifyChecksum && info.AesVersion != 2,
             descriptor, _currentZip64Descriptor, _meter, this, Limits, crypt);
+        if (_options.Recovery && descriptor)
+        {
+            stream.AcceptBadDescriptor = (verified, truncated, at) => NoteBadDescriptor(r.Name, r.LocalOffset, verified, truncated, at);
+        }
+
+        return stream;
     }
 }

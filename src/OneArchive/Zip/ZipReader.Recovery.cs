@@ -206,6 +206,82 @@ public sealed partial class ZipReader
         }
     }
 
+    // Set by Archive while it extracts: nothing would tell the caller that a written file was never checked.
+    internal bool RequireVerifiedContent { get; set; }
+
+    private bool NoteBadDescriptor(string name, long headerOffset, bool verified, bool truncated, long at)
+    {
+        if (!verified && RequireVerifiedContent)
+        {
+            return false;
+        }
+
+        AddDamage(truncated ? ZipDamageKind.Truncated : ZipDamageKind.DamagedEntry, headerOffset, at - headerOffset, name, verified
+            ? "the data descriptor is cut off or damaged; the content is whole and matches its CRC-32"
+            : "the data descriptor is cut off: the compressed data is whole, but there is no CRC-32 to check the content against");
+        return true;
+    }
+
+    private void NoteExtraLength(string name, long headerOffset)
+    {
+        const string Reason = "the local header's extra field length is wrong; the data was located by where it has to end";
+        if (!_damage.Exists(d => d.Offset == headerOffset && d.Reason == Reason))
+        {
+            AddDamage(ZipDamageKind.DamagedEntry, headerOffset, 0, name, Reason);
+        }
+    }
+
+    // APPNOTE 4.5.1: records of id, size and data; fewer than four bytes at the end are padding.
+    private static bool IsExtraChain(ReadOnlySpan<byte> extra)
+    {
+        while (extra.Length >= 4)
+        {
+            int size = BinaryPrimitives.ReadUInt16LittleEndian(extra[2..]);
+            if (size > extra.Length - 4)
+            {
+                return false;
+            }
+
+            extra = extra[(4 + size)..];
+        }
+
+        return true;
+    }
+
+    // Forward reading with a damaged extra field: if the data does not end at a header where the lengths say, the first
+    // header (or the end of the input) that an extra field of any length would allow is where it ends. Returns where the data
+    // then starts, or null to take the header as it is.
+    private async ValueTask<long?> FindDataByWhatFollowsAsync(long nameEnd, int extraLength, long compressed, bool async, CancellationToken ct)
+    {
+        long length = _stream.Length - _origin;
+        long first = nameEnd + compressed;
+        if (first > length)
+        {
+            return null;
+        }
+
+        byte[] window = new byte[(int)Math.Min(ushort.MaxValue + 4L, length - first)];
+        Charge(window.Length);
+        await ReadAtAsync(first, window, async, ct).ConfigureAwait(false);
+        bool Ends(int i) => first + i == length
+            || (i <= window.Length - 4 && BinaryPrimitives.ReadUInt32LittleEndian(window.AsSpan(i)) is ZipFormat.LocalSignature or ZipFormat.CentralSignature or ZipFormat.EndSignature);
+
+        if (extraLength <= window.Length && Ends(extraLength))
+        {
+            return null;
+        }
+
+        for (int i = 0; i <= Math.Min(window.Length, ushort.MaxValue); i++)
+        {
+            if (Ends(i))
+            {
+                return nameEnd + i;
+            }
+        }
+
+        return null;
+    }
+
     // Decides whether the bytes at the input's position, which start with a local header signature, are a header. The
     // fields are checked against what writers produce (APPNOTE 4.4), so that a signature that happens to occur inside
     // compressed data is rejected. Nothing is consumed.

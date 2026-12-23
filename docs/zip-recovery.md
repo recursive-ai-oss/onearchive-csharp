@@ -28,6 +28,20 @@ descriptor), 4.3.12 (central directory), 4.3.16 (end record), 4.4 (field meaning
   header is there and the stream can seek, the reader goes back to the start of that entry's data and scans, so that a wrong
   size does not hide the entries behind it. Streams that cannot seek continue from the position reached. Entries skipped without
   being read are not checked; their data is only skipped over.
+- **Damage around whole data.** Two kinds of damage leave the content readable. It is delivered, without an exception, and the
+  entry gets a damage record that says what was wrong.
+  - *Data descriptor* (4.3.9) cut off or damaged, read forward, with the compressed data complete (the stream ends by itself,
+    or a stored entry's local header gives its size). A CRC-32 field that is present must match the content, so a damaged size
+    or a cut after the CRC-32 gives verified content (`DamagedEntry`, `Truncated` for a cut). A cut before the end of the
+    CRC-32, with whatever bytes of it remain agreeing, leaves the content **unverified**: a `Truncated` record says so, and it
+    is the caller's to decide. `Archive.Extract` has no way to report it and refuses such an entry as before. A complete CRC-32
+    that disagrees is always an error.
+  - *Extra field length* of a local header wrong (4.3.7), sizes in the header, no descriptor, no encryption, `VerifyChecksum`
+    on. With a directory: the data would overlap what follows, or the extra field is not a chain of records, so the data is
+    taken to end where the next header or the directory starts. Forward, on a stream that can seek: the extra field is not a
+    chain and no header follows where the lengths say, so the data ends at the first header (or end of input) that some extra
+    length allows; that search counts against `MaxRecoveryBytes`. The CRC-32 check at the end of the entry applies as usual,
+    so a wrong guess is an error, never wrong content accepted. The extra fields of such a header are not used.
 - **Truncation.** If the input ends where a header was expected, a zero-length `Truncated` record marks the place (and the
   bytes left over, if fewer than a header). The reader then reports the end of the archive without an exception.
 

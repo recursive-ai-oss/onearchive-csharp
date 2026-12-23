@@ -47,6 +47,13 @@ APPNOTE 6.3.10 section 6.1 (traditional encryption), 4.4.4 (flag bits) and 4.4.5
 not (the WinZip document recommends both). Defaults: `AesStrength = Aes256`, `AesVersion = Ae2`; with a password, a value outside
 either enumeration is an `ArgumentOutOfRangeException` from the `ZipWriter` constructor. ZipCrypto is never written.
 
+No password and an empty password are different things to a writer. A null string or array, or a password never set, writes
+without encryption. An empty string, array or block of characters is an `ArgumentException` when the `ZipWriter`,
+`SevenZipWriter` or `ArchiveBuilder` is created, before any output, so that a missing secret cannot produce a plain archive.
+The builder takes its own password if one was given, empty included, and otherwise the zip or 7z options' password. A default
+`ReadOnlyMemory<char>` (which includes `ReadOnlyMemory<char>.Empty`) is no password. Reading is unaffected: an empty
+password reads like none.
+
 - Headers: method 99, bit 0 set, the AES extra field `0x9901` (7 data bytes: version, `AE`, strength, real method) in the local
   header and the central directory, before the caller's own fields. Version-needed and version-made-by are what they would be
   without encryption (the document says so). The compressed size is data plus salt, verifier and 10-byte code. AE-2 writes CRC 0

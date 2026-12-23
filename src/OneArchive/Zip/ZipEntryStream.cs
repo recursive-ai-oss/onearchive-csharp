@@ -259,6 +259,10 @@ internal sealed class ZipEntryStream : Stream
 
     public bool Completed => _done;
 
+    // Recovery: asked, when the data is whole but no data descriptor matches it, whether to deliver the content anyway
+    // (contentVerified: a CRC-32 that survived matches; truncated: the input ended inside the descriptor).
+    public Func<bool, bool, long, bool>? AcceptBadDescriptor { get; set; }
+
     public void Invalidate() => _invalid = true;
 
     public override bool CanRead => !_invalid;
@@ -562,7 +566,45 @@ internal sealed class ZipEntryStream : Stream
             }
         }
 
-        throw ZipFormat.Bad(_input.Offset, $"a data descriptor with CRC-32 0x{crc:X8}, compressed size {_consumed + _overhead} and size {_produced}");
+        if (AcceptBadDescriptor is null || !AcceptDamagedDescriptor(d, crc))
+        {
+            throw ZipFormat.Bad(_input.Offset, $"a data descriptor with CRC-32 0x{crc:X8}, compressed size {_consumed + _overhead} and size {_produced}");
+        }
+    }
+
+    // The compressed data ended by itself (or at the size the local header gives), so the content is whole unless its CRC-32
+    // says otherwise. A CRC-32 that is there and disagrees is never accepted. The input holds less than 24 bytes only at
+    // its end, so a descriptor shorter than its layout was cut off.
+    private bool AcceptDamagedDescriptor(ReadOnlySpan<byte> d, uint crc)
+    {
+        Span<byte> signature = stackalloc byte[4];
+        Span<byte> expected = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(signature, ZipFormat.DescriptorSignature);
+        BinaryPrimitives.WriteUInt32LittleEndian(expected, crc);
+        bool signed = d.Length >= 4 ? d[..4].SequenceEqual(signature) : signature.StartsWith(d);
+        int length = (signed ? 4 : 0) + (_descriptorZip64 ? 20 : 12);
+        bool truncated = d.Length < length;
+        ReadOnlySpan<byte> field = signed ? d[Math.Min(4, d.Length)..] : d;
+        bool verified = _verify && field.Length >= 4 && field[..4].SequenceEqual(expected);
+
+        // Without the whole CRC-32, only a cut explains the mismatch, and what is left of the field has to agree.
+        if (!verified && !(truncated && field.Length < 4 && expected.StartsWith(field)))
+        {
+            return false;
+        }
+
+        if (!AcceptBadDescriptor!(verified, truncated, _input.Offset))
+        {
+            return false;
+        }
+
+        // What is left of a cut descriptor is the end of the input; a damaged one is passed over by the search for a header.
+        if (truncated)
+        {
+            _input.Consume(d.Length);
+        }
+
+        return true;
     }
 
     /// <summary>Moves the input to the end of the entry without delivering its content.</summary>
