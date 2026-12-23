@@ -987,6 +987,32 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         Assert.InRange(e.Requested, e.Limit + 1, e.Limit + PathRules.MaxLinkSteps + 1);
     }
 
+    // Looking a name up takes as long as its path is deep, so links into a very deep tree run out sooner than their
+    // components alone would: these have three quarters of the budget in components.
+    [Fact]
+    public void LinksIntoAVeryDeepTreeArePaidForByDepth()
+    {
+        Assert.SkipUnless(TestLinks.CanCreate && !OperatingSystem.IsWindows(), "symbolic links written with '/'");
+        using var box = new Box();
+        int depth = ((OperatingSystem.IsMacOS() ? 960 : 3900) - box.Target.Length) / 2;
+        string down = string.Join('/', Enumerable.Repeat("a", depth));
+        Directory.CreateDirectory(box.In(down));
+        int length = down.Length;
+        while (!CanStore(box, down[..length]))
+        {
+            length = (length / 2) | 1;
+        }
+
+        var entries = new List<E>();
+        for (int i = 0; i < (3 << 16) / ((length + 1) / 2); i++)
+        {
+            entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), down[..length]));
+        }
+
+        var e = Assert.Throws<CompressionLimitException>(() => Archive.Extract(new MemoryStream(Build("pax", [.. entries])), box.Target));
+        Assert.Equal("LinkResolutionSteps", e.LimitName);
+    }
+
     private static int LinksPastTheBudget(int depth) => ((2 << 18) / depth) + 50;
 
     [Theory]

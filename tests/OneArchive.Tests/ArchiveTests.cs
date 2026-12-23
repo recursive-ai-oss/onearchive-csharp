@@ -309,4 +309,182 @@ public class ArchiveTests
         Assert.Equal("a", archive.Entries.Single().Name);
         Assert.IsType<TarEntry>(archive.Entries[0]);
     }
+
+    // ---- what extraction and creation leave alone ----
+
+    private static UnixFileMode Mode(string path) => OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(path);
+
+    [Theory]
+    [InlineData(ExistingFilePolicy.Fail)]
+    [InlineData(ExistingFilePolicy.Skip)]
+    [InlineData(ExistingFilePolicy.Overwrite)]
+    public void ADirectoryAlreadyThereKeepsItsModeAndTimeUnlessOverwriting(ExistingFilePolicy existing)
+    {
+        using var t = new TempDir();
+        string dir = t.Combine("out/d");
+        Directory.CreateDirectory(dir);
+        var mine = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        Directory.SetLastWriteTimeUtc(dir, mine);
+        UnixFileMode mode = Mode(dir);
+
+        // The entry for the directory the run makes comes after its content, and after the run made it for that content.
+        byte[] tar = new RawTar().Entry("d/", '5', mode: 0x1C0).Entry("new/sub/f").Entry("new/", '5', mode: 0x1C0).Entry("new/sub/", '5', mode: 0x1C0).End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"), new() { Existing = existing });
+
+        var stored = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime;
+        Assert.Equal(existing == ExistingFilePolicy.Overwrite ? stored : mine, Directory.GetLastWriteTimeUtc(dir));
+        Assert.Equal(stored, Directory.GetLastWriteTimeUtc(t.Combine("out/new")));
+        Assert.Equal(stored, Directory.GetLastWriteTimeUtc(t.Combine("out/new/sub")));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(existing == ExistingFilePolicy.Overwrite ? (UnixFileMode)0x1C0 : mode, Mode(dir));
+            Assert.Equal((UnixFileMode)0x1C0, Mode(t.Combine("out/new")));
+            Assert.Equal((UnixFileMode)0x1C0, Mode(t.Combine("out/new/sub")));
+        }
+    }
+
+    [Fact]
+    public void DirectoriesMadeBeforeAFailureStillGetTheirModes()
+    {
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "modes");
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("d/", '5', mode: 0x1C0).Entry("d/f").Entry("../bad").End();
+        Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(new MemoryStream(tar), t.Combine("out")));
+        Assert.Equal((UnixFileMode)0x1C0, Mode(t.Combine("out/d")));
+    }
+
+    [Fact]
+    public void SkipLeavesWhatIsInTheWayOfAnEntryOfAnotherKind()
+    {
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("out/dir"));
+        File.WriteAllText(t.Combine("out/file"), "mine");
+        byte[] tar = new RawTar().Entry("file/", '5').Entry("dir").Entry("after").End();
+        ArchiveExtractResult result = Archive.Extract(new MemoryStream(tar), t.Combine("out"), new() { Existing = ExistingFilePolicy.Skip });
+        Assert.Equal(2, result.EntriesSkipped);
+        Assert.Equal("mine", File.ReadAllText(t.Combine("out/file")));
+        Assert.True(Directory.Exists(t.Combine("out/dir")));
+        Assert.True(File.Exists(t.Combine("out/after")));
+    }
+
+    // Cancels once the reader has taken more than the given number of bytes.
+    private sealed class CancelAt(byte[] data, int at, CancellationTokenSource source) : MemoryStream(data, writable: false)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => Seen(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            byte[] copy = new byte[buffer.Length];
+            int n = Read(copy, 0, copy.Length);
+            copy.AsSpan(0, n).CopyTo(buffer);
+            return n;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            return Read(buffer.Span);
+        }
+
+        private int Seen(int n)
+        {
+            if (Position > at)
+            {
+                source.Cancel();
+            }
+
+            return n;
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 100_000)]
+    [InlineData(true, 100_000)]
+    [InlineData(false, 300_000)]
+    [InlineData(true, 300_000)]
+    public async Task AFileCancelledMidwayIsRemoved(bool async, int at)
+    {
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("big", data: new byte[300_100]).End();
+        using var cancel = new CancellationTokenSource();
+        var source = new CancelAt(tar, at, cancel);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            if (async)
+            {
+                await Archive.ExtractAsync(source, t.Combine("out"), null, cancel.Token);
+            }
+            else
+            {
+                Archive.Extract(source, t.Combine("out"), null, cancel.Token);
+            }
+        });
+        Assert.False(File.Exists(t.Combine("out/big")));
+    }
+
+    [Fact]
+    public void FollowedLinksAreAddedWithWhatTheyLeadTo()
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("src/real"));
+        File.WriteAllText(t.Combine("src/real/a"), "content of a");
+        File.SetLastWriteTimeUtc(t.Combine("src/real/a"), new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc));
+        File.CreateSymbolicLink(t.Combine("src/file-link"), Path.Combine("real", "a"));
+        Directory.CreateSymbolicLink(t.Combine("src/dir-link"), "real");
+
+        Archive.Create(t.Combine("a.tar"), new ArchiveCreateOptions { FollowSymlinks = true }).Add(t.Combine("src")).Save();
+        using (var archive = Archive.Open(t.Combine("a.tar")))
+        {
+            ArchiveEntry link = archive.Find("src/file-link")!;
+            Assert.Equal(ArchiveEntryKind.File, link.Kind);
+            Assert.Equal(12, link.Size);
+            Assert.Equal(new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc), link.ModifiedTime!.Value.UtcDateTime);
+            Assert.Equal(12, archive.Find("src/dir-link/a")!.Size);
+        }
+
+        File.CreateSymbolicLink(t.Combine("src/dangling"), "nothing");
+        Assert.Throws<FileNotFoundException>(() => Archive.Create(t.Combine("b.tar"), new ArchiveCreateOptions { FollowSymlinks = true }).Add(t.Combine("src")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFifoIsRefusedWithoutBeingOpened(bool throughALink)
+    {
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "FIFOs");
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("src"));
+        File.WriteAllText(t.Combine("src/empty"), string.Empty);
+        Tools.Run("mkfifo", [t.Combine(throughALink ? "fifo" : "src/fifo")]);
+        if (throughALink)
+        {
+            File.CreateSymbolicLink(t.Combine("src/fifo"), t.Combine("fifo"));
+        }
+
+        // Opening a FIFO blocks for ever: the deadline only keeps a regression from stalling the run.
+        Task add = Task.Run(() => Archive.Create(t.Combine("a.tar"), new ArchiveCreateOptions { FollowSymlinks = true }).Add(t.Combine("src")).Save());
+        await Assert.ThrowsAsync<ArchiveUnsupportedException>(() => add.WaitAsync(TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void ACharacterDeviceNamedItselfIsStillAnEmptyFile()
+    {
+        Assert.SkipUnless(!OperatingSystem.IsWindows(), "device nodes");
+        var output = new MemoryStream();
+        Archive.Create(output, new ArchiveCreateOptions { LeaveOpen = true }).Add("/dev/null", "nothing").Save();
+        output.Position = 0;
+        using var archive = Archive.Open(output);
+        Assert.Equal(0, archive.Entries.Single().Size);
+    }
+
+    [Fact]
+    public void ALinkWithSlashesInItsTargetCanBeOpened()
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        byte[] tar = new RawTar().Entry("a/b/f", data: "body"u8.ToArray()).Entry("link", '2', link: "a/b/f").End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"));
+        Assert.Equal("body", File.ReadAllText(t.Combine("out/link")));
+    }
 }

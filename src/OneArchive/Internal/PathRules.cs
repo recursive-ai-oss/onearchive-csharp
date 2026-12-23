@@ -152,6 +152,12 @@ internal static class PathRules
     /// <summary>The most components one path is followed through, so that links pointing at long chains of other links cost a bounded amount.</summary>
     public const int MaxLinkSteps = 1 << 16;
 
+    // Components per extra step: a file-system call takes time in proportion to the depth of its path.
+    private const int DepthPerStep = 32;
+
+    /// <summary>The steps a file-system call below <paramref name="directory"/> costs on top of one: none until it is 32 components deep, so ordinary trees pay nothing.</summary>
+    public static int DepthSurcharge(string directory) => directory.AsSpan().Count(System.IO.Path.DirectorySeparatorChar) / DepthPerStep;
+
     /// <summary>The longest path, in characters, that any platform opens.</summary>
     public const int MaxResolvedLength = 32_767;
 
@@ -167,20 +173,23 @@ internal static class PathRules
     /// must be fully qualified and have no links in it. Components that do not exist are kept as written. Returns null when
     /// there is no answer: <paramref name="loop"/> says the links go round (opening the path would fail too), and is false
     /// when the path grew past <paramref name="maxLength"/> or was too much work to follow.
-    /// <paramref name="steps"/> counts every component taken from <paramref name="path"/> and from each link's target; no
-    /// more than <paramref name="maxSteps"/> are, and one over it reports that the path needed more. The work done is
-    /// proportional to that count, each step costing no more than <paramref name="maxLength"/>.
+    /// <paramref name="steps"/> counts every component taken from <paramref name="path"/> and from each link's target, plus
+    /// the <see cref="DepthSurcharge"/> of every component looked up on disk. A count above <paramref name="budget"/> says the
+    /// path needed more than that; no more than <see cref="MaxLinkSteps"/> components are taken whatever the budget. The work
+    /// done is proportional to the count, each step costing no more than <paramref name="maxLength"/>.
     /// <paramref name="known"/>, if given, remembers where each link followed leads and is used instead of following it
     /// again: the caller empties it whenever a link is made or removed.
     /// </summary>
-    public static string? FollowLinks(string start, string path, int maxSteps, int maxLength, IDictionary<string, string>? known, out int steps, out bool loop)
+    public static string? FollowLinks(string start, string path, long budget, int maxLength, IDictionary<string, string>? known, out long steps, out bool loop)
     {
         loop = false;
-        steps = 0;
+        int components = 0;
+        long deep = 0;
         var pending = new Stack<string>();
         string current = start;
-        if (!TryPush(pending, ref current, path, maxSteps, ref steps))
+        if (!TryPush(pending, ref current, path, (int)Math.Min(MaxLinkSteps, budget), ref components))
         {
+            steps = components;
             return null;
         }
 
@@ -226,6 +235,7 @@ internal static class PathRules
             length += part.Length + 1;
             if (length > maxLength)
             {
+                steps = components + deep;
                 return null;
             }
 
@@ -241,6 +251,13 @@ internal static class PathRules
                 current = leadsTo;
                 length = current.Length;
                 continue;
+            }
+
+            deep += DepthSurcharge(current);
+            if (components + deep > budget)
+            {
+                steps = components + deep;
+                return null;
             }
 
             if (ReadLink(next) is not { } target)
@@ -260,6 +277,7 @@ internal static class PathRules
             if (++hops > MaxLinkHops)
             {
                 loop = true;
+                steps = components + deep;
                 return null;
             }
 
@@ -268,14 +286,16 @@ internal static class PathRules
                 pending.Push(LinkEnd + next);
             }
 
-            if (!TryPush(pending, ref current, target, maxSteps, ref steps))
+            if (!TryPush(pending, ref current, target, (int)Math.Min(MaxLinkSteps, budget - deep), ref components))
             {
+                steps = components + deep;
                 return null;
             }
 
             length = current.Length;
         }
 
+        steps = components + deep;
         return missing.Count == 0 ? current : System.IO.Path.Combine(current, string.Join(System.IO.Path.DirectorySeparatorChar, missing));
     }
 
