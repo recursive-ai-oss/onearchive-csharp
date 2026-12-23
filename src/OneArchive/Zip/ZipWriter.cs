@@ -84,7 +84,7 @@ public sealed partial class ZipWriter : ArchiveWriter
     /// <param name="stream">A writable stream. If it can seek, local headers are patched in place (unless descriptors are forced).</param>
     /// <param name="options">Writing options; <see langword="null"/> for the defaults.</param>
     /// <param name="leaveOpen">True to leave <paramref name="stream"/> open when the writer is disposed.</param>
-    /// <exception cref="ArgumentException"><paramref name="stream"/> cannot be written, descriptors are forbidden and it cannot seek, or the comment is longer than 65535 bytes.</exception>
+    /// <exception cref="ArgumentException"><paramref name="stream"/> cannot be written, descriptors are forbidden and it cannot seek, the comment is longer than 65535 bytes, or the password is empty rather than null.</exception>
     public ZipWriter(Stream stream, ZipWriterOptions? options = null, bool leaveOpen = false)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -96,6 +96,7 @@ public sealed partial class ZipWriter : ArchiveWriter
         _stream = stream;
         _leaveOpen = leaveOpen;
         _options = options ?? new ZipWriterOptions();
+        _options.Password.ThrowIfGivenEmpty();
         // The two AES settings are used, and written, only with a password.
         if (!_options.Password.IsEmpty && !Enum.IsDefined(_options.AesStrength))
         {

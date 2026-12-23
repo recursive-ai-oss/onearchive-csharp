@@ -97,6 +97,14 @@ public sealed class ArchiveBuilder
             throw new ArchiveUnsupportedException("archive", $"{compression} compression (not yet available for writing; use zstd or lz4)");
         }
 
+        // The password this archive would be written with. A given empty one is refused here, before anything is written, and
+        // does not fall through to the format's own.
+        ArchivePassword password = !options.Password.IsEmpty || options.Password.IsGivenEmpty ? options.Password
+            : format == ArchiveFormat.Zip ? options.Zip?.Password ?? default
+            : format == ArchiveFormat.SevenZip ? options.SevenZip?.Password ?? default
+            : default;
+        password.ThrowIfGivenEmpty();
+
         _format = format;
         _compression = compression;
     }

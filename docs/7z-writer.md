@@ -101,6 +101,8 @@ comment properties.
 
 ## Encryption
 
+An empty (not null) password is refused by the constructor (`zip-encryption.md`, "Writing").
+
 With `SevenZipWriterOptions.Password` set, every folder gets a 7zAES coder (method ID `06 F1 07 01`) as its first coder, ahead of
 the compression method and filter, which are bound to it one after another (`7z-aes-derivation.md` has the layout and key derivation).
 The AES stream sits between the compressor and the file: the coder's unpack size is the compressed size, the packed size is that

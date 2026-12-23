@@ -287,7 +287,8 @@ public sealed class ZipWriterOptions
 
     /// <summary>
     /// Gets the password. When it is not empty, every file and symbolic link entry is encrypted with WinZip AES (directories
-    /// are not). Passwords are encoded as UTF-8. Traditional zip encryption is never written. Default empty: no encryption.
+    /// are not). Passwords are encoded as UTF-8. Traditional zip encryption is never written. Default none: no encryption.
+    /// An empty string, array or block is refused by the <see cref="ZipWriter"/> constructor with <see cref="ArgumentException"/>.
     /// </summary>
     public ArchivePassword Password { get; init; }
 

@@ -72,7 +72,7 @@ public sealed class SevenZipWriter : ArchiveWriter
     /// <param name="stream">A writable stream, preferably seekable (otherwise the archive is held in memory until it is finished).</param>
     /// <param name="options">Writing options; <see langword="null"/> for the defaults.</param>
     /// <param name="leaveOpen">True to leave <paramref name="stream"/> open when the writer is disposed.</param>
-    /// <exception cref="ArgumentException"><paramref name="stream"/> cannot be written.</exception>
+    /// <exception cref="ArgumentException"><paramref name="stream"/> cannot be written, or the password is empty rather than null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option is out of range.</exception>
     public SevenZipWriter(Stream stream, SevenZipWriterOptions? options = null, bool leaveOpen = false)
     {
@@ -83,6 +83,7 @@ public sealed class SevenZipWriter : ArchiveWriter
         }
 
         _options = options ?? new SevenZipWriterOptions();
+        _options.Password.ThrowIfGivenEmpty();
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.Level, 0);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(_options.Level, 9);
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.DeltaDistance, 1);

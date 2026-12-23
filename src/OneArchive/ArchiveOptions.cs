@@ -224,7 +224,8 @@ public sealed class ArchiveCreateOptions
     /// <summary>
     /// Gets the password for zip and 7z output; it overrides the one in <see cref="Zip"/> and <see cref="SevenZip"/> when set.
     /// Zip entries are encrypted with WinZip AES-256, 7z folders and header with AES-256. Other formats cannot be encrypted
-    /// and raise <see cref="ArgumentException"/> when a password is given. Default empty.
+    /// and raise <see cref="ArgumentException"/> when a password is given. Default none. An empty string, array or block, here or
+    /// (when this is not set) in the format's options, makes <c>Archive.Create</c> throw <see cref="ArgumentException"/>.
     /// </summary>
     public ArchivePassword Password { get; init; }
 
