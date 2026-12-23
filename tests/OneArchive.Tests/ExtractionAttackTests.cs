@@ -17,7 +17,6 @@ public class ExtractionAttackTests
     [InlineData("x", "x.")]
     public void AReplacedLinkIsNotBroughtBackUnderAnotherSpelling(string first, string second)
     {
-        KnownDefect("on Windows a replaced link comes back, leading outside the target");
         Assert.SkipUnless(OperatingSystem.IsWindows(), "two spellings of one file are a Windows matter");
         TestLinks.Require();
         using var t = new TempDir();
@@ -38,6 +37,57 @@ public class ExtractionAttackTests
 
         Assert.Equal("keep", new FileInfo(Path.Combine(target, "x")).LinkTarget);
         Assert.False(File.Exists(Path.Combine(target, "x", "secret")));
+    }
+
+    // The same on any platform: the link is changed on disk just before the kinds are settled, as a replacement under
+    // another spelling would change it. The link made anew must keep what is there, not what was first written.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMadeAnewLinkKeepsTheTargetItHasOnDisk(bool stopsEarly)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        string target = t.Combine("target");
+        string link = Path.Combine(target, "x");
+        var hook = new LinkKindHook
+        {
+            BeforeRemaking = () =>
+            {
+                File.Delete(link);
+                File.CreateSymbolicLink(link, "now");
+            },
+        };
+        var tar = new RawTar().Entry("first/", '5').Entry("now/", '5').Entry("x", '2', link: "first");
+        if (stopsEarly)
+        {
+            tar.Entry("../bad");
+        }
+
+        void Run() => Archive.Extract(new MemoryStream(tar.End()), target, new() { LinkKinds = hook });
+        if (stopsEarly)
+        {
+            Assert.Throws<ArchiveSafetyException>(Run);
+        }
+        else
+        {
+            Run();
+        }
+
+        Assert.Equal("x", Path.GetFileName(Assert.Single(hook.Remade)));
+        Assert.Equal("now", new FileInfo(link).LinkTarget);
+    }
+
+    // A directory the run made is its own under any spelling of its name the file system takes.
+    [Fact]
+    public void ADirectoryMadeUnderOneSpellingGetsTheTimeOfItsEntryUnderAnother()
+    {
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("probe"));
+        Assert.SkipUnless(Directory.Exists(t.Combine("PROBE")), "a file system that ignores case");
+        byte[] tar = new RawTar().Entry("d/f").Entry("D/", '5').End();
+        Archive.Extract(new MemoryStream(tar), t.Combine("out"));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime, Directory.GetLastWriteTimeUtc(t.Combine("out/d")));
     }
 
     // A directory's time that the file system cannot hold must not replace the error that stopped the extraction.

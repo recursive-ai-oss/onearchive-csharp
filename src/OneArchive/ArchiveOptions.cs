@@ -161,6 +161,8 @@ public sealed class ArchiveExtractOptions : ArchiveOpenOptions
     /// </summary>
     public bool AllowWriteThroughSymlinks { get; init; }
 
+    internal LinkKindHook? LinkKinds { get; init; }
+
     /// <summary>Gets how device, FIFO and other special entries are handled. Default <see cref="SpecialFilePolicy.Reject"/>.</summary>
     public SpecialFilePolicy SpecialFiles { get; init; }
 

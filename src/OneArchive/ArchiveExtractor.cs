@@ -34,6 +34,15 @@ public sealed class ArchiveExtractResult
     public long BytesWritten { get; }
 }
 
+// Lets tests run the handling of Windows' two kinds of link on any platform: with it set, every link made counts as a
+// file link.
+internal sealed class LinkKindHook
+{
+    public Action? BeforeRemaking { get; init; }
+
+    public List<string> Remade { get; } = [];
+}
+
 /// <summary>
 /// The extraction engine shared by every container: turns the entries of an <see cref="ArchiveReader"/> into files
 /// under a target directory, applying the safety rules in <see cref="ArchiveExtractOptions"/>.
@@ -65,8 +74,9 @@ internal sealed class ArchiveExtractor
     private readonly Dictionary<string, string> _linkLeadsTo = new(StringComparer.Ordinal);
 
     // On Windows a link says whether it leads to a file or to a directory, and only the right kind can be opened. The
-    // links made, by path, with the target written, to be looked at again once nothing else will be created.
-    private readonly Dictionary<string, string> _windowsLinks = new(StringComparer.Ordinal);
+    // paths where links were made, to be looked at again once nothing else will be created. Only the path is kept: the file
+    // system takes several spellings for one name, so what is at a path by then may have been made under another one.
+    private readonly HashSet<string> _windowsLinks = new(StringComparer.Ordinal);
 
     // Links made under the Safe policy, looked at again once nothing else will be created.
     private readonly List<(string Path, string Entry)> _safeLinks = [];
@@ -78,7 +88,7 @@ internal sealed class ArchiveExtractor
 
     // The topmost directories this run made: whatever lies under one of them was made by this run too. Only these get an
     // entry's mode and time, unless existing files are being overwritten.
-    private readonly HashSet<string> _made = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _made = new(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private int _extracted;
     private int _skipped;
     private long _bytes;
@@ -364,22 +374,25 @@ internal sealed class ArchiveExtractor
     }
 
     // Makes anew, as a directory link, every link made that turns out to lead to a directory: the target may only have
-    // been created after the link. The target text stays, so where the link leads, which is what was checked, does not
-    // change. A link too costly to follow stays as it is.
+    // been created after the link. The new link gets the target the old one has on disk now, so it leads where the old one
+    // led, which is what was checked. A link too costly to follow stays as it is.
     private void MarkDirectoryLinks()
     {
+        LinkKindHook? hook = _options.LinkKinds;
+        hook?.BeforeRemaking?.Invoke();
         _linkSteps = 0;
-        foreach (var (path, target) in _windowsLinks)
+        foreach (string path in _windowsLinks)
         {
-            if (Internal.PathRules.ReadLink(path) is null || IsDirectoryEntry(path))
+            if (Internal.PathRules.ReadLink(path) is not { } target || (hook is null && IsDirectoryEntry(path)))
             {
                 continue;
             }
 
             if (TryFollow(Path.GetDirectoryName(path)!, target, out string? real, out _) && real is not null && Directory.Exists(real))
             {
-                File.Delete(path);
+                Delete(path);
                 Directory.CreateSymbolicLink(path, target);
+                hook?.Remade.Add(path);
             }
         }
 
@@ -521,14 +534,18 @@ internal sealed class ArchiveExtractor
         Directory.CreateDirectory(path);
         if (!underOurs)
         {
-            _made.Add(path);
+            _made.Add(Spelling(path));
         }
     }
 
+    // Windows drops trailing dots and spaces from names, so they are dropped before names are compared.
+    private static string Spelling(string path) => OperatingSystem.IsWindows() ? Path.GetFullPath(path) : path;
+
     // Whether the directory, or one above it, is one this run made.
-    private bool WasMade(ReadOnlySpan<char> directory)
+    private bool WasMade(string? path)
     {
         var made = _made.GetAlternateLookup<ReadOnlySpan<char>>();
+        ReadOnlySpan<char> directory = path is null ? default : Spelling(path);
         for (; !directory.IsEmpty && _made.Count > 0; directory = Path.GetDirectoryName(directory))
         {
             if (made.Contains(directory))
@@ -782,9 +799,9 @@ internal sealed class ArchiveExtractor
             // Windows cannot open a link whose stored target is written with '/'.
             string written = OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target;
             File.CreateSymbolicLink(dest, written);
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || _options.LinkKinds is not null)
             {
-                _windowsLinks[dest] = written;
+                _windowsLinks.Add(dest);
             }
         }
         catch (PlatformNotSupportedException e)
