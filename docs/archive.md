@@ -67,6 +67,25 @@ gzip (RFC 1952, all members in a row), bzip2, xz and lzip are read and written; 
 `CompressionLevel`, default 6, one member). The xz and lzip dictionary sizes are checked against `MaxWindowSize` before any allocation.
 The place for a new layer is `Internal/CompressionFilters.cs` (`OpenDecompress`, `OpenCompress`, `CanCompress`).
 
+### Is it an archive?
+
+`Archive.CanOpen(path or stream, out format)` answers without throwing for what the data holds. It opens the archive by content
+alone (no file name; `ArchiveOpenOptions.Format` and `Compression` are honoured) and reads the first entry. The stream must be
+seekable; it is left open at its old position. True promises that much only: later entries and any content may still be damaged,
+over a limit, encrypted or unsupported, and no check value of a compressed stream has been verified. False covers unknown data
+and data that cannot be read with these options. With zip or compound-file recovery on, which accept garbage and list nothing,
+true needs at least one entry. Brotli and a tar with no entries have no mark of their own and are false unless the options name
+them. I/O errors of the source still throw.
+
+### Cancellation
+
+`ArchiveReader.GetNextEntry(token)`, `OpenEntryStream(token)` and `OpenEntryStream(entry, token)` are the synchronous
+counterparts of the token that `GetNextEntryAsync` takes. The token is checked before the call and before every read of the
+returned stream. In a reader that `Archive` opened it is also checked at every read from the source while such a call runs, so a
+long skip or the decoding of a solid folder stops partway. A format reader constructed directly is only checked between calls,
+plus wherever it checks the token itself. After a call cancelled partway the reader is at an unknown position: dispose it.
+`Archive.Extract` passes its token to both.
+
 ## Formats
 
 | Format | `ArchiveFormat` | Reader / writer | Notes |
@@ -113,18 +132,25 @@ Other behaviour, fixed:
   target is refused. After the last entry, every `Safe` link the run created is checked again; one that now leads outside is
   removed and the run fails with `link-escape`. Links are created with `File.CreateSymbolicLink`.
 - Parent folders are resolved on disk one component at a time; entries are created only at paths inside the target that pass
-  through no link. Following links is bounded for the whole extraction (`CompressionLimitException`, `LinkResolutionSteps`),
-  and a link that resolves to a path longer than the target plus the longest allowed name is refused.
+  through no link. Following links is bounded for the whole extraction (`CompressionLimitException`, `LinkResolutionSteps`:
+  2^18 steps plus 16 per entry). A step is one component of a name or of a link's target; looking a component up on disk
+  below a directory `d` components deep costs `d / 32` steps more (rounded down), as does creating or checking a parent
+  reached through a link. A link that resolves to a path longer than the target plus the longest allowed name is refused.
 - On Windows a `:` in any name component is `invalid-name`, and junctions count as links.
 - A link replaced under `Existing = Overwrite` is deleted, never written through; files are created with
   `CreateNew`, which does not follow a link that appeared after the check.
 - Hard links are extracted as **copies** of the file already written (managed code cannot create hard links). The
   target must be a regular file this run extracted. A hard link onto its own target keeps the file.
 - Parent directories that the archive does not list are created. Directory modes and times are applied after all
-  entries (so a read-only directory does not block its contents).
+  entries (so a read-only directory does not block its contents), and also when the extraction stops early. A directory
+  that was there before the extraction keeps its mode and time unless `Existing = Overwrite`.
+- `Existing = Skip` skips an entry whose destination holds something of another kind: a directory where a file is, or a
+  file or link where a directory is. Entries below a skipped directory entry are still refused (`existing-file`).
 - Ownership is not restored (no `chown` from managed code). Permissions are applied where the platform has them
   (`RestorePermissions`, default true); modification times for files and directories (`RestoreTimes`, default true).
-- A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay.
+- A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay. `Extract` and
+  `ExtractAsync` check the token after every read.
+- On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link.
 - Races with other processes changing the target while it is extracted are not defended against.
 
 ### Limits (`ArchiveLimits`)
@@ -273,7 +299,10 @@ the options; the hash matrix entries `tar-write/*`, `tar-zst/*`, `tar-lz4/*` and
 `Archive.Create(...).Add(path)` records entries in call order; a directory is its own entry followed by its children
 sorted by name (ordinal, UTF-16 code units), depth first. Times come from the file system (100 ns), modes from the file
 (`0644`/`0755` where the platform has none), uid and gid are 0 with no names (not readable from managed code), symbolic links are
-stored as links (`FollowSymlinks` stores their content), special files are not detected. `Normalize = true` sorts all entries by
+stored as links (`FollowSymlinks` stores what they lead to, with its size, times and mode; a link that leads nowhere is
+`FileNotFoundException`). A FIFO or block device is refused (`ArchiveUnsupportedException`) without being opened, and so is a
+character device found inside a directory, and a socket (`IOException`); one named to `Add` itself is stored as an empty file. Windows and
+browser-wasm have no such files to detect. `Normalize = true` sorts all entries by
 name (stable, ordinal), sets the time to `NormalizedTime` (default the epoch), owners to 0 with no names, drops access and
 change times, and sets modes to 0755 (directories, and files with any execute bit) or 0644 (symbolic links 0777), so equal
 trees give equal bytes. Compression: Zstandard level 3 with a content checksum, LZ4 level 1; `CompressionLevel` overrides.

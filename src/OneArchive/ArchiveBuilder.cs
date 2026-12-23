@@ -18,7 +18,8 @@ namespace RecursiveAI.OneArchive;
 /// same archive on every platform. Metadata comes from the file system: modification time (100 ns precision), permission
 /// bits (0644 or 0755 where the platform has none), and no owner (OneArchive cannot read user and group ids from managed
 /// code, so uid and gid are 0 with no names; build an <see cref="ArchiveEntry"/> yourself to set them). Symbolic links are
-/// stored as links unless <see cref="ArchiveCreateOptions.FollowSymlinks"/> is set. Special files such as FIFOs are not detected.</para>
+/// stored as links unless <see cref="ArchiveCreateOptions.FollowSymlinks"/> is set, which stores what they lead to. A FIFO, a socket or a
+/// device found in a directory is refused; a character device named to <see cref="Add(string, string?)"/> itself is stored as an empty file.</para>
 /// <para>File content is read when <see cref="Save"/> runs; a file whose size changed since it was added makes
 /// <see cref="Save"/> throw.</para>
 /// </remarks>
@@ -124,6 +125,8 @@ public sealed class ArchiveBuilder
     /// <returns>This builder.</returns>
     /// <exception cref="FileNotFoundException">Nothing exists at <paramref name="path"/>.</exception>
     /// <exception cref="InvalidOperationException">The archive was already saved, or directories nest deeper than 128 levels.</exception>
+    /// <exception cref="ArchiveUnsupportedException">A FIFO or a block device, or a character device inside a directory.</exception>
+    /// <exception cref="IOException">A socket.</exception>
     public ArchiveBuilder Add(string path, string? entryName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -207,6 +210,16 @@ public sealed class ArchiveBuilder
             return;
         }
 
+        if (linkTarget is not null)
+        {
+            // Followed: the size, time and mode are those of what the link leads to, not of the link.
+            info = info.ResolveLinkTarget(returnFinalTarget: true) ?? info;
+            if (!info.Exists && !isDirectory)
+            {
+                throw new FileNotFoundException("The symbolic link leads to nothing.", full);
+            }
+        }
+
         DateTimeOffset modified = new(info.LastWriteTimeUtc, TimeSpan.Zero);
         if (isDirectory)
         {
@@ -237,7 +250,13 @@ public sealed class ArchiveBuilder
             return;
         }
 
-        long size = ((FileInfo)info).Length;
+        // A followed link may resolve to a FileSystemInfo of either kind.
+        long size = new FileInfo(info.FullName).Length;
+        if (size == 0)
+        {
+            ThrowIfSpecialFile(info.FullName, depth);
+        }
+
         _items.Add(new Item(new ArchiveEntry
         {
             Name = name,
@@ -246,6 +265,36 @@ public sealed class ArchiveBuilder
             ModifiedTime = modified,
             Mode = ModeOf(full, directory: false),
         }, full, null));
+    }
+
+    // Opening a FIFO waits for a writer, so one must be found without being opened. Managed code has no call that names a
+    // file's type, but the runtime's tar writer records it. Only empty files are asked: every special file reports size 0.
+    private static void ThrowIfSpecialFile(string path, int depth)
+    {
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+
+        // A socket has no tar type: the writer refuses it with an IOException, which is left to the caller.
+        System.Formats.Tar.TarEntryType type;
+        var header = new MemoryStream();
+        using (var writer = new System.Formats.Tar.TarWriter(header, System.Formats.Tar.TarEntryFormat.Ustar, leaveOpen: true))
+        {
+            writer.WriteEntry(path, "probe");
+        }
+
+        header.Position = 0;
+        using (var reader = new System.Formats.Tar.TarReader(header))
+        {
+            type = reader.GetNextEntry()!.EntryType;
+        }
+
+        bool device = type is System.Formats.Tar.TarEntryType.CharacterDevice;
+        if (type is System.Formats.Tar.TarEntryType.Fifo or System.Formats.Tar.TarEntryType.BlockDevice || (device && depth > 0))
+        {
+            throw new ArchiveUnsupportedException("archive", $"adding '{path}', which is a {(device ? "character device" : type == System.Formats.Tar.TarEntryType.Fifo ? "FIFO" : "block device")}");
+        }
     }
 
     private static UnixFileMode ModeOf(string path, bool directory)

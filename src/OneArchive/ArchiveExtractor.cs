@@ -53,7 +53,8 @@ internal sealed class ArchiveExtractor
     private readonly HashSet<string> _safeDirs = new(StringComparer.Ordinal);
 
     // Following links on disk costs a file-system call per component, and links can chain, so the total is bounded: a fixed
-    // amount plus a share for every entry, far more than archives with ordinary links use.
+    // amount plus a share for every entry, far more than archives with ordinary links use. A call costs more the deeper its
+    // path is, so a component far down a tree counts for more than one step (PathRules.DepthSurcharge).
     private const string LinkStepsLimit = "LinkResolutionSteps";
     private const long LinkStepsBase = 1 << 18;
     private const long LinkStepsPerEntry = 16;
@@ -70,6 +71,10 @@ internal sealed class ArchiveExtractor
     // (zip, 7z, cab, ar, ISO, single streams): holding a path per entry would cost memory that grows with the entry count for nothing.
     private readonly Dictionary<string, string>? _files;
     private readonly List<(string Path, UnixFileMode? Mode, DateTimeOffset? Time)> _directories = [];
+
+    // The topmost directories this run made: whatever lies under one of them was made by this run too. Only these get an
+    // entry's mode and time, unless existing files are being overwritten.
+    private readonly HashSet<string> _made = new(StringComparer.Ordinal);
     private int _extracted;
     private int _skipped;
     private long _bytes;
@@ -85,7 +90,7 @@ internal sealed class ArchiveExtractor
         Directory.CreateDirectory(full);
 
         // Work from where the target really is, so that paths reached through links can be compared with it.
-        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, Internal.PathRules.MaxLinkSteps, Internal.PathRules.MaxResolvedLength, null, out _, out _);
+        string? real = Internal.PathRules.FollowLinks(Path.GetPathRoot(full)!, full, long.MaxValue, Internal.PathRules.MaxResolvedLength, null, out _, out _);
         _root = real is not null && Directory.Exists(real) ? Path.TrimEndingDirectorySeparator(real) : full;
 
         // Links that lead out of the target are only followed when both options that ask for it are set.
@@ -99,13 +104,14 @@ internal sealed class ArchiveExtractor
     public async ValueTask<ArchiveExtractResult> RunAsync(ArchiveReader reader, bool async, CancellationToken ct)
     {
         bool linksChecked = false;
+        bool directoriesApplied = false;
         try
         {
             while (true)
             {
                 ArchiveEntry? entry = async
                     ? await reader.GetNextEntryAsync(ct).ConfigureAwait(false)
-                    : reader.GetNextEntry();
+                    : reader.GetNextEntry(ct);
                 if (entry is null)
                 {
                     break;
@@ -128,6 +134,8 @@ internal sealed class ArchiveExtractor
                 ApplyMetadata(path, mode, time, isDirectory: true);
             }
 
+            directoriesApplied = true;
+
             if (overBudget)
             {
                 throw LinkStepsExceeded();
@@ -146,9 +154,33 @@ internal sealed class ArchiveExtractor
             {
                 RemoveStrayLinks();
             }
+
+            // Nor may it leave a directory open to more than its entry allows.
+            if (!directoriesApplied)
+            {
+                ApplyRemainingDirectories();
+            }
         }
 
         return new ArchiveExtractResult(_extracted, _skipped, _bytes, _damaged, _damagedNames);
+    }
+
+    private void ApplyRemainingDirectories()
+    {
+        for (int i = _directories.Count - 1; i >= 0; i--)
+        {
+            var (path, mode, time) = _directories[i];
+            try
+            {
+                ApplyMetadata(path, mode, time, isDirectory: true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     private ArchiveSafetyException Unsafe(ArchiveEntry entry, string rule, string detail) => new(_format, rule, entry.Name, detail);
@@ -279,7 +311,7 @@ internal sealed class ArchiveExtractor
     private bool TryFollow(string start, string path, out string? real, out bool loop)
     {
         long left = Math.Max(0, LinkStepsAllowed - _linkSteps);
-        real = Internal.PathRules.FollowLinks(start, path, (int)Math.Min(left, Internal.PathRules.MaxLinkSteps), _maxResolvedLength, _linkLeadsTo, out int steps, out loop);
+        real = Internal.PathRules.FollowLinks(start, path, left, _maxResolvedLength, _linkLeadsTo, out long steps, out loop);
         _linkSteps += steps;
         return steps <= left;
     }
@@ -360,6 +392,16 @@ internal sealed class ArchiveExtractor
                 continue;
             }
 
+            // Past a link the depth is no longer that of the name, and nothing below is remembered, so depth is paid for.
+            if (!direct)
+            {
+                _linkSteps += Internal.PathRules.DepthSurcharge(current);
+                if (_linkSteps > LinkStepsAllowed)
+                {
+                    throw LinkStepsExceeded();
+                }
+            }
+
             if (IsLink(next))
             {
                 if (!_options.AllowWriteThroughSymlinks)
@@ -388,7 +430,7 @@ internal sealed class ArchiveExtractor
                 throw Unsafe(entry, "existing-file", $"'{key}' is a file, not a directory");
             }
 
-            Directory.CreateDirectory(next);
+            MakeDirectory(next);
             current = next;
             if (direct)
             {
@@ -397,6 +439,36 @@ internal sealed class ArchiveExtractor
         }
 
         return (current, direct);
+    }
+
+    private void MakeDirectory(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            return;
+        }
+
+        bool underOurs = WasMade(Path.GetDirectoryName(path));
+        Directory.CreateDirectory(path);
+        if (!underOurs)
+        {
+            _made.Add(path);
+        }
+    }
+
+    // Whether the directory, or one above it, is one this run made.
+    private bool WasMade(ReadOnlySpan<char> directory)
+    {
+        var made = _made.GetAlternateLookup<ReadOnlySpan<char>>();
+        for (; !directory.IsEmpty && _made.Count > 0; directory = Path.GetDirectoryName(directory))
+        {
+            if (made.Contains(directory))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void Remember(string key)
@@ -423,6 +495,12 @@ internal sealed class ArchiveExtractor
             directory = FollowParentLink(entry, parent, dest, relKey);
             if (File.Exists(directory))
             {
+                if (_options.Existing == ExistingFilePolicy.Skip)
+                {
+                    _skipped++;
+                    return;
+                }
+
                 throw Unsafe(entry, "existing-file", $"'{relKey}' already exists as a link to a file");
             }
 
@@ -433,11 +511,17 @@ internal sealed class ArchiveExtractor
         }
         else if (File.Exists(dest))
         {
+            if (_options.Existing == ExistingFilePolicy.Skip)
+            {
+                _skipped++;
+                return;
+            }
+
             throw Unsafe(entry, "existing-file", $"'{relKey}' already exists as a file");
         }
         else
         {
-            Directory.CreateDirectory(dest);
+            MakeDirectory(dest);
             if (direct)
             {
                 Remember(relKey);
@@ -445,7 +529,9 @@ internal sealed class ArchiveExtractor
         }
 
         // Directory metadata is applied after all content, so it has to be remembered; skip directories that have none to apply.
-        if (directory is not null && WillApplyMetadata(entry.Mode, entry.ModifiedTime))
+        // A directory that was there before keeps its own mode and time unless existing files are to be replaced.
+        if (directory is not null && WillApplyMetadata(entry.Mode, entry.ModifiedTime)
+            && (_options.Existing == ExistingFilePolicy.Overwrite || WasMade(directory)))
         {
             _directories.Add((directory, entry.Mode, entry.ModifiedTime));
         }
@@ -461,6 +547,12 @@ internal sealed class ArchiveExtractor
         {
             if (Directory.Exists(dest))
             {
+                if (_options.Existing == ExistingFilePolicy.Skip)
+                {
+                    _skipped++;
+                    return false;
+                }
+
                 throw Unsafe(entry, "existing-file", $"'{relKey}' already exists as a directory");
             }
 
@@ -495,7 +587,7 @@ internal sealed class ArchiveExtractor
         }
 
         bool sparse = entry is TarEntry { SparseFormat: not TarSparseFormat.None };
-        Stream content = reader.OpenEntryStream();
+        Stream content = reader.OpenEntryStream(ct);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(80 * 1024);
         try
         {
@@ -522,6 +614,10 @@ internal sealed class ArchiveExtractor
                     int n = async
                         ? await content.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)
                         : content.Read(buffer, 0, buffer.Length);
+
+                    // A synchronous read takes no token. Checked before the end as well, so that a file cancelled midway is
+                    // removed like any other.
+                    ct.ThrowIfCancellationRequested();
                     if (n == 0)
                     {
                         break;
@@ -614,7 +710,8 @@ internal sealed class ArchiveExtractor
 
         try
         {
-            File.CreateSymbolicLink(dest, target);
+            // Windows cannot open a link whose stored target is written with '/'.
+            File.CreateSymbolicLink(dest, OperatingSystem.IsWindows() ? target.Replace('/', '\\') : target);
         }
         catch (PlatformNotSupportedException e)
         {
