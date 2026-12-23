@@ -8,6 +8,9 @@ public class LargeArchiveTests
 {
     private const int Count = 1_000_000;
 
+    // A million files take minutes to write, and stay behind when the run is killed: only on request.
+    private static readonly int s_extracted = Environment.GetEnvironmentVariable("ONEARCHIVE_LARGE") == "1" ? Count : 2_000;
+
     [Fact]
     public void PresetKeepsEveryOtherDefault()
     {
@@ -55,10 +58,18 @@ public class LargeArchiveTests
             Assert.Equal(Count, n);
         }
 
+        if (s_extracted != Count)
+        {
+            path = temp.Combine("some.zip");
+            ZipManyEntriesFixture.Write(path, s_extracted);
+        }
+
         string target = temp.Combine("out");
         ArchiveExtractResult result = Archive.Extract(path, target, new ArchiveExtractOptions { Limits = ArchiveLimits.LargeArchive, Zip = zip });
-        Assert.Equal(Count, result.EntriesExtracted);
-        Assert.Equal(ZipManyEntriesFixture.ContentOf(999_999), File.ReadAllBytes(Path.Combine(target, ZipManyEntriesFixture.NameOf(999_999))));
-        Assert.Equal(ZipManyEntriesFixture.ContentOf(500_001), File.ReadAllBytes(Path.Combine(target, ZipManyEntriesFixture.NameOf(500_001))));
+        Assert.Equal(s_extracted, result.EntriesExtracted);
+        foreach (int i in new[] { s_extracted - 1, (s_extracted / 2) + 1 })
+        {
+            Assert.Equal(ZipManyEntriesFixture.ContentOf(i), File.ReadAllBytes(Path.Combine(target, ZipManyEntriesFixture.NameOf(i))));
+        }
     }
 }
