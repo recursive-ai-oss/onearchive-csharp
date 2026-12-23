@@ -582,7 +582,9 @@ public class ArchiveTests
 
         public long Furthest { get; private set; }
 
-        public override bool CanSeek => false;
+        public bool Seekable { get; init; }
+
+        public override bool CanSeek => Seekable;
 
         public override int Read(byte[] buffer, int offset, int count) => Seen(base.Read(buffer, offset, count));
 
@@ -653,6 +655,27 @@ public class ArchiveTests
         }
 
         Assert.ThrowsAny<OperationCanceledException>(() => reader.OpenEntryStream(cancel.Token));
+    }
+
+    // The token given when the entry is opened also stops the decoding that an asynchronous read has to do first.
+    [Fact]
+    public async Task AnAsynchronousReadStopsAtTheOpenTokenWhileTheFolderIsDecoded()
+    {
+        using var t = new TempDir();
+        var big = new byte[4 << 20];
+        new Random(4).NextBytes(big);
+        File.WriteAllBytes(t.Combine("big"), big);
+        Archive.Create(t.Combine("x.7z")).Add(t.Combine("big")).Add(t.Combine("big"), "again").Save();
+
+        using var cancel = new CancellationTokenSource();
+        var source = new Watched(File.ReadAllBytes(t.Combine("x.7z")), cancel) { Seekable = true };
+        using var archive = Archive.Open(source);
+        using ArchiveReader reader = archive.OpenReader();
+        reader.GetNextEntry();
+        reader.GetNextEntry();
+        using Stream content = reader.OpenEntryStream(cancel.Token);
+        source.CancelAfter = 1 << 20;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => _ = await content.ReadAsync(new byte[100], TestContext.Current.CancellationToken));
     }
 
     [Theory]
