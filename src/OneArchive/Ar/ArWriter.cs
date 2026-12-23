@@ -131,6 +131,8 @@ public sealed class ArWriter : ArchiveWriter
             throw new ArgumentException("A file entry with a size needs content.", nameof(entry));
         }
 
+        await EntryContent.RefuseDroppedAsync(entry, content, async, cancellationToken).ConfigureAwait(false);
+
         long mtime = entry.ModifiedTime is { } t ? t.ToUnixTimeSeconds() : 0;
         long mode = 0x8000 | (entry.Mode is { } m ? (long)(int)m & 0xFFF : 0x1A4);
         if (size > MaxSize || mtime < 0 || mtime > 999_999_999_999 || entry.Uid is < 0 or > 999_999 || entry.Gid is < 0 or > 999_999)

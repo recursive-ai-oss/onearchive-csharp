@@ -108,12 +108,18 @@ plus wherever it checks the token itself. After a call cancelled partway the rea
 BlockDevice, Fifo), `Size`, `ModifiedTime`/`AccessTime`/`ChangeTime` (`DateTimeOffset?`, 100 ns), `Mode` (`UnixFileMode?`, 12 bits),
 `Uid`, `Gid`, `UserName`, `GroupName`, `LinkTarget`, `DeviceMajor`, `DeviceMinor`, `Extras`.
 
-**Content a writer cannot store.** Only a regular file has content. Content passed with any other entry is never dropped:
+**Content a writer cannot store.** Only a regular file of a `Size` above 0 has content. Content passed with any other entry is
+never dropped:
 `WriteEntry` throws `ArgumentException` before writing anything, and the writer stays usable. Empty content is accepted, and
 so is, for a symbolic link, content that is the link's target itself (UTF-8, or Latin-1 as some zip files store it); what is
 written is always `LinkTarget`. One exception: data under a directory entry that `ZipReader` returned (APPNOTE 4.3.8 forbids
 it) is left behind without an error, so that such a zip can still be copied. A format that cannot store the kind at all
 raises `ArchiveUnsupportedException` as before.
+
+Several sources report `Size` 0 for a length they do not know: a compressed single file, and a zip entry read forward-only
+whose sizes follow its data. To copy one, read the content first and set `Size` to its length. Raw zip entry copy is not
+affected. `ArchiveBuilder` takes a file from disk that reports a length of 0 (those under `/proc`, for one) as empty; for a
+single compressed file, which would then hold nothing, it raises `ArgumentException` naming the file.
 
 ## Safety defaults
 

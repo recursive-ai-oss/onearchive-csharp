@@ -3,7 +3,7 @@ using RecursiveAI.OneArchive.Zip;
 
 namespace RecursiveAI.OneArchive.Internal;
 
-// What a writer does with content passed beside an entry that has no place to store it.
+// What a writer does with content passed beside an entry that has no room for it.
 internal static class EntryContent
 {
     // Throws ArgumentException when the content would be lost. Call it before anything is written, so the writer stays usable.
@@ -23,7 +23,8 @@ internal static class EntryContent
 
         // A zip can hold data under a directory's name although APPNOTE 4.3.8 forbids it. The zip reader hands that data
         // over, and copying such an archive has always worked, so it is left behind rather than refused.
-        if (what is null || content is not { CanRead: true } || entry is ZipEntry { Kind: ArchiveEntryKind.Directory })
+        bool emptyFile = entry.Kind == ArchiveEntryKind.File && entry.Size == 0;
+        if ((what is null && !emptyFile) || content is not { CanRead: true } || entry is ZipEntry { Kind: ArchiveEntryKind.Directory })
         {
             return;
         }
@@ -47,7 +48,12 @@ internal static class EntryContent
 
         if (got > 0 && (got > limit || PathRules.DecodeName(data.AsSpan(0, got)) != target))
         {
-            throw new ArgumentException($"'{entry.Name}' is {what}.", nameof(content));
+            // Some readers report 0 for a length they do not know (a compressed single file, a zip read forward-only).
+            throw new ArgumentException(
+                what is null
+                    ? $"The content of '{entry.Name}' is longer than the entry's size of 0; set Size to the content's length, reading the content first if its source does not state it."
+                    : $"'{entry.Name}' is {what}.",
+                nameof(content));
         }
     }
 }

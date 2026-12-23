@@ -836,4 +836,104 @@ public class ArchiveTests
         using Stream content = r.OpenEntryStream();
         tar.WriteEntry(directory, content);
     }
+
+    [Theory]
+    [InlineData(ArchiveFormat.Zip)]
+    [InlineData(ArchiveFormat.Tar)]
+    [InlineData(ArchiveFormat.Cpio)]
+    [InlineData(ArchiveFormat.Iso)]
+    [InlineData(ArchiveFormat.Ar)]
+    public void WritersRefuseContentForAFileOfSizeZero(ArchiveFormat format)
+    {
+        var entry = new ArchiveEntry { Name = "e" };
+
+        byte[] Write(bool offerContent)
+        {
+            var output = new MemoryStream();
+            using (ArchiveWriter w = NewWriter(format, output))
+            {
+                if (offerContent)
+                {
+                    ArgumentException refused = Assert.Throws<ArgumentException>(() => w.WriteEntry(entry, "lost"u8.ToArray()));
+                    Assert.Contains("set Size", refused.Message, StringComparison.Ordinal);
+                }
+
+                w.WriteEntry(entry, offerContent ? new MemoryStream() : null);
+            }
+
+            return output.ToArray();
+        }
+
+        Assert.Equal(Write(false), Write(true));
+    }
+
+    [Theory]
+    [InlineData(ArchiveFormat.Zip)]
+    [InlineData(ArchiveFormat.Tar)]
+    [InlineData(ArchiveFormat.Cpio)]
+    [InlineData(ArchiveFormat.Iso)]
+    [InlineData(ArchiveFormat.Ar)]
+    public void CopyingAZipReadForwardOnlyDoesNotEmptyItsFiles(ArchiveFormat format)
+    {
+        var zip = new MemoryStream();
+        using (var w = new Zip.ZipWriter(zip, new Zip.ZipWriterOptions { DataDescriptors = Zip.ZipDataDescriptorMode.Always }, leaveOpen: true))
+        {
+            w.WriteEntry(new ArchiveEntry { Name = "f", Size = 4 }, "data"u8.ToArray());
+        }
+
+        using var r = new Zip.ZipReader(new ForwardOnly(zip.ToArray()));
+        ArchiveEntry entry = r.GetNextEntry()!;
+        Assert.Equal(0, entry.Size); // the size only follows the data
+        using Stream content = r.OpenEntryStream();
+        using ArchiveWriter copy = NewWriter(format, new MemoryStream());
+        Assert.Throws<ArgumentException>(() => copy.WriteEntry(entry, content));
+    }
+
+    // Files under /proc report a length of 0 whatever they hold.
+    [Theory]
+    [InlineData("a.zip")]
+    [InlineData("a.tar")]
+    [InlineData("a.cpio")]
+    [InlineData("a.iso")]
+    [InlineData("a.a")]
+    [InlineData("a.7z")]
+    [InlineData("a.cfb")]
+    [InlineData("a.tar.gz")]
+    public void CreatingFromAFileThatReportsNoLengthStoresAnEmptyEntry(string archive)
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Needs /proc.");
+        using var dir = new TempDir();
+        string path = Path.Combine(dir.Root, archive);
+        Archive.Create(path).Add("/proc/version", "version").Save(TestContext.Current.CancellationToken);
+
+        using Archive opened = Archive.Open(path);
+        using ArchiveReader r = opened.OpenReader();
+        ArchiveEntry entry = r.GetNextEntry()!;
+        Assert.Equal(("version", 0L), (entry.Name, entry.Size));
+    }
+
+    [Fact]
+    public void CreatingASingleCompressedFileFromAFileThatReportsNoLengthNamesIt()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Needs /proc.");
+        using var dir = new TempDir();
+        ArchiveBuilder builder = Archive.Create(Path.Combine(dir.Root, "version.gz")).Add("/proc/version");
+
+        ArgumentException refused = Assert.Throws<ArgumentException>(() => builder.Save(TestContext.Current.CancellationToken));
+        Assert.Contains("/proc/version", refused.Message, StringComparison.Ordinal);
+    }
+
+    private static ArchiveWriter NewWriter(ArchiveFormat format, Stream output) => format switch
+    {
+        ArchiveFormat.Zip => new Zip.ZipWriter(output, leaveOpen: true),
+        ArchiveFormat.Tar => new Tar.TarWriter(output, leaveOpen: true),
+        ArchiveFormat.Cpio => new Cpio.CpioWriter(output, leaveOpen: true),
+        ArchiveFormat.Ar => new Ar.ArWriter(output, leaveOpen: true),
+        _ => new Iso.IsoWriter(output, leaveOpen: true),
+    };
+
+    private sealed class ForwardOnly(byte[] data) : MemoryStream(data, false)
+    {
+        public override bool CanSeek => false;
+    }
 }
