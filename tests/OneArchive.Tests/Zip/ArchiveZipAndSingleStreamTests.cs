@@ -320,10 +320,11 @@ public class ArchiveZipAndSingleStreamTests
         var zip = new MemoryStream();
         using (var w = new ZipWriter(zip, leaveOpen: true))
         {
-            // Large enough that detecting the format does not already reach the trailer.
-            byte[] content = new byte[300_000];
-            new Random(1).NextBytes(content);
-            w.WriteEntry(new ArchiveEntry { Name = "f.txt", Size = content.Length }, content);
+            // A central directory longer than the reader's buffer, so that listing the entries does not reach the trailer by itself.
+            for (int i = 0; i < 3000; i++)
+            {
+                w.WriteEntry(new ArchiveEntry { Name = $"f{i}.txt", Size = 0 }, Array.Empty<byte>());
+            }
         }
 
         var gz = new MemoryStream();
@@ -340,7 +341,11 @@ public class ArchiveZipAndSingleStreamTests
             Assert.Equal(ArchiveFormat.Zip, archive.Format);
             ArchiveReader reader = archive.OpenReader();
             async Task<ArchiveEntry?> Next() => async ? await reader.GetNextEntryAsync() : reader.GetNextEntry();
-            Assert.Equal("f.txt", (await Next())!.Name);
+            for (int i = 0; i < 3000; i++)
+            {
+                Assert.Equal($"f{i}.txt", (await Next())!.Name);
+            }
+
             if (data == good)
             {
                 Assert.Null(await Next());
