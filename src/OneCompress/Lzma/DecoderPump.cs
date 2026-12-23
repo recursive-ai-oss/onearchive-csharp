@@ -90,7 +90,7 @@ internal sealed class DecoderPump<T> : IDisposable
 
     private void Refill(byte[] input, int n)
     {
-        _offset += _end - _start;
+        _offset += _end; // every byte of the last read was taken before this one
         _start = 0;
         _end = n;
         if (n == 0)

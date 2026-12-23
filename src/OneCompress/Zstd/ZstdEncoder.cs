@@ -306,9 +306,9 @@ public sealed partial class ZstdEncoder
     // ---- Streaming ----
 
     /// <summary>
-    /// Compresses a piece of the input. Once a frame is complete and written, the next call that has input or has
-    /// <paramref name="isFinalBlock"/> set starts a new frame; an empty final call therefore writes an empty frame,
-    /// unless <see cref="ZstdCompressionOptions.ContentSize"/> is above 0, when it does nothing.
+    /// Compresses a piece of the input. Once a frame is complete and written, the next call with input starts a new frame.
+    /// A call with no input, final or not, returns <see cref="OperationStatus.Done"/> and writes nothing, so finishing twice
+    /// is harmless. To write an empty frame after another one, call <see cref="Reset"/> and then make an empty final call.
     /// </summary>
     /// <param name="source">The next input bytes.</param>
     /// <param name="destination">Receives compressed bytes.</param>
@@ -327,9 +327,8 @@ public sealed partial class ZstdEncoder
         written = 0;
         if (_finished && _pendingStart == _pendingEnd)
         {
-            // The frame before is complete and written. Input starts the next one, and so does ending a frame with no input:
-            // that one is empty. Not with a declared content size above 0, which an empty frame cannot meet: the call stays without effect.
-            if (source.IsEmpty && (!isFinalBlock || _options.ContentSize > 0))
+            // The frame before is complete and written. Only input starts the next one.
+            if (source.IsEmpty)
             {
                 return OperationStatus.Done;
             }

@@ -29,6 +29,11 @@ public sealed partial class ZstdEncoder
     private int _mtJobSize;
     private ZstdCompressionParameters _mtParameters;
 
+    // For tests: called before thread t is started, and as job k begins. What they throw stands for a failure at that point.
+    internal Action<int>? ThreadStarting { get; set; }
+
+    internal Action<int>? JobStarting { get; set; }
+
     private void ValidateParallelOptions()
     {
         ZstdCompressionOptions o = _options;
@@ -145,7 +150,7 @@ public sealed partial class ZstdEncoder
     private void RunJobs(SharedSource data, int start, int end, bool startsFrame, bool endsFrame, int jobSize, in ZstdCompressionParameters parameters, OutputSink sink)
     {
         int count = (int)(((long)(end - start) + jobSize - 1) / jobSize);
-        var run = new JobRun(data, start, end, jobSize, count, startsFrame, endsFrame, ResolveOverlap(parameters), ResolveHistory(parameters), parameters, _options.Dictionary, _ldm, sink);
+        var run = new JobRun(data, start, end, jobSize, count, startsFrame, endsFrame, ResolveOverlap(parameters), ResolveHistory(parameters), parameters, _options.Dictionary, _ldm, sink) { Starting = JobStarting };
         int threads = Math.Min(ResolveWorkers(), count);
         while (_jobWorkers.Count < threads)
         {
@@ -159,19 +164,59 @@ public sealed partial class ZstdEncoder
         else
         {
             var tasks = new Task[threads - 1];
-            for (int t = 1; t < threads; t++)
+            int started = 0;
+            try
             {
-                ZstdJobCompressor worker = _jobWorkers[t];
-                tasks[t - 1] = Task.Factory.StartNew(() => run.Work(worker), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            }
+                for (int t = 1; t < threads; t++)
+                {
+                    ZstdJobCompressor worker = _jobWorkers[t];
+                    ThreadStarting?.Invoke(t);
+                    tasks[started] = Task.Factory.StartNew(() => run.Work(worker), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    started++;
+                }
 
-            run.Work(_jobWorkers[0]);
-            Task.WaitAll(tasks);
+                run.Work(_jobWorkers[0]);
+            }
+            catch (Exception e)
+            {
+                // A thread that could not be started: the ones running take no more jobs.
+                run.Fail(e);
+            }
+            finally
+            {
+                // The threads read and write memory the caller pins only until this method is left, however it is left.
+                WaitForEnd(tasks.AsSpan(0, started), run);
+            }
         }
 
         if (run.Error is { } error)
         {
             ExceptionDispatchInfo.Capture(error).Throw();
+        }
+    }
+
+    private static void WaitForEnd(ReadOnlySpan<Task> tasks, JobRun run)
+    {
+        Exception? thrown = null;
+        foreach (Task task in tasks)
+        {
+            // A wait can be broken off (Thread.Interrupt), which does not end the task: wait again.
+            while (!task.IsCompleted)
+            {
+                try
+                {
+                    task.Wait();
+                }
+                catch (Exception e)
+                {
+                    thrown ??= e is AggregateException { InnerException: { } inner } ? inner : e;
+                }
+            }
+        }
+
+        if (thrown is not null)
+        {
+            run.Fail(thrown);
         }
     }
 
@@ -261,7 +306,20 @@ public sealed partial class ZstdEncoder
             _doneLength = new int[count];
         }
 
+        public Action<int>? Starting { get; init; }
+
         public Exception? Error { get; private set; }
+
+        // Keeps the first error, and releases the threads waiting for their turn.
+        public void Fail(Exception e)
+        {
+            lock (_gate)
+            {
+                Error ??= e;
+                _failed = true;
+                Monitor.PulseAll(_gate);
+            }
+        }
 
         // Jobs are taken in order, so the job before k has always been taken by a running thread when k waits for its turn at the
         // long-distance matcher, which sees the data in order whichever thread compresses it.
@@ -270,13 +328,14 @@ public sealed partial class ZstdEncoder
             while (true)
             {
                 int k = Interlocked.Increment(ref _next) - 1;
-                if (k >= _count)
+                if (k >= _count || Volatile.Read(ref _failed))
                 {
                     return;
                 }
 
                 try
                 {
+                    Starting?.Invoke(k);
                     int jobStart = _start + (k * _jobSize);
                     int jobEnd = Math.Min(jobStart + _jobSize, _end);
                     int historyStart = jobStart - Math.Min(jobStart, _history);
@@ -332,13 +391,7 @@ public sealed partial class ZstdEncoder
                 }
                 catch (Exception e)
                 {
-                    lock (_gate)
-                    {
-                        Error ??= e;
-                        _failed = true;
-                        Monitor.PulseAll(_gate);
-                    }
-
+                    Fail(e);
                     return;
                 }
             }

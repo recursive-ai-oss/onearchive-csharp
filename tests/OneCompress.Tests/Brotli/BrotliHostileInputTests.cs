@@ -131,22 +131,45 @@ public class BrotliHostileInputTests
     }
 
     [Fact]
-    public void BytesOfferedAfterTheEndAreRefusedByTheDecoder()
+    public void AfterTheEndTheDecoderReportsDoneAndLeavesTheRestHoweverTheInputIsSplit()
     {
-        byte[] stream = BR.Compress("hello"u8);
-        byte[] junk = [.. stream, 1, 2, 3];
+        byte[] stream = BR.Compress("hello, hello, hello, and hello again"u8);
+        byte[] file = [.. stream, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         byte[] output = new byte[64];
+        foreach (bool allow in new[] { false, true })
+        {
+            var options = new BrotliDecompressionOptions { AllowTrailingData = allow };
+            for (int split = 0; split <= file.Length; split++)
+            {
+                var decoder = new BrotliDecoder(options);
+                int consumed = 0;
+                var status = decoder.Decompress(file.AsSpan(0, split), output, out int taken, out _);
+                consumed += taken;
+                if (status != System.Buffers.OperationStatus.Done)
+                {
+                    status = decoder.Decompress(file.AsSpan(consumed), output, out taken, out _);
+                    consumed += taken;
+                }
 
-        var decoder = new BrotliDecoder();
-        Assert.Equal(System.Buffers.OperationStatus.Done, decoder.Decompress(junk, output, out int consumed, out _));
-        Assert.Equal(stream.Length, consumed);
-        Assert.Equal(System.Buffers.OperationStatus.Done, decoder.Decompress([], output, out _, out _));
-        var error = Assert.Throws<CompressionFormatException>(() => decoder.Decompress(junk.AsSpan(consumed), output, out _, out _));
-        Assert.Equal(stream.Length, error.Offset);
+                for (int call = 0; call < 2; call++)
+                {
+                    Assert.Equal(System.Buffers.OperationStatus.Done, status);
+                    Assert.Equal(stream.Length, consumed);
+                    status = decoder.Decompress(file.AsSpan(consumed), output, out taken, out int written);
+                    Assert.Equal((0, 0), (taken, written));
+                }
+            }
 
-        var lenient = new BrotliDecoder(new BrotliDecompressionOptions { AllowTrailingData = true });
-        lenient.Decompress(junk, output, out consumed, out _);
-        Assert.Equal(System.Buffers.OperationStatus.Done, lenient.Decompress(junk.AsSpan(consumed), output, out int taken, out _));
-        Assert.Equal(0, taken);
+            // One byte at a time.
+            var single = new BrotliDecoder(options);
+            int used = 0;
+            while (single.Decompress(file.AsSpan(used, 1), output, out int one, out _) != System.Buffers.OperationStatus.Done)
+            {
+                used += one;
+            }
+
+            Assert.Equal(System.Buffers.OperationStatus.Done, single.Decompress(file.AsSpan(stream.Length), output, out int extra, out _));
+            Assert.Equal(0, extra);
+        }
     }
 }
