@@ -14,6 +14,9 @@ internal sealed class OutputQueue : IBufferWriter<byte>
 
     public int Count => _tail - _head;
 
+    // What has been written and not yet drained.
+    public ReadOnlySpan<byte> Pending => _data.AsSpan(_head, Count);
+
     public void Clear()
     {
         _head = 0;

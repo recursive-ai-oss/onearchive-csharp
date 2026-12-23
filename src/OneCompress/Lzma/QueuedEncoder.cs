@@ -18,6 +18,14 @@ internal interface IQueuedEncoder
 
     // Writes the trailer once Pump(true) has nothing left, and marks the encoder done.
     void Finish();
+
+    // True once a job on another thread has failed; the stream cannot be completed.
+    bool IsFaulted => false;
+
+    // Stops jobs running on other threads and waits for them; later input is dropped. Nothing to do without such jobs.
+    void Abandon()
+    {
+    }
 }
 
 /// <summary>The span-based streaming loop shared by the LZMA family encoders: drains the queue into the caller's span and reports the status.</summary>

@@ -87,6 +87,15 @@ internal static class LzmaEncoderEntries
         }), "binary-1m", "text-64k");
         Matrix.Add("xz-enc", "blocks-64k", (input, ctx) => Xz.Compress(input, new XzCompressionOptions { BlockSize = 65_536, Lzma = new LzmaOptions { Preset = 4 } }), Medium);
         Matrix.Add("xz-enc", "blocks-300k-stored", (input, ctx) => Xz.Compress(input, new XzCompressionOptions { BlockSize = 300_000, Lzma = new LzmaOptions { Preset = 1 } }), "random-1m");
+        // Jobs on as many threads as the column has: the bytes must be those of one thread.
+        Matrix.Add("xz-enc", "threads-blocks-64k", (input, ctx) => Xz.Compress(input, new XzCompressionOptions { BlockSize = 65_536, Workers = ctx.Threads, Lzma = new LzmaOptions { Preset = 4 } }), Medium);
+        Matrix.Add("xz-enc", "threads-filtered-blocks-100k", (input, ctx) => Xz.Compress(input, new XzCompressionOptions { Filters = [XzFilter.Delta(2)], Check = XzCheck.Sha256, BlockSize = 100_000, Workers = ctx.Threads, Lzma = new LzmaOptions { Preset = 1 } }), Medium);
+        foreach (int preset in new[] { 1, 6 })
+        {
+            int p = preset;
+            Matrix.Add("lzma2-enc", $"threads-jobs-100k-preset{p}", (input, ctx) => Lzma2.Compress(input, out _, new LzmaOptions { Preset = p, JobSize = 100_000, Workers = ctx.Threads }), Medium);
+        }
+
         Matrix.Add("lzip-enc", "members-100k", (input, ctx) => Lzip.Compress(input, new LzipOptions { Level = 3, MemberSize = 100_000 }), Medium);
         Matrix.Add("lzip-enc", "dict-100k-match-12", (input, ctx) => Lzip.Compress(input, new LzipOptions { Level = 5, DictionarySize = 100_000, MatchLength = 12 }), Medium);
     }

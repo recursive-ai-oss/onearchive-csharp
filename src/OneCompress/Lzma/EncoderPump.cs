@@ -69,7 +69,8 @@ internal sealed class EncoderPump<T> : IDisposable
 
     public void Finish()
     {
-        if (_finished || _output is null)
+        // After a failed job there is nothing to finish: the caller already has the exception, and the stream stays incomplete.
+        if (_finished || _output is null || _encoder.IsFaulted)
         {
             return;
         }
@@ -89,7 +90,7 @@ internal sealed class EncoderPump<T> : IDisposable
 
     public async ValueTask FinishAsync(CancellationToken cancellationToken)
     {
-        if (_finished || _output is null)
+        if (_finished || _output is null || _encoder.IsFaulted)
         {
             return;
         }
@@ -147,6 +148,7 @@ internal sealed class EncoderPump<T> : IDisposable
 
     private void Release()
     {
+        _encoder.Abandon();
         ArrayPool<byte>.Shared.Return(_output!);
         _output = null;
         if (!_leaveOpen)
@@ -157,6 +159,7 @@ internal sealed class EncoderPump<T> : IDisposable
 
     private async ValueTask ReleaseAsync()
     {
+        _encoder.Abandon();
         ArrayPool<byte>.Shared.Return(_output!);
         _output = null;
         if (!_leaveOpen)

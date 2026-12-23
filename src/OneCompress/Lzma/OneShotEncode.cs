@@ -26,6 +26,7 @@ internal static class OneShotEncode
         }
         finally
         {
+            encoder.Abandon();
             ArrayPool<byte>.Shared.Return(scratch);
         }
     }
@@ -39,6 +40,7 @@ internal static class OneShotEncode
             return true;
         }
 
+        encoder.Abandon();
         written = 0;
         return false;
     }

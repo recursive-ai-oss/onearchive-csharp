@@ -15,8 +15,15 @@ namespace RecursiveAI.OneCompress.Lzma;
 /// </remarks>
 public sealed class Lzma2Encoder : IQueuedEncoder
 {
-    private readonly Lzma2Chunker _chunker;
     private readonly OutputQueue _queue = new();
+    private readonly LzmaEncoderSettings _settings;
+    private readonly long _inputLength;
+    private readonly int _jobSize;
+    private readonly ParallelJobs<Lzma2JobWorker>? _jobs;
+    private Lzma2Chunker? _chunker;
+    private int _jobFill;
+    private bool _jobEnded;
+    private bool _abandoned;
     private bool _finished;
 
     OutputQueue IQueuedEncoder.Queue => _queue;
@@ -24,19 +31,73 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     bool IQueuedEncoder.IsDone => _finished;
 
     /// <summary>Creates an encoder.</summary>
-    /// <param name="options">The options; <see langword="null"/> for the defaults. <c>Lc + Lp</c> must be at most 4.</param>
+    /// <param name="options">The options; <see langword="null"/> for the defaults. <c>Lc + Lp</c> must be at most 4.
+    /// With <see cref="LzmaOptions.JobSize"/> set, the input is cut into jobs that <see cref="LzmaOptions.Workers"/> threads
+    /// compress; the output is the same for every number of threads and every way of splitting the input into calls.</param>
     /// <param name="inputLength">The total input length when known, or -1. It only sizes memory.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option is out of range.</exception>
+    /// <exception cref="ArgumentException"><see cref="LzmaOptions.Workers"/> was set without <see cref="LzmaOptions.JobSize"/>.</exception>
     public Lzma2Encoder(LzmaOptions? options = null, long inputLength = -1)
     {
-        _chunker = new Lzma2Chunker((options ?? LzmaOptions.Default).Resolve(), inputLength);
+        options ??= LzmaOptions.Default;
+        _settings = options.Resolve();
+        _inputLength = inputLength;
+        _jobSize = LzmaJobs.ResolveSize(options.JobSize, options.Workers, _settings.DictionarySize, nameof(LzmaOptions.JobSize), nameof(LzmaOptions.Workers));
+        DictionaryProperty = Lzma2Chunker.GetDictionaryProperty(_settings.DictionarySize);
+        int threads = _jobSize == 0 ? 1 : LzmaJobs.Threads(options.Workers);
+        if (threads > 1)
+        {
+            if (_settings.Lc + _settings.Lp > 4)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "LZMA2 requires lc + lp to be at most 4.");
+            }
+
+            _jobs = new ParallelJobs<Lzma2JobWorker>(
+                _jobSize, threads, length => new Lzma2JobWorker(NewChunker(length)), w => _queue.Write(w.Output.Pending), options.JobStarting);
+        }
+        else
+        {
+            _chunker = NewChunker(_jobSize);
+        }
     }
 
     /// <summary>Gets the dictionary size byte for the container.</summary>
-    public byte DictionaryProperty => _chunker.DictionaryProperty;
+    public byte DictionaryProperty { get; }
 
     /// <summary>Gets the chunker, for callers that compose the raw parts themselves.</summary>
-    public Lzma2Chunker Chunker => _chunker;
+    /// <exception cref="InvalidOperationException">The encoder compresses jobs on several threads, so it has no single chunker.</exception>
+    public Lzma2Chunker Chunker => _chunker ?? throw new InvalidOperationException("The encoder compresses jobs on several threads and has no single chunker.");
+
+    internal ParallelJobs<Lzma2JobWorker>? Jobs => _jobs;
+
+    internal int QueuedBytes => _queue.Count;
+
+    bool IQueuedEncoder.IsFaulted => _jobs?.IsFaulted ?? false;
+
+    // A chunker for one stream, or for jobs of up to jobLength bytes. A job's dictionary never reaches past the job.
+    private Lzma2Chunker NewChunker(int jobLength)
+    {
+        long hint = _inputLength;
+        if (_jobSize > 0)
+        {
+            hint = hint < 0 ? jobLength : Math.Min(hint, _jobSize);
+        }
+
+        return new Lzma2Chunker(_settings, hint, _jobSize);
+    }
+
+    // Stops jobs on other threads and drops what has not been written; later input is ignored.
+    internal void Abandon()
+    {
+        if (_jobs is not null)
+        {
+            _abandoned = true;
+            _jobs.Abandon();
+            _queue.Clear();
+        }
+    }
+
+    void IQueuedEncoder.Abandon() => Abandon();
 
     /// <summary>Gets a value indicating whether the final block was given and all output (including the end byte) has been produced.</summary>
     public bool IsFinished => _finished;
@@ -58,8 +119,14 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     /// <returns><see cref="OperationStatus.Done"/> when all output was written; <see cref="OperationStatus.DestinationTooSmall"/> when more is waiting (call again).</returns>
     public OperationStatus Flush(Span<byte> destination, out int written)
     {
+        // With jobs, a flush ends the current job, and the next one starts with an empty dictionary.
+        if (_jobSize > 0)
+        {
+            return EncodeLoop.Flush(this, destination, out written);
+        }
+
         // More input may follow, so the match finder must not record positions whose comparisons the end of the data cut short.
-        _chunker.InputContinues = true;
+        _chunker!.InputContinues = true;
         try
         {
             return EncodeLoop.Flush(this, destination, out written);
@@ -73,18 +140,92 @@ public sealed class Lzma2Encoder : IQueuedEncoder
     /// <summary>Starts a new stream, keeping the allocated window and tables.</summary>
     public void Reset()
     {
-        _chunker.Reset();
+        _jobs?.Reset();
+        _chunker?.Reset();
+        _jobFill = 0;
+        _jobEnded = false;
+        _abandoned = false;
         _queue.Clear();
         _finished = false;
     }
 
-    int IQueuedEncoder.Accept(ReadOnlySpan<byte> source) => _chunker.Append(source);
+    int IQueuedEncoder.Accept(ReadOnlySpan<byte> source)
+    {
+        if (_abandoned)
+        {
+            return source.Length;
+        }
 
-    bool IQueuedEncoder.Pump(bool drain) => _chunker.WriteChunks(_queue, drain, maxChunks: 8) > 0;
+        if (_jobs is not null)
+        {
+            return _jobs.Append(source);
+        }
+
+        if (_jobSize == 0)
+        {
+            return _chunker!.Append(source);
+        }
+
+        int room = Math.Min(source.Length, _jobSize - _jobFill);
+        if (room == 0)
+        {
+            return 0;
+        }
+
+        if (_jobEnded)
+        {
+            _chunker!.Reset();
+            _jobEnded = false;
+        }
+
+        int taken = _chunker!.Append(source[..room]);
+        _jobFill += taken;
+        return taken;
+    }
+
+    bool IQueuedEncoder.Pump(bool drain)
+    {
+        if (_abandoned)
+        {
+            return false;
+        }
+
+        if (_jobs is not null)
+        {
+            return _jobs.Pump(drain);
+        }
+
+        if (_jobSize > 0 && _jobFill > 0 && (drain || _jobFill == _jobSize))
+        {
+            // The end of a job: the same calls a job on a thread of its own makes, so the bytes are the same.
+            _chunker!.WriteChunks(_queue, true);
+            _jobFill = 0;
+            _jobEnded = true;
+            return true;
+        }
+
+        if (_jobEnded)
+        {
+            return false;
+        }
+
+        return _chunker!.WriteChunks(_queue, drain, maxChunks: 8) > 0;
+    }
 
     void IQueuedEncoder.Finish()
     {
-        _chunker.WriteEnd(_queue);
+        if (!_abandoned)
+        {
+            if (_chunker is { } chunker)
+            {
+                chunker.WriteEnd(_queue);
+            }
+            else
+            {
+                _queue.WriteByte(0); // the LZMA2 end of stream
+            }
+        }
+
         _finished = true;
     }
 }
@@ -119,6 +260,11 @@ public sealed class LzmaEncoder : IQueuedEncoder
     public LzmaEncoder(LzmaOptions? options = null, long inputLength = -1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(inputLength, -1);
+        if (options is { HasJobSettings: true })
+        {
+            throw new ArgumentException("The .lzma format is one range-coded stream and cannot be cut into jobs; leave JobSize 0 and Workers 1, or use LZMA2 or xz.", nameof(options));
+        }
+
         LzmaEncoderSettings settings = (options ?? LzmaOptions.Default).Resolve();
         _core = new LzmaEncoderCore(settings, inputLength);
         _declaredLength = inputLength;

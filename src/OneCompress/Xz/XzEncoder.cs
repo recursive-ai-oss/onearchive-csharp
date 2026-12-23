@@ -17,14 +17,16 @@ namespace RecursiveAI.OneCompress.Xz;
 /// streams. Output depends only on the input and the options, including <see cref="XzCompressionOptions.BlockSize"/>, never on how the
 /// input was split into calls. An instance is not thread-safe.</para>
 /// </remarks>
-public sealed class XzEncoder : IQueuedEncoder
+public sealed class XzEncoder : IQueuedEncoder, IJobWorker
 {
     private const int StageSize = 1 << 16;
     private const int FilterIdLzma2 = 0x21;
 
     private readonly OutputQueue _queue = new();
     private readonly CountingWriter _counter;
-    private readonly Lzma2Chunker _chunker;
+    private readonly Lzma2Chunker _chunker = null!; // not used when blocks are compressed on other threads
+    private readonly ParallelJobs<XzEncoder>? _jobs;
+    private bool _abandoned;
     private readonly XzCheck _check;
     private readonly long _blockSize;
     private readonly XzFilter[] _filters;
@@ -46,15 +48,27 @@ public sealed class XzEncoder : IQueuedEncoder
     private int _blockHeaderSize;
 
     /// <summary>Creates an encoder.</summary>
-    /// <param name="options">The options; <see langword="null"/> for the defaults.</param>
+    /// <param name="options">The options; <see langword="null"/> for the defaults. With <see cref="XzCompressionOptions.BlockSize"/>
+    /// and <see cref="XzCompressionOptions.Workers"/> set, blocks are compressed on several threads; the output is the same as with one.</param>
     /// <param name="inputLength">The total input length when known, or -1. It only sizes memory; a wrong value can make matches shorter than announced dictionary allows, but the stream stays valid.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option is out of range.</exception>
-    /// <exception cref="ArgumentException">There are too many filters.</exception>
+    /// <exception cref="ArgumentException">There are too many filters, <see cref="XzCompressionOptions.Workers"/> was set without a
+    /// block size, or the LZMA options set a job size or thread count of their own.</exception>
     public XzEncoder(XzCompressionOptions? options = null, long inputLength = -1)
     {
         options ??= XzCompressionOptions.Default;
         ArgumentOutOfRangeException.ThrowIfLessThan(inputLength, -1);
-        ArgumentOutOfRangeException.ThrowIfNegative(options.BlockSize);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.BlockSize, XzCompressionOptions.AutoBlockSize);
+        LzmaJobs.CheckWorkers(options.Workers, options.BlockSize, nameof(XzCompressionOptions.BlockSize), nameof(XzCompressionOptions.Workers));
+        if (options.Workers != 1)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(options.BlockSize, LzmaJobs.MaxJobSize, nameof(XzCompressionOptions.BlockSize));
+        }
+
+        if (options.Lzma.HasJobSettings)
+        {
+            throw new ArgumentException("An xz stream is cut into blocks: set XzCompressionOptions.BlockSize and Workers, not LzmaOptions.JobSize and Workers.", nameof(options));
+        }
         if (options.Check is not (XzCheck.None or XzCheck.Crc32 or XzCheck.Crc64 or XzCheck.Sha256))
         {
             throw new ArgumentOutOfRangeException(nameof(options), "The check must be None, Crc32, Crc64 or Sha256.");
@@ -67,14 +81,30 @@ public sealed class XzEncoder : IQueuedEncoder
         }
 
         _check = options.Check;
-        _blockSize = options.BlockSize;
+        LzmaEncoderSettings settings = options.Lzma.Resolve();
+        _blockSize = options.BlockSize == XzCompressionOptions.AutoBlockSize ? LzmaJobs.AutoSize(settings.DictionarySize) : options.BlockSize;
+        int threads = _blockSize > 0 ? LzmaJobs.Threads(options.Workers) : 1;
+        if (threads > 1)
+        {
+            // The block encoders are made as blocks arrive; this one writes the stream header, the index and the footer.
+            var one = new XzCompressionOptions { Lzma = options.Lzma, Check = _check, BlockSize = _blockSize, Filters = _filters };
+            _jobs = new ParallelJobs<XzEncoder>(
+                (int)_blockSize, threads, length => new XzEncoder(one, inputLength < 0 ? length : inputLength), Collect, options.JobStarting);
+            _counter = new CountingWriter(_queue);
+            _stages = [];
+            _stageBuffers = [];
+            _stageFill = [];
+            _pending = [];
+            return;
+        }
+
         long hint = inputLength;
         if (_blockSize > 0)
         {
             hint = hint < 0 ? _blockSize : Math.Min(hint, _blockSize);
         }
 
-        _chunker = new Lzma2Chunker(options.Lzma.Resolve(), hint, _blockSize);
+        _chunker = new Lzma2Chunker(settings, hint, _blockSize);
         _counter = new CountingWriter(_queue);
         _stages = new XzFilter.IFilterStage[_filters.Length];
         _stageBuffers = new byte[_filters.Length][];
@@ -113,7 +143,9 @@ public sealed class XzEncoder : IQueuedEncoder
     /// <summary>Starts a new stream, keeping the allocated window and tables.</summary>
     public void Reset()
     {
-        _chunker.Reset();
+        _jobs?.Reset();
+        _abandoned = false;
+        _chunker?.Reset();
         _queue.Clear();
         _records.Clear();
         _pendingCount = 0;
@@ -126,9 +158,80 @@ public sealed class XzEncoder : IQueuedEncoder
         ResetFilters();
     }
 
+    internal ParallelJobs<XzEncoder>? Jobs => _jobs;
+
+    internal int QueuedBytes => _queue.Count;
+
+    bool IQueuedEncoder.IsFaulted => _jobs?.IsFaulted ?? false;
+
+    void IQueuedEncoder.Abandon()
+    {
+        if (_jobs is not null)
+        {
+            _abandoned = true;
+            _jobs.Abandon();
+            _queue.Clear();
+        }
+    }
+
+    // One whole block on this encoder, left in the queue with its index record: what a job on another thread does.
+    void IJobWorker.Run(ReadOnlySpan<byte> input, JobStop stop)
+    {
+        _queue.Clear();
+        _records.Clear();
+        _headerWritten = true;
+        _inBlock = false;
+        _pendingCount = 0;
+        _pendingOffset = 0;
+        while (!input.IsEmpty)
+        {
+            int taken = Accept(input);
+            input = input[taken..];
+            if (input.IsEmpty)
+            {
+                break;
+            }
+
+            if (stop.Requested)
+            {
+                return;
+            }
+
+            if (!Pump(false) && taken == 0)
+            {
+                throw new InvalidOperationException("The encoder window is full but nothing can be encoded.");
+            }
+        }
+
+        while (!stop.Requested && _chunker.WriteChunks(_counter, false, maxChunks: 1) > 0)
+        {
+        }
+
+        if (!stop.Requested)
+        {
+            CloseBlock();
+        }
+    }
+
+    private void Collect(XzEncoder block)
+    {
+        _queue.Write(block._queue.Pending);
+        _records.Add(block._records[0]);
+    }
+
     int IQueuedEncoder.Accept(ReadOnlySpan<byte> source)
     {
+        if (_abandoned)
+        {
+            return source.Length;
+        }
+
         EnsureStreamHeader();
+        return _jobs?.Append(source) ?? Accept(source);
+    }
+
+    private int Accept(ReadOnlySpan<byte> source)
+    {
         if (_pendingCount > 0 || source.Length == 0)
         {
             return 0;
@@ -155,7 +258,17 @@ public sealed class XzEncoder : IQueuedEncoder
 
     bool IQueuedEncoder.Pump(bool drain)
     {
+        if (_abandoned)
+        {
+            return false;
+        }
+
         EnsureStreamHeader();
+        return _jobs?.Pump(drain) ?? Pump(drain);
+    }
+
+    private bool Pump(bool drain)
+    {
         bool progressed = DrainPending();
         if (!_inBlock)
         {
@@ -173,8 +286,12 @@ public sealed class XzEncoder : IQueuedEncoder
 
     void IQueuedEncoder.Finish()
     {
-        EnsureStreamHeader();
-        WriteIndexAndFooter();
+        if (!_abandoned)
+        {
+            EnsureStreamHeader();
+            WriteIndexAndFooter();
+        }
+
         _finished = true;
     }
 

@@ -115,9 +115,24 @@ public sealed class XzCompressionOptions
     /// <summary>
     /// Gets the uncompressed size of a block. 0 (the default) writes the whole input as one block. A smaller size writes independent blocks
     /// (each restarts the dictionary and the filters), which costs some ratio and lets blocks be compressed or decompressed in parallel.
+    /// <see cref="AutoBlockSize"/> picks three times the dictionary size, at least 1 MiB and at most 1 GiB.
     /// </summary>
     public long BlockSize { get; init; }
 
+    /// <summary>The value of <see cref="BlockSize"/> that asks for the default block size for several threads.</summary>
+    public const long AutoBlockSize = -1;
+
+    /// <summary>
+    /// Gets the number of threads that compress blocks at once, 1 by default; 0 means one per processor. It changes speed and
+    /// memory, never the output. A value other than 1 needs a <see cref="BlockSize"/> (at most 1 GiB), which is what decides the
+    /// bytes written. Each thread holds its own encoder and up to a block of input, so memory grows with the thread count. In a
+    /// browser, blocks are compressed one after another.
+    /// </summary>
+    public int Workers { get; init; } = 1;
+
     /// <summary>Gets the filters that run before LZMA2, in the order they are applied when compressing; at most <see cref="MaxFilters"/> - 1. Default none.</summary>
     public IReadOnlyList<XzFilter>? Filters { get; init; }
+
+    // Called with each block's number as it starts on a thread of its own; tests use it to fail a block.
+    internal Action<int>? JobStarting { get; init; }
 }
