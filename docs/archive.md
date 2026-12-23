@@ -143,7 +143,10 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 | `MaxWindowSize` | 8 MiB | Zstandard window, or xz/lzip dictionary, a compressed archive may declare (xz presets 0 to 6 and lzip levels 0 to 6 fit; raise it for the larger presets) |
 
 Tar adds (`TarReaderOptions`): `MaxExtendedHeaderSize` 1 MiB (one pax or long-name record block, checked before it is
-buffered) and `MaxSparseRegions` 100,000.
+buffered) and `MaxSparseRegions` 100,000. `MaxExtendedHeaderSize` also bounds, together, the pax headers that precede one
+entry, and the global records in force (for each record, the characters of its key and value plus four; a repeated key
+counts each time until an empty value removes it). A global `path` longer than `MaxPathLength` is a limit error, and a global
+`mtime`, `atime` or `ctime` longer than that is a format error.
 
 For a compressed archive the whole decompressed stream is metered. When a reader that `Archive` opened reaches the end of
 the entries (the next entry is null), it reads the rest of the compressed stream, so that the compression format verifies its
@@ -220,7 +223,7 @@ bytes of the tar stream from where the reader started.
   link name, `V` volume label (skipped), `M` multi-volume (`ArchiveUnsupportedException`). Any other type is a regular file
   (POSIX). A regular file whose name ends in `/` is a directory. Types 1-6 have no content whatever their size field says.
 - **pax**: records `length key=value\n` (the length counts itself). Global records apply to all later entries until
-  replaced; an empty value removes a key. Used: `path`, `linkpath`, `size`, `uid`, `gid`, `uname`, `gname`, `mtime`,
+  replaced; an empty value removes a key. `GNU.sparse.*` records take effect only in an entry's own header. Used: `path`, `linkpath`, `size`, `uid`, `gid`, `uname`, `gname`, `mtime`,
   `atime`, `ctime` (decimal seconds with optional fraction, digits beyond 100 ns dropped). Other keys become `Extras`.
 - **GNU**: `L`/`K` records, atime/ctime in the old header, and sparse files in every form: old GNU (`S`, map in the header
   and extension blocks), pax 0.0 (repeated `GNU.sparse.offset`/`numbytes`), 0.1 (`GNU.sparse.map`) and 1.0 (map in the

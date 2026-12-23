@@ -23,7 +23,7 @@ public sealed class TarReader : ArchiveReader
     private readonly TarReaderOptions _options;
     private readonly ExpansionMeter? _meter;
     private readonly byte[] _block = new byte[TarHeader.BlockSize];
-    private readonly List<KeyValuePair<string, string>> _global = [];
+    private readonly TarGlobalRecords _global = new();
     private byte[]? _scratch;
     private long _pos;
     private long _nextHeader;
@@ -265,6 +265,7 @@ public sealed class TarReader : ArchiveReader
         List<KeyValuePair<string, string>>? local = null;
         byte[]? longName = null;
         byte[]? longLink = null;
+        long localSize = 0;
 
         // A header that belongs to the next entry has been read; a global one does not.
         bool attached = false;
@@ -325,7 +326,9 @@ public sealed class TarReader : ArchiveReader
                 case (byte)'x':
                 case (byte)'X':
                 {
-                    byte[] data = await ReadExtendedAsync(async, at, cancellationToken).ConfigureAwait(false);
+                    // Several headers before one entry add up, so they share the limit of one.
+                    byte[] data = await ReadExtendedAsync(async, at, cancellationToken, localSize).ConfigureAwait(false);
+                    localSize += data.Length;
                     (local ??= []).AddRange(TarHeader.ParsePax(data, at + TarHeader.BlockSize));
                     continue;
                 }
@@ -333,7 +336,7 @@ public sealed class TarReader : ArchiveReader
                 case (byte)'g':
                 {
                     byte[] data = await ReadExtendedAsync(async, at, cancellationToken).ConfigureAwait(false);
-                    ApplyGlobal(TarHeader.ParsePax(data, at + TarHeader.BlockSize));
+                    ApplyGlobal(TarHeader.ParsePax(data, at + TarHeader.BlockSize), at);
                     continue;
                 }
 
@@ -382,7 +385,7 @@ public sealed class TarReader : ArchiveReader
     }
 
     // Reads the data of an extended-header or long-name entry (its size is in the header just read) and its padding.
-    private async ValueTask<byte[]> ReadExtendedAsync(bool async, long headerAt, CancellationToken ct)
+    private async ValueTask<byte[]> ReadExtendedAsync(bool async, long headerAt, CancellationToken ct, long held = 0)
     {
         long size = TarHeader.ParseNumber(_block.AsSpan(TarHeader.SizeAt, TarHeader.SizeLen), headerAt + TarHeader.SizeAt, "size");
         if (size < 0)
@@ -390,9 +393,9 @@ public sealed class TarReader : ArchiveReader
             throw TarHeader.Bad(headerAt + TarHeader.SizeAt, "a non-negative size");
         }
 
-        if (size > _options.MaxExtendedHeaderSize)
+        if (size > _options.MaxExtendedHeaderSize - held)
         {
-            throw new CompressionLimitException(TarHeader.FormatName, nameof(TarReaderOptions.MaxExtendedHeaderSize), _options.MaxExtendedHeaderSize, size);
+            throw new CompressionLimitException(TarHeader.FormatName, nameof(TarReaderOptions.MaxExtendedHeaderSize), _options.MaxExtendedHeaderSize, held + Math.Min(size, long.MaxValue - held));
         }
 
         byte[] data = new byte[(int)size];
@@ -411,33 +414,47 @@ public sealed class TarReader : ArchiveReader
         return data;
     }
 
-    // POSIX pax: in a later global header an empty value deletes the keyword.
-    private void ApplyGlobal(List<KeyValuePair<string, string>> records)
+    // POSIX pax: in a later global header an empty value deletes the keyword. The records in force are held together
+    // to the limit of one extended header.
+    private void ApplyGlobal(List<KeyValuePair<string, string>> records, long headerAt)
     {
-        var removed = new HashSet<string>(StringComparer.Ordinal);
-        var added = new List<KeyValuePair<string, string>>(records.Count);
-        for (int i = records.Count - 1; i >= 0; i--)
+        foreach (KeyValuePair<string, string> r in records)
         {
-            if (records[i].Value.Length == 0)
+            if (r.Value.Length == 0)
             {
-                removed.Add(records[i].Key);
+                _global.Remove(r.Key);
+                continue;
             }
-            else if (!removed.Contains(records[i].Key))
+
+            // These two kinds are parsed again for every entry, so their length is bounded here.
+            if (r.Value.Length > Limits.MaxPathLength)
             {
-                added.Add(records[i]);
+                if (r.Key == "path")
+                {
+                    throw new CompressionLimitException(TarHeader.FormatName, nameof(ArchiveLimits.MaxPathLength), Limits.MaxPathLength, r.Value.Length);
+                }
+
+                if (r.Key is "mtime" or "atime" or "ctime")
+                {
+                    throw TarHeader.Bad(headerAt, $"a global pax {r.Key} of at most {Limits.MaxPathLength} characters");
+                }
             }
+
+            _global.Add(r, IsExtra(r.Key));
         }
 
-        if (removed.Count > 0)
+        if (_global.Size > _options.MaxExtendedHeaderSize)
         {
-            _global.RemoveAll(r => removed.Contains(r.Key));
+            throw new CompressionLimitException(TarHeader.FormatName, nameof(TarReaderOptions.MaxExtendedHeaderSize), _options.MaxExtendedHeaderSize, _global.Size);
         }
-
-        added.Reverse();
-        _global.AddRange(added);
     }
 
-    private static Dictionary<string, string> Merge(List<KeyValuePair<string, string>> global, List<KeyValuePair<string, string>>? local)
+    private static bool IsExtra(string key) => !s_modelled.Contains(key) && !key.StartsWith("GNU.sparse.", StringComparison.Ordinal);
+
+    // A few global records are copied into each entry's own dictionary; more than this are shared between entries.
+    private const int CopiedGlobalRecords = 16;
+
+    private static Dictionary<string, string> Merge(IEnumerable<KeyValuePair<string, string>> global, List<KeyValuePair<string, string>>? local)
     {
         var merged = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var r in global)
@@ -630,10 +647,11 @@ public sealed class TarReader : ArchiveReader
         }
 
         // Pax records: global ones first, then this entry's own.
-        Dictionary<string, string>? pax = null;
+        IReadOnlyDictionary<string, string>? pax = null;
+        bool shared = _global.Count > CopiedGlobalRecords;
         if (_global.Count > 0 || local is not null)
         {
-            pax = Merge(_global, local);
+            pax = !shared ? Merge(_global, local) : local is null ? _global.Values : new TarLayeredRecords(_global.Values, local);
             if (format != TarFormat.Gnu)
             {
                 format = TarFormat.Pax;
@@ -709,31 +727,35 @@ public sealed class TarReader : ArchiveReader
         long stored = hasData ? headerSize : 0;
 
         // GNU sparse in pax form (GNU tar manual, "Sparse Formats").
-        if (sparse == TarSparseFormat.None && pax is not null && hasData && kind == ArchiveEntryKind.File)
+        // Only the entry's own records describe a sparse file: a map is one file's, and reading a global one again
+        // for every entry would cost its length each time.
+        if (sparse == TarSparseFormat.None && local is not null && hasData && kind == ArchiveEntryKind.File
+            && local.Exists(static r => r.Key.StartsWith("GNU.sparse.", StringComparison.Ordinal)))
         {
-            if (pax.TryGetValue("GNU.sparse.major", out string? major) && pax.TryGetValue("GNU.sparse.minor", out string? minor) && major == "1" && minor == "0")
+            Dictionary<string, string> own = Merge([], local);
+            if (own.TryGetValue("GNU.sparse.major", out string? major) && own.TryGetValue("GNU.sparse.minor", out string? minor) && major == "1" && minor == "0")
             {
                 sparse = TarSparseFormat.Pax10;
             }
-            else if (pax.ContainsKey("GNU.sparse.map"))
+            else if (own.ContainsKey("GNU.sparse.map"))
             {
                 sparse = TarSparseFormat.Pax01;
             }
-            else if (local is not null && local.Exists(static r => r.Key == "GNU.sparse.offset"))
+            else if (local.Exists(static r => r.Key == "GNU.sparse.offset"))
             {
                 sparse = TarSparseFormat.Pax00;
             }
 
             if (sparse != TarSparseFormat.None)
             {
-                string? real = pax.GetValueOrDefault("GNU.sparse.realsize") ?? pax.GetValueOrDefault("GNU.sparse.size");
+                string? real = own.GetValueOrDefault("GNU.sparse.realsize") ?? own.GetValueOrDefault("GNU.sparse.size");
                 if (real is null)
                 {
                     throw TarHeader.Bad(paxAt, "a GNU.sparse.realsize record on a sparse file");
                 }
 
                 realSize = Decimal(real, paxAt, "GNU.sparse.realsize");
-                if (pax.TryGetValue("GNU.sparse.name", out string? sn))
+                if (own.TryGetValue("GNU.sparse.name", out string? sn))
                 {
                     name = sn;
                 }
@@ -741,12 +763,12 @@ public sealed class TarReader : ArchiveReader
                 regions = [];
                 if (sparse == TarSparseFormat.Pax01)
                 {
-                    ParseSparseMap(regions, pax["GNU.sparse.map"], paxAt);
+                    ParseSparseMap(regions, own["GNU.sparse.map"], paxAt);
                 }
                 else if (sparse == TarSparseFormat.Pax00)
                 {
                     long? offset = null;
-                    foreach (var r in local!)
+                    foreach (var r in local)
                     {
                         if (r.Key == "GNU.sparse.offset")
                         {
@@ -800,16 +822,23 @@ public sealed class TarReader : ArchiveReader
             entrySize = 0;
         }
 
-        Dictionary<string, string>? extras = null;
-        if (pax is not null)
+        IReadOnlyDictionary<string, string>? extras = null;
+        if (shared)
         {
+            extras = local is null ? _global.Extras : new TarLayeredRecords(_global.Extras, local.Where(static r => IsExtra(r.Key)));
+        }
+        else if (pax is not null)
+        {
+            Dictionary<string, string>? kept = null;
             foreach (var r in pax)
             {
-                if (!s_modelled.Contains(r.Key) && !r.Key.StartsWith("GNU.sparse.", StringComparison.Ordinal))
+                if (IsExtra(r.Key))
                 {
-                    (extras ??= new Dictionary<string, string>(StringComparer.Ordinal))[r.Key] = r.Value;
+                    (kept ??= new Dictionary<string, string>(StringComparer.Ordinal))[r.Key] = r.Value;
                 }
             }
+
+            extras = kept;
         }
 
         return new TarEntry
