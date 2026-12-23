@@ -63,6 +63,101 @@ public class WindowsLinkAttackTests
         }
     }
 
+    // Windows takes "a." for "a" in most calls, but would make a link entry "a." under that very name: the check then
+    // looked at one file while the link was made as another.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkNamedWithATrailingDotIsNotLeftLeadingOut(bool through)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        TestLinks.Require();
+        using var t = new TempDir();
+        string target = t.Combine("out");
+        byte[] tar = new RawTar().Entry("a.", '2', link: ".").Entry("a./L.", '2', link: "..").End();
+
+        var e = Assert.Throws<ArchiveSafetyException>(
+            () => Archive.Extract(new MemoryStream(tar), target, new() { AllowWriteThroughSymlinks = through }));
+
+        Assert.Equal(through ? "link-escape" : "link-write-through", e.Rule);
+        Assert.Equal(["a"], Names(target));
+    }
+
+    [Fact]
+    public void ALinkSpelledWithADotDoesNotCarryASecondLinkOutside()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        TestLinks.Require();
+        using var t = new TempDir();
+        string target = t.Combine("x/y/out");
+        byte[] tar = new RawTar().Entry("a.", '2', link: "../..").Entry("a./a.", '2', link: "..").End();
+
+        var e = Assert.Throws<ArchiveSafetyException>(() => Archive.Extract(
+            new MemoryStream(tar), target, new() { Symlinks = LinkPolicy.Unsafe, Existing = ExistingFilePolicy.Skip }));
+
+        Assert.Equal("link-write-through", e.Rule);
+        Assert.Equal(["x"], Names(t.Combine(".")));
+        Assert.Equal(["y"], Names(t.Combine("x")));
+        Assert.Equal(["out"], Names(t.Combine("x/y")));
+        Assert.Equal(["a"], Names(target));
+    }
+
+    [Fact]
+    public void TrailingDotsAndSpacesAreDroppedFromEveryName()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        using var t = new TempDir();
+        string target = t.Combine("out");
+        var tar = new RawTar()
+            .Entry("dir./f.txt.", data: "f"u8.ToArray())
+            .Entry("dir /sub. ./ g ", data: "g"u8.ToArray())
+            .Entry("empty. /", '5')
+            .Entry("hard.", '1', link: "dir /f.txt ");
+        if (TestLinks.CanCreate)
+        {
+            tar.Entry("soft ", '2', link: "dir./sub /");
+        }
+
+        Archive.Extract(new MemoryStream(tar.End()), target);
+
+        string[] expected = TestLinks.CanCreate ? ["dir", "empty", "hard", "soft"] : ["dir", "empty", "hard"];
+        Assert.Equal(expected, Names(target));
+        Assert.Equal(["f.txt", "sub"], Names(Path.Combine(target, "dir")));
+        Assert.Equal([" g"], Names(Path.Combine(target, "dir", "sub")));
+        Assert.Equal("f", File.ReadAllText(Path.Combine(target, "hard")));
+        if (TestLinks.CanCreate)
+        {
+            Assert.Equal(@"dir\sub\", new FileInfo(Path.Combine(target, "soft")).LinkTarget);
+            Assert.Equal("g", File.ReadAllText(Path.Combine(target, "soft", " g")));
+        }
+    }
+
+    [Theory]
+    [InlineData("...", null)]
+    [InlineData("a/ /b", null)]
+    [InlineData("a/.. /b", null)]
+    [InlineData("l", "a/...")]
+    [InlineData("l", ".. /a")]
+    public void AComponentOfOnlyDotsAndSpacesIsRefused(string name, string? link)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "trailing dots are dropped on Windows");
+        using var t = new TempDir();
+        string target = t.Combine("out");
+        byte[] tar = new RawTar().Entry(name, link is null ? '0' : '2', link: link ?? string.Empty).End();
+
+        foreach (UnsafePathHandling paths in new[] { UnsafePathHandling.Reject, UnsafePathHandling.Sanitize })
+        {
+            var e = Assert.Throws<ArchiveSafetyException>(
+                () => Archive.Extract(new MemoryStream(tar), target, new() { UnsafePaths = paths }));
+            Assert.Equal("invalid-name", e.Rule);
+            Assert.Empty(Names(target));
+        }
+    }
+
+    // The names as the directory lists them, not as a path would be read.
+    private static string[] Names(string directory) =>
+        [.. Directory.GetFileSystemEntries(directory).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
+
     // Links to directories in any order, with spellings of the target a system might not take for a directory.
     [Theory]
     [InlineData("later")]

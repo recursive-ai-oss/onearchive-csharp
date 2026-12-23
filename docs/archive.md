@@ -130,6 +130,7 @@ Everything below is on by default; each loosening is an option on `ArchiveExtrac
 | Name leaves the target (`..`, including after `\` is read as `/`) | `ArchiveSafetyException`, rule `path-traversal` | `UnsafePaths = Sanitize` removes `.`/`..` components |
 | Absolute name: leading `/` or `\` (UNC included) or a drive letter | rule `absolute-path` | `UnsafePaths = Sanitize` drops the root |
 | NUL in a name | rule `invalid-name` (always) | |
+| On Windows, a component of a name or of a link's target that is only dots and spaces (`...`, `.. `), other than `.` and `..` | rule `invalid-name` (always) | |
 | Symbolic link whose target is absolute, or has a `..` after a name, or climbs above the folder it is really created in, or leads outside through a link already in the target | rule `link-escape` | `Symlinks = Unsafe` (create anyway) or `Skip` |
 | Entry written under a path component that is a symbolic link (from the archive or already on disk) | rule `link-write-through` | `AllowWriteThroughSymlinks = true` follows a link only if it leads to a folder inside the target; links that lead out also need `Symlinks = Unsafe` |
 | Hard link whose target is not a safe relative name of a file extracted earlier from this archive | rule `hardlink-target` | `HardLinks = Skip` |
@@ -142,6 +143,11 @@ Other behaviour, fixed:
 - `\` and `/` both separate components on every platform; `.` and empty components are dropped; an entry named `.` or
   `./` that is a directory is the target itself, a file with that name is `invalid-name`. A first component of the form
   `X:` (a letter and a colon) is a drive.
+- On Windows, trailing dots and spaces are dropped from every component before anything is checked or created: from
+  entry names, their parent folders, hard link targets and symbolic link targets (`.` and `..` stay as they are). So
+  `a./b .txt.` is `a/b .txt`, and a link entry `a.` with the target `dir./f ` is the link `a` to `dir/f`. Windows itself
+  drops them in most file calls but not when it makes a link, so without this one name could mean two different things.
+  Entry names are still reported as the archive stores them. On Linux and macOS such names are ordinary and are kept.
 - Symbolic-link targets must be relative, with no `..` after a name, and a leading `..` count at most the depth of the folder
   the link is really created in (after following links on disk). A target that leads outside through a link already in the
   target is refused. After the last entry, every `Safe` link the run created is checked again; one that now leads outside is

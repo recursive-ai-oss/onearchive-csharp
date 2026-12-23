@@ -5,7 +5,9 @@ namespace RecursiveAI.OneArchive.Internal;
 /// <summary>
 /// The path rules shared by every container's extraction. Archive names are treated the same on every platform:
 /// both <c>/</c> and <c>\</c> separate components (a zip written on Windows says <c>a\b</c>), <c>.</c> and empty
-/// components are dropped, and anything that could leave the target directory is unsafe.
+/// components are dropped, and anything that could leave the target directory is unsafe. The one difference: Windows
+/// takes <c>a.</c> and <c>a </c> for <c>a</c> in most file calls but not when it makes a symbolic link, so there every
+/// component is spelled without trailing dots and spaces before anything is checked or created.
 /// </summary>
 internal static class PathRules
 {
@@ -33,6 +35,49 @@ internal static class PathRules
 
     private static bool StartsWithDrive(string name) =>
         name.Length >= 2 && name[1] == ':' && ((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= 'a' && name[0] <= 'z'));
+
+    // Without the trailing dots and spaces that Windows drops; "." and ".." are what they are. Empty when nothing else
+    // was there.
+    private static ReadOnlySpan<char> WindowsSpelling(ReadOnlySpan<char> part) =>
+        part is "." or ".." ? part : part.TrimEnd(". ");
+
+    /// <summary>
+    /// The text of a link target as it is checked and written on Windows: every component in the spelling
+    /// <see cref="Resolve"/> gives names. Separators and empty components stay as they are. Returns null when a
+    /// component is only dots and spaces (other than "." and "..").
+    /// </summary>
+    public static string? SpellTargetForWindows(string target)
+    {
+        var spelled = new StringBuilder(target.Length);
+
+        // A drive is not part of the first component: "C:.." climbs.
+        int start = StartsWithDrive(target) ? 2 : 0;
+        spelled.Append(target, 0, start);
+        for (int i = start; i <= target.Length; i++)
+        {
+            if (i != target.Length && target[i] != '/' && target[i] != '\\')
+            {
+                continue;
+            }
+
+            ReadOnlySpan<char> part = target.AsSpan(start, i - start);
+            ReadOnlySpan<char> kept = WindowsSpelling(part);
+            if (kept.IsEmpty && !part.IsEmpty)
+            {
+                return null;
+            }
+
+            spelled.Append(kept);
+            if (i != target.Length)
+            {
+                spelled.Append(target[i]);
+            }
+
+            start = i + 1;
+        }
+
+        return spelled.ToString();
+    }
 
     /// <summary>
     /// Turns a stored name into the relative components to create. Returns null and sets <paramref name="rule"/> and
@@ -90,6 +135,17 @@ internal static class PathRules
                 }
 
                 continue;
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                part = WindowsSpelling(part).ToString();
+                if (part.Length == 0)
+                {
+                    rule = "invalid-name";
+                    detail = "a name component is only dots and spaces, which Windows drops";
+                    return null;
+                }
             }
 
             parts.Add(part);

@@ -318,7 +318,7 @@ internal sealed class ArchiveExtractor
         string child = Path.Combine(parent, name);
         if (OperatingSystem.IsWindows())
         {
-            // Windows drops trailing dots and spaces, which can turn a name into the directory itself or the one above.
+            // Windows reads some names as a device rather than as a file in this directory.
             string from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent));
             string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(child));
             if (full.Length <= from.Length || !Internal.PathRules.IsWithin(full, from))
@@ -569,7 +569,8 @@ internal sealed class ArchiveExtractor
         }
     }
 
-    // Windows drops trailing dots and spaces from names, so they are dropped before names are compared.
+    // A link already on disk may name its target with trailing dots or spaces, which Windows drops: they are dropped
+    // before paths are compared.
     private static string Spelling(string path) => OperatingSystem.IsWindows() ? Path.GetFullPath(path) : path;
 
     // Whether the directory, or one above it, is one this run made.
@@ -829,6 +830,13 @@ internal sealed class ArchiveExtractor
         if (target.Length == 0 || target.Contains('\0', StringComparison.Ordinal))
         {
             throw Unsafe(entry, "link-escape", "the symbolic link has an empty target or one containing NUL");
+        }
+
+        // The spelling is settled before the check, so that what is checked is what gets written.
+        if (OperatingSystem.IsWindows())
+        {
+            target = Internal.PathRules.SpellTargetForWindows(target)
+                ?? throw Unsafe(entry, "invalid-name", $"the symbolic link points to '{Printable(target)}', which has a component of only dots and spaces");
         }
 
         if (_options.Symlinks == LinkPolicy.Safe)
