@@ -4,7 +4,8 @@
 #   build/ci.sh [step...]     steps: build test aot aotcfb wasm   (default: build test aot)
 #
 # Needs the .NET SDK named in global.json on PATH (or DOTNET_ROOT). Output goes to
-# $ONEARCHIVE_ARTIFACTS (default: artifacts/ at the repository root).
+# $ONEARCHIVE_ARTIFACTS (default: artifacts/ at the repository root). The wasm step needs the wasm-tools workload; it installs
+# it only when ONEARCHIVE_INSTALL_WORKLOADS=1.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -75,7 +76,15 @@ step_aotcfb() {
 }
 
 step_wasm() {
-  if ! dotnet workload list | grep -q '^wasm-tools'; then
+  # The list is read into a variable first: piped into grep -q under pipefail, the command can be cut off when grep has
+  # its answer and count as failed, which would read as "not installed".
+  workloads="$(dotnet workload list)"
+  if ! grep -q '^wasm-tools[[:space:]]' <<<"$workloads"; then
+    # Installing changes the SDK for everyone who uses it, so it happens only when asked for.
+    if [ "${ONEARCHIVE_INSTALL_WORKLOADS:-}" != 1 ]; then
+      echo "wasm: the wasm-tools workload is not installed in this SDK. Install it, or set ONEARCHIVE_INSTALL_WORKLOADS=1 to let this script do so." >&2
+      return 1
+    fi
     dotnet workload install wasm-tools
   fi
   dotnet build smoke/wasm -c Release "${quiet[@]}"

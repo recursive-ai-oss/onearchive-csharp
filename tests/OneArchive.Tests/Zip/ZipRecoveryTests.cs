@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using RecursiveAI.OneArchive.Zip;
 using RecursiveAI.OneCompress;
 
@@ -14,7 +13,11 @@ public class ZipRecoveryTests
 
     private static (List<Got> Entries, List<ZipDamage> Damage) Run(byte[] zip, bool seekable, ZipReaderOptions? options = null)
     {
-        Stream s = seekable ? new MemoryStream(zip) : new ForwardOnly(new MemoryStream(zip), 997);
+        return Run(seekable ? new MemoryStream(zip) : new ForwardOnly(new MemoryStream(zip), 997), options);
+    }
+
+    private static (List<Got> Entries, List<ZipDamage> Damage) Run(Stream s, ZipReaderOptions? options = null)
+    {
         using var reader = new ZipReader(s, options ?? Recover());
         var got = new List<Got>();
         while (reader.GetNextEntry() is { } e)
@@ -38,6 +41,30 @@ public class ZipRecoveryTests
         }
 
         return (got, [.. reader.Damage]);
+    }
+
+    private sealed class CountingStream(byte[] data, bool seekable) : MemoryStream(data, 0, data.Length, writable: false, publiclyVisible: true)
+    {
+        public long BytesRead { get; private set; }
+
+        public override bool CanSeek => seekable;
+
+        public override int Read(byte[] buffer, int offset, int count) => Count(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            // The base method would call the array overload and count the bytes twice.
+            int n = (int)Math.Min(buffer.Length, Length - Position);
+            GetBuffer().AsSpan((int)Position, n).CopyTo(buffer);
+            Position += n;
+            return Count(n);
+        }
+
+        private int Count(int n)
+        {
+            BytesRead += n;
+            return n;
+        }
     }
 
     private static readonly byte[] s_endSig = [0x50, 0x4B, 5, 6], s_centralSig = [0x50, 0x4B, 1, 2];
@@ -310,13 +337,14 @@ public class ZipRecoveryTests
         }
 
         zip = Splice(zip, b.LocalOffset, dense);
-        var sw = Stopwatch.StartNew();
-        var (got, damage) = Run(zip, seekable);
-        sw.Stop();
+        // Linear work means the source is read a small number of times over, however many signatures it holds.
+        var source = new CountingStream(zip, seekable);
+        var (got, damage) = Run(source);
         AssertEntries(got, ("a.txt", s_a), ("b.txt", s_b), ("c.txt", s_c));
         ZipDamage skipped = Assert.Single(damage, d => d.Kind == ZipDamageKind.SkippedBytes);
         Assert.Equal(dense.Length, skipped.Length);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(20), sw.Elapsed.ToString());
+        TestContext.Current.TestOutputHelper?.WriteLine($"{source.BytesRead} bytes read of {zip.Length}");
+        Assert.InRange(source.BytesRead, dense.Length, 4L * zip.Length);
     }
 
     [Fact]

@@ -147,14 +147,16 @@ public class LzmaHostileInputTests
     [Fact]
     public void UnlimitedOutputGrowsTheBufferGeometrically()
     {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
         LzmaVector xz = LzmaTestData.Vector("zeros300k-p6.xz");
         LzmaVector lzma = LzmaTestData.Vector("zeros300k.lzma");
         LzmaVector lzip = LzmaTestData.Vector("zeros300k-l6.lz");
+        // A buffer grown one byte at a time would allocate tens of GiB for these 300 KB; geometric growth stays in MiB.
+        long before = GC.GetAllocatedBytesForCurrentThread();
         xz.AssertMatches(XzApi.Decompress(xz.Compressed, new XzDecompressionOptions { MaxOutputSize = long.MaxValue }));
         lzma.AssertMatches(LzmaApi.Decompress(lzma.Compressed, new LzmaDecompressionOptions { MaxOutputSize = long.MaxValue }));
         lzip.AssertMatches(LzipApi.Decompress(lzip.Compressed, new LzipDecompressionOptions { MaxOutputSize = long.MaxValue }));
-        Assert.True(sw.ElapsedMilliseconds < 2000, "decoding took " + sw.ElapsedMilliseconds + " ms");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 256L << 20, $"allocated {allocated >> 20} MiB");
     }
 
     [Fact]
@@ -386,8 +388,7 @@ public class LzmaHostileInputTests
             // a row; an allocation made by every call never gets there.
             var allocations = new List<long>();
             int clean = 0;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            while (clean < 3 && clock.ElapsedMilliseconds < 20_000)
+            while (clean < 3 && allocations.Count < 10_000)
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 decodeOnce(data);

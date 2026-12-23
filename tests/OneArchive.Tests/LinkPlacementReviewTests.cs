@@ -1,3 +1,5 @@
+using RecursiveAI.OneArchive.Internal;
+using RecursiveAI.OneCompress;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -881,17 +883,15 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
     private static int Setting(string name, int otherwise) =>
         int.TryParse(Environment.GetEnvironmentVariable(name), CultureInfo.InvariantCulture, out int n) ? n : otherwise;
 
-    private void Timed(string what, Box box, byte[] archive, ArchiveExtractOptions? options, int seconds)
+    // The work of following links is bounded by a counted budget, so these cases check the outcome that the count gives,
+    // never how long it took.
+    private void Counted(string what, Box box, byte[] archive, ArchiveExtractOptions? options, string expected)
     {
         string before = box.Snapshot();
-        long allocated = GC.GetTotalAllocatedBytes();
-        var clock = Stopwatch.StartNew();
         string outcome = Extract(box.Target, archive, options);
-        long ms = clock.ElapsedMilliseconds;
-        allocated = GC.GetTotalAllocatedBytes() - allocated;
-        output.WriteLine($"cost {what}: {outcome}, {archive.Length >> 10} KiB of tar, {ms} ms, {allocated >> 20} MiB allocated, {Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MiB peak");
+        output.WriteLine($"cost {what}: {outcome}, {archive.Length >> 10} KiB of tar");
         Assert.Equal(before, box.Snapshot());
-        Assert.True(ms < seconds * 1000L, $"{what}: {outcome} took {ms} ms");
+        Assert.Equal(expected, outcome);
     }
 
     // Links deep in a tree whose targets climb to the top and walk all the way down again, with default options.
@@ -919,7 +919,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             entries.Add(Sym($"{down}/m{i}", climbAndReturn));
         }
 
-        Timed($"deep names of {nameLength}, {total} entries", box, Build("pax", [.. entries]), null, 120);
+        Counted($"deep names of {nameLength}, {total} entries", box, Build("pax", [.. entries]), null, "ok");
     }
 
     // A tree much deeper than one name may be, as write-through extractions can build and as may already be there.
@@ -938,14 +938,15 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         }
 
         string target = down[..length];
-        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", 150);
+        // Enough links to spend the budget twice over if every component of every target is counted.
+        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", LinksPastTheBudget((length + 1) / 2));
         var entries = new List<E>();
         for (int i = 0; i < total; i++)
         {
             entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), target));
         }
 
-        Timed($"depth {(length + 1) / 2}, {total} links", box, Build("pax", [.. entries]), null, 120);
+        Counted($"depth {(length + 1) / 2}, {total} links", box, Build("pax", [.. entries]), null, "CompressionLimitException");
     }
 
     // The same very deep tree, built by the archive alone through links, which write-through allows.
@@ -971,14 +972,22 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             entries.Add(Dir("."));
         }
 
-        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", 150);
+        int total = Setting("ONEARCHIVE_PLACEMENT_DEEP_ENTRIES", LinksPastTheBudget(depth));
         for (int i = 0; i < total; i++)
         {
             entries.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), Chain(depth)));
         }
 
-        Timed($"built depth {depth}, {total} links", box, Build("pax", [.. entries]), new() { AllowWriteThroughSymlinks = true }, 120);
+        // Following those links stops at the budget, which is counted and so the same on a slow machine.
+        string before = box.Snapshot();
+        byte[] archive = Build("pax", [.. entries]);
+        var e = Assert.Throws<CompressionLimitException>(() => Archive.Extract(new MemoryStream(archive), box.Target, new() { AllowWriteThroughSymlinks = true }));
+        Assert.Equal(before, box.Snapshot());
+        Assert.Equal("LinkResolutionSteps", e.LimitName);
+        Assert.InRange(e.Requested, e.Limit + 1, e.Limit + PathRules.MaxLinkSteps + 1);
     }
+
+    private static int LinksPastTheBudget(int depth) => ((2 << 18) / depth) + 50;
 
     [Theory]
     [InlineData("n")]
@@ -998,7 +1007,7 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
 
         string outcomeProbe = $"{name}/{name}/{name}";
         Assert.SkipUnless(CanStore(box, outcomeProbe), "a link target this long");
-        Timed($"4000 long names of {letter}", box, Build("pax", [.. entries]), null, 60);
+        Counted($"4000 long names of {letter}", box, Build("pax", [.. entries]), null, "ok");
     }
 
     // Links averaging more components than an entry's share, in numbers ordinary trees do not reach.
@@ -1129,9 +1138,8 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
             entries.Add(File_("c0/g" + n, "g"));
         }
 
-        var clock = Stopwatch.StartNew();
         string outcome = Extract(box.Target, Build("tar", [.. entries]), new() { AllowWriteThroughSymlinks = true });
-        output.WriteLine($"{outcome}: {entries.Count} entries in {clock.ElapsedMilliseconds} ms");
+        output.WriteLine($"{outcome}: {entries.Count} entries");
         Assert.Equal("ok", outcome);
     }
 
@@ -1165,14 +1173,16 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         }
 
         byte[] archive = Build("pax", [.. entries]);
-        long allocated = GC.GetTotalAllocatedBytes();
-        var clock = Stopwatch.StartNew();
         string before = box.Snapshot();
+
+        // Extraction runs on this thread, so tests running beside it are not counted. Rebuilding the path for every name
+        // would allocate hundreds of GiB here.
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
         string outcome = Extract(box.Target, archive, null);
-        allocated = GC.GetTotalAllocatedBytes() - allocated;
-        output.WriteLine($"{names} names a link; {outcome}: {entries.Count} entries, {archive.Length} bytes of tar, {clock.ElapsedMilliseconds} ms, {allocated >> 20} MiB allocated");
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        output.WriteLine($"{names} names a link; {outcome}: {entries.Count} entries, {archive.Length} bytes of tar, {allocated >> 20} MiB allocated");
         Assert.Equal(before, box.Snapshot());
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5) && allocated < 256L << 20, $"{outcome} took {clock.ElapsedMilliseconds} ms and {allocated >> 20} MiB for {entries.Count} entries");
+        Assert.True(allocated < 256L << 20, $"{outcome} allocated {allocated >> 20} MiB for {entries.Count} entries");
     }
 
     private static bool CanStore(Box box, string target)
@@ -1219,17 +1229,15 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
         }
 
         byte[] archive = Build("pax", [.. entries]);
-        var clock = Stopwatch.StartNew();
         string outcome = Extract(box.Target, archive, null);
-        output.WriteLine($"{outcome}: {entries.Count} entries in {clock.ElapsedMilliseconds} ms");
+        output.WriteLine($"{outcome}: {entries.Count} entries");
         Assert.Equal("CompressionLimitException", outcome);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(120), $"took {clock.Elapsed}");
     }
 
     // ---- cost of ordinary chains ----
 
     [Fact]
-    public void LongChainsOfLinksDoNotHang()
+    public void LongChainsOfLinksStopAtTheBound()
     {
         NeedsLinks();
         const int Depth = 60;
@@ -1251,10 +1259,11 @@ public class LinkPlacementReviewTests(ITestOutputHelper output)
                 all.Add(Sym("m" + i.ToString(CultureInfo.InvariantCulture), down + "l0"));
             }
 
-            var clock = Stopwatch.StartNew();
+            // The chain ends in a missing name, so where its links lead is not remembered and following them spends the
+            // budget, which is counted and so the same on a slow machine.
             string outcome = Extract(fresh.Target, Build("pax", [.. all]), null);
-            output.WriteLine($"{outcome}: {all.Count} entries in {clock.ElapsedMilliseconds} ms");
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), $"took {clock.Elapsed}");
+            output.WriteLine($"{outcome}: {all.Count} entries");
+            Assert.Equal("CompressionLimitException", outcome);
         }
     }
 
