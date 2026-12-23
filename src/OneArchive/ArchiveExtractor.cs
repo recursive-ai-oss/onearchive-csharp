@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.ExceptionServices;
 using RecursiveAI.OneArchive.Tar;
 using RecursiveAI.OneCompress;
 
@@ -39,6 +40,9 @@ public sealed class ArchiveExtractResult
 internal sealed class LinkKindHook
 {
     public Action? BeforeRemaking { get; init; }
+
+    // Runs as each link made under the Safe policy is checked at the end.
+    public Action<string>? Checking { get; init; }
 
     public List<string> Remade { get; } = [];
 }
@@ -347,42 +351,51 @@ internal sealed class ArchiveExtractor
         string? removed = null;
         bool overBudget = false;
         _linkSteps = 0;
+        // Every link is looked at, whatever goes wrong with one of them: the first error waits for the others.
+        ExceptionDispatchInfo? error = null;
         foreach (var (path, name) in _safeLinks)
         {
-            // Something else may have replaced the link since.
-            if (Internal.PathRules.ReadLink(path) is not { } target)
-            {
-                continue;
-            }
-
-            bool checkedInTime = false;
-            string? real = null;
-            bool loop = false;
             try
             {
-                checkedInTime = TryFollow(Path.GetDirectoryName(path)!, target, out real, out loop);
-            }
-            finally
-            {
+                // Something else may have replaced the link since.
+                if (Internal.PathRules.ReadLink(path) is not { } target)
+                {
+                    continue;
+                }
+
+                bool checkedInTime = false;
+                string? real = null;
+                bool loop = false;
+                try
+                {
+                    _options.LinkKinds?.Checking?.Invoke(path);
+                    checkedInTime = TryFollow(Path.GetDirectoryName(path)!, target, out real, out loop);
+                }
+                catch (Exception e)
+                {
+                    error ??= ExceptionDispatchInfo.Capture(e);
+                }
+
                 // A link that could not be checked, for whatever reason, does not stay.
                 if (!checkedInTime)
                 {
+                    overBudget = true;
+                    RemoveLink(path);
+                }
+                else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
+                {
+                    removed ??= name;
                     RemoveLink(path);
                 }
             }
-
-            if (!checkedInTime)
+            catch (Exception e)
             {
-                overBudget = true;
-            }
-            else if (!loop && (real is null || !Internal.PathRules.IsWithin(real, _root)))
-            {
-                removed ??= name;
-                RemoveLink(path);
+                error ??= ExceptionDispatchInfo.Capture(e);
             }
         }
 
         _safeLinks.Clear();
+        error?.Throw();
         return (removed, overBudget);
     }
 

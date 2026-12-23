@@ -156,6 +156,39 @@ public class ExtractionAttackTests
         Assert.Equal(rule, e.Rule);
     }
 
+    // The first link's check fails; the outward one after it must still be found and removed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkThatCannotBeCheckedDoesNotLeaveLaterOnesUnchecked(bool stopsEarly)
+    {
+        TestLinks.Require();
+        using var t = new TempDir();
+        Directory.CreateDirectory(t.Combine("out/sub"));
+        Directory.CreateDirectory(t.Combine("outside"));
+        Directory.CreateSymbolicLink(t.Combine("out/sub/ext"), t.Combine("outside"));
+        var tar = new RawTar().Entry("a", '2', link: "sub").Entry("x", '2', link: "y/ext").Entry("y", '2', link: "sub");
+        if (stopsEarly)
+        {
+            tar.Entry("../bad");
+        }
+
+        var hook = new LinkKindHook
+        {
+            Checking = path =>
+            {
+                if (Path.GetFileName(path) == "a")
+                {
+                    throw new IOException("cannot check");
+                }
+            },
+        };
+        Exception? e = Record.Exception(() => Archive.Extract(new MemoryStream(tar.End()), t.Combine("out"), new() { LinkKinds = hook }));
+        Assert.IsType(stopsEarly ? typeof(ArchiveSafetyException) : typeof(IOException), e);
+        Assert.Null(new FileInfo(t.Combine("out/a")).LinkTarget);
+        Assert.Null(new FileInfo(t.Combine("out/x")).LinkTarget);
+    }
+
     public static TheoryData<string, bool> Containers => new()
     {
         { "tar", false }, { "tar", true }, { "tar.gz", false }, { "tar.xz", true }, { "zip", false }, { "zip", true }, { "7z", false }, { "7z", true },
