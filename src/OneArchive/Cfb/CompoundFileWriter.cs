@@ -299,6 +299,13 @@ public sealed class CompoundFileWriter : ArchiveWriter
 
                 got += n;
             }
+
+            byte[] probe = new byte[1];
+            int extra = async ? await content!.ReadAsync(probe, cancellationToken).ConfigureAwait(false) : content!.Read(probe, 0, 1);
+            if (extra > 0)
+            {
+                throw new ArgumentException($"The content of '{path}' is longer than the entry's size of {size}.", nameof(content));
+            }
         }
 
         var cfb = entry as CfbEntry;
