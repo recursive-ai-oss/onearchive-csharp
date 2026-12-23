@@ -4,6 +4,93 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+Minor release over 1.2.2. The public API only gains members. Compressed bytes are unchanged for every codec and level, apart from the fixes listed under "Output that differs from 1.2.x". Several threads can now compress 7z, xz and LZMA2, and the default window limit for archives is higher.
+
+### Security
+
+- On Windows, with default options, an archive could leave a symbolic link that leads outside the target folder. Windows drops dots and spaces at the end of a name in most file calls but keeps them when it creates a link, so the link that was created was not the one that had been checked. Trailing dots and spaces are now removed from every component of entry names and link targets before anything is checked or created, and a component of only dots and spaces is refused. Linux and macOS were not affected.
+
+### Changed
+
+- Writing with an empty password (`""` or an empty array) now throws `ArgumentException` instead of writing an archive without encryption. Pass null to write without encryption. This applies to zip, 7z and `Archive.Create`.
+- `ArchiveLimits.DefaultMaxWindowSize` is 128 MiB (was 8 MiB), so archives made with zstd levels 20-22, xz presets 7-9 or large brotli windows open with default limits. Memory grows with the data decoded, not with the size a header claims. Set `MaxWindowSize` to keep the old bound.
+- Zero bytes after the last gzip member are accepted as padding by `GZip`, `DeflateDecoder` and `DeflateCodecStream`, as the archive readers already did.
+- Writers no longer drop content without an error. Content given with a folder, link, device, pipe or a file of `Size` 0, content longer than a compound-file stream's `Size`, and a cpio entry named `TRAILER!!!` throw `ArgumentException`. Empty content, and a symbolic link's own target, are still accepted. A zip read forward-only and a compressed single file can report `Size` 0 because the length is not known yet: to copy such an entry, read its content first and set `Size`.
+- `SevenZipWriter` writes `SevenZipEntry.Attributes`, so rewriting a 7z keeps them.
+- `Archive.Create` refuses pipes, sockets and devices found while adding files, and, with `FollowSymlinks`, links whose target does not exist. A pipe used to block forever.
+- `SevenZipReader.Items` applies the path length and depth limits.
+- Extraction leaves the mode and times of folders that already exist unchanged, unless it overwrites. `Existing = Skip` also skips when a file is in the way of a folder or the reverse.
+- A zip whose end record does not match the number of entries in its directory is refused, so no entry is hidden. Archives of more than 65,535 entries without zip64 records, whose 16-bit count wrapped, are read in full.
+- cpio and ar names that are not UTF-8 are read as ISO 8859-1 instead of with replacement characters.
+- ar symbol and name tables count towards the entry limit, and a bare `__.SYMDEF` member is a symbol table, not a file.
+- A cabinet whose file order would force a large amount of repeated decoding is held to `MaxTotalSize`.
+- tar global records, and the pax headers before one entry, are together held to `MaxExtendedHeaderSize`. Sparse-file records take effect only from an entry's own header.
+- `TarEntry.HeaderSize` is the size in the header itself, and `RarEntry.Blake2sp` is null when the entry has no such hash.
+- Compound files are written with zero in the fields [MS-CFB] requires to be zero, so a stream no longer carries a modification time.
+- Encrypted 7z content is checked even with `VerifyChecksum = false`, and a damaged link target in a 7z is an error.
+- Following links into very deep folder trees counts the depth towards the limit on link steps.
+
+### Output that differs from 1.2.x
+
+The compressed bytes of every codec and level are the same as in 1.2.x, as the [stability promise](docs/guide.md#stability) says, except where 1.2.x broke a rule of its own or of the format. A test now compares every codec and level with hashes made by 1.2.2.
+
+- **LZMA and lzip, only for input over 1 MiB written in several pieces, presets 1-9** (`.lzma`, `.lz`, 7z and zip entries that use LZMA; also `.lz` and `.tar.lz` files over 1 MiB made by `Archive.Create`): the bytes depended on how the input was split into writes, which must never matter. They are now the bytes a single write has always given; the difference is a few bytes to a few hundred. Single writes, xz and LZMA2 are unchanged.
+- **7z with Zstandard:** entries carry the method ID `04F71101`, which other tools recognise. 1.3.0 reads both IDs, but **1.2.2 and older cannot read Zstandard 7z files written by 1.3.0.** The compressed data is unchanged.
+- **7z entries with `SevenZipEntry.Attributes` or `CreationTime` set:** the values are written; they used to be ignored.
+- **zip:** raw-copied entries with no `VersionNeeded` state the version APPNOTE gives for their method (63 for LZMA and xz) and at least 20 with traditional encryption.
+- **cpio and ar:** cpio inode numbers when only some entries set one, which could repeat; ar names that contain `/`.
+- **Compound files:** the fields [MS-CFB] requires to be zero are zero.
+
+### Added
+
+- 7z, xz and LZMA2 compress on several threads: set `Workers` on `SevenZipWriterOptions`, `XzCompressionOptions` or `LzmaOptions` (0 means one per processor, within half of the available memory). Any value other than 1 splits the data into jobs, so the output differs from the single-threaded default and is a little larger, and it is the same for every such value. 7z and LZMA2 use 4 MiB jobs for dictionaries up to 1 MiB and 12 MiB jobs above, and each job can match into the end of the one before: inputs of tens of MB use several threads, and 7z files in our measurements grew by less than 1%. A dictionary much larger than a job gains little with threads on. xz cuts independent blocks of three dictionaries, between 1 and 48 MiB (24 MiB at the default preset 6): files were under 1% larger at presets 6 and 9 and under 2% at preset 1, and at most as many threads work as there are blocks, so a 50 MB input at preset 6 uses two or three. `JobSize` and `BlockSize` set the split. Fixes #2.
+- `ArchiveCreateOptions.Xz` sets the xz options of `.tar.xz` and `.xz`.
+- `Archive.CanOpen` tells whether a file or stream is an archive the library reads, without an exception.
+- `ArchiveReader.GetNextEntry` and `OpenEntryStream` take a `CancellationToken`.
+- `CompoundFileReaderOptions.CutAtMaxDepth` reads a compound file nested deeper than the limit down to the limit and reports the cut (`CfbDamageKind.DepthCut`).
+- `ArEntry.NameBytes`, `CpioEntry.NameBytes`, `CpioEntry.LinkTargetBytes` and `IsoEntry.NameBytes` hold names that are not UTF-8, and rewriting keeps them.
+
+### Fixed
+
+- **Extraction and creation**
+  - A cancelled `Archive.Extract` removes the file it was writing.
+  - `FollowSymlinks` failed with "changed size", and link cycles were followed down to the depth limit.
+  - On Windows, links to folders are created as folder links, and link targets with `/` work. Links that lead off the target's volume stay file links.
+  - After a failed write, disposing an archive writer no longer hides the first exception behind a second one.
+  - `Archive.Extract` reports the error that stopped it, not a later one from finishing up, and skips modification times the file system cannot hold.
+  - `Archive.Create` deletes its file when closing the compressed stream fails; it used to leave a cut-off file.
+- **zip**
+  - A zip cut before its directory was read as a zip stored inside it.
+  - A damaged compressed layer around a zip (such as `.zip.gz`) went unnoticed.
+  - Recovery returns entries whose data is whole behind a damaged data descriptor or a wrong extra-field length, and reports the damage.
+  - Recovery skips a false local header that claims more than the size limit, and a damaged name length no longer takes the next entry with it.
+  - Recovery no longer takes time quadratic in the file size on data with many false Deflate or Zstandard entries.
+  - The Unicode comment field is read, and undefined AES settings are refused.
+- **7z:** a wrong password on a stored folder could yield wrong content; `CreationTime` was not written; header properties longer than their content are refused; exceeded limits are reported as limits; the writer no longer keeps every finished folder's compressor in memory.
+- **tar, cpio, ar, ISO, cab, RAR**
+  - Synchronous GNU ar writes over 16 MiB failed; ar names `/12` (BSD) and `d/f` (GNU) were written wrongly.
+  - tar: removing a global record, and an archive that holds only a global header.
+  - cpio inode numbers could repeat.
+  - cab checksums that cover the reserved data were refused.
+  - ISO block sizes that disagree, and continuation areas that cross a sector, are format errors.
+  - RAR reported the wrong error after a bad volume, and called foreign files truncated.
+- **Compound files:** recovery reads names without a terminator whole.
+- **Codecs**
+  - LZMA and lzip bytes no longer depend on how the input is split into writes.
+  - Raw deflate, zlib, Deflate64, gzip and bzip2 streams treat data after the end the same way however it arrives.
+  - Empty input is reported as incomplete by LZMA, LZMA2, xz and lzip.
+  - LZMA dictionaries near 4 GiB decode when the limit allows; `LzipEncoder.EncodeDictionarySize` never returns less than 4 KiB.
+  - The brotli decoder no longer reserves memory from a length the data claims.
+  - A negative `MaxOutputSize` throws `ArgumentOutOfRangeException` in every codec, and PPMd accepts output of exactly the limit.
+  - `Crc` `Combine` accepts lengths up to 2^60.
+  - zstd dictionary training no longer wraps an error from a worker thread in `AggregateException`.
+  - `ZstdDictionaryBuilder` keeps the ID of a dictionary you pass in.
+  - LZMA, xz and lzip streams report error offsets from the start of the input.
+  - If a thread cannot be started, multithreaded zstd compression waits for the running ones before it fails; they could go on reading the input.
+  - Padding after LZ4 legacy frames is accepted.
+
 ## [1.2.2] - 2026-12-22
 
 Patch over 1.2.1: no public API change, and compressed bytes are unchanged for every codec and level. Extraction is stricter about symbolic links (see Security and Changed).
@@ -239,7 +326,8 @@ First preview. Both codecs are preview and their public types carry `[Experiment
 - Input is treated as untrusted: the Zstandard decoder caps the window it will allocate (8 MiB by default), malformed input is a typed error, and every decoder has a fuzz target.
 - NativeAOT, trimming and browser WebAssembly are supported; output is byte-identical on every platform.
 
-[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.0
 [1.2.2]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.2
 [1.2.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.1
 [1.2.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.0
