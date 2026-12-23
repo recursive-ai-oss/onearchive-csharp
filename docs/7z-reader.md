@@ -54,8 +54,9 @@ error naming the folder's first packed stream offset.
   own default dictionary is 16 MiB. The zip LZMA and xz entries use `MaxWindowSize`.
 - `MaxCodersPerFolder` (default 32) and 64 streams per folder; every count read from the header is checked against the
   remaining header bytes or the limit before an array is allocated.
-- `MaxPathLength`, `MaxPathDepth` and `MaxTotalSize` apply to every entry: `GetNextEntry` checks each as it returns it, and
-  `Items` checks all records at once.
+- `MaxPathLength` and `MaxPathDepth` apply to every name: `GetNextEntry` checks each entry as it returns it, and `Items`
+  checks all records at once. `GetNextEntry` also holds a link's target to `MaxPathLength`; `Items` leaves targets to the
+  4 × `MaxPathLength` byte bound.
 - File count against `ArchiveLimits.MaxEntryCount`; each folder's unpack size against `MaxTotalSize` before any decoding;
   the declared entry sizes through the shared `Admit` check; the expansion ratio over the bytes read from packed streams
   and bytes produced.

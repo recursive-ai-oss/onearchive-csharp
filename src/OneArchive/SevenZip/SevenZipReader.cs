@@ -108,8 +108,8 @@ public sealed class SevenZipReader : ArchiveReader
 
     /// <summary>Gets every file record of the header in order, anti-items included.</summary>
     /// <exception cref="CompressionFormatException">The header is malformed or truncated.</exception>
-    /// <exception cref="CompressionLimitException">A limit was exceeded; this includes <see cref="ArchiveLimits.MaxPathLength"/>,
-    /// <see cref="ArchiveLimits.MaxPathDepth"/> and <see cref="ArchiveLimits.MaxTotalSize"/> over all records.</exception>
+    /// <exception cref="CompressionLimitException">A limit was exceeded; this includes <see cref="ArchiveLimits.MaxPathLength"/>
+    /// and <see cref="ArchiveLimits.MaxPathDepth"/> for the name of any record.</exception>
     public IReadOnlyList<SevenZipEntry> Items
     {
         get
@@ -117,7 +117,7 @@ public sealed class SevenZipReader : ArchiveReader
             EnsureLoaded();
             if (!_itemsChecked)
             {
-                CheckItemLimits();
+                CheckItemPaths();
                 _itemsChecked = true;
             }
 
@@ -125,16 +125,14 @@ public sealed class SevenZipReader : ArchiveReader
         }
     }
 
-    // The per-entry limits that GetNextEntry applies as it goes, for the caller who takes the whole list at once.
-    private void CheckItemLimits()
+    // The name limits that GetNextEntry applies as it goes, for the caller who takes the whole list at once.
+    private void CheckItemPaths()
     {
-        long total = 0;
         foreach (SevenZipEntry e in _items)
         {
-            int length = Math.Max(e.Name.Length, e.LinkTarget?.Length ?? 0);
-            if (length > Limits.MaxPathLength)
+            if (e.Name.Length > Limits.MaxPathLength)
             {
-                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPathLength), Limits.MaxPathLength, length);
+                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPathLength), Limits.MaxPathLength, e.Name.Length);
             }
 
             int depth = PathRules.Depth(e.Name);
@@ -142,13 +140,6 @@ public sealed class SevenZipReader : ArchiveReader
             {
                 throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPathDepth), Limits.MaxPathDepth, depth);
             }
-
-            if (e.Size > Limits.MaxTotalSize - total)
-            {
-                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, total + e.Size, runningTotal: true);
-            }
-
-            total += e.Size;
         }
     }
 
