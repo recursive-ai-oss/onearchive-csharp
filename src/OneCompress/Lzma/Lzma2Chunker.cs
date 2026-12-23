@@ -91,6 +91,15 @@ public sealed class Lzma2Chunker
         _chunkBytes = 0;
     }
 
+    // Starts a job that follows others in one LZMA2 stream and may match into the bytes before it: no dictionary reset, but new
+    // properties and state. The history must be a multiple of 16 bytes short of the stream position (see JobHistory.Next).
+    internal void Continue(ReadOnlySpan<byte> history)
+    {
+        Reset();
+        _core.Prime(history);
+        _needDictionaryReset = false;
+    }
+
     /// <summary>Copies input into the window.</summary>
     /// <param name="data">The input.</param>
     /// <returns>The number of bytes taken; fewer than offered when the window is full and <see cref="WriteChunks"/> must run.</returns>

@@ -116,6 +116,9 @@ public sealed class LzmaOptions
     /// <remarks>Zstandard differs: there <c>ZstdCompressionOptions.Workers</c> does nothing without a job size.</remarks>
     public int Workers { get; init; } = 1;
 
+    // How many bytes before an LZMA2 job it may match into; 0 (every job starts afresh) unless a test or measurement sets it.
+    internal int JobOverlap { get; init; }
+
     // Called with each job's number as it starts on a thread of its own; tests use it to fail a job.
     internal Action<int>? JobStarting { get; init; }
 
@@ -125,7 +128,7 @@ public sealed class LzmaOptions
     {
         Preset = preset ?? Preset, Extreme = Extreme, Lc = Lc, Lp = Lp, Pb = Pb, DictionarySize = DictionarySize,
         NiceLength = NiceLength, Depth = Depth, Mode = Mode, MatchFinder = MatchFinder, WriteEndMarker = WriteEndMarker,
-        JobSize = jobSize ?? JobSize, Workers = workers ?? Workers, JobStarting = JobStarting,
+        JobSize = jobSize ?? JobSize, Workers = workers ?? Workers, JobStarting = JobStarting, JobOverlap = JobOverlap,
     };
 
     /// <summary>Resolves the preset and the overrides into the values an encoder runs with.</summary>

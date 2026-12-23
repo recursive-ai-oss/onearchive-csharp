@@ -176,7 +176,7 @@ public sealed class XzEncoder : IQueuedEncoder, IJobWorker
     }
 
     // One whole block on this encoder, left in the queue with its index record: what a job on another thread does.
-    void IJobWorker.Run(ReadOnlySpan<byte> input, JobStop stop)
+    void IJobWorker.Run(ReadOnlySpan<byte> input, int history, JobStop stop)
     {
         _queue.Clear();
         _records.Clear();

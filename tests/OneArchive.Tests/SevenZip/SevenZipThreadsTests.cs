@@ -33,6 +33,10 @@ public class SevenZipThreadsTests
             Level = 1, JobSize = Job, Workers = workers, Filter = SevenZipFilter.Delta, Password = "secret", KeyDerivationPower = 4,
             RandomBytes = b => b.Fill(7),
         },
+        "overlap" => new()
+        {
+            Level = 1, JobSize = Job, Workers = workers, Lzma = new LzmaOptions { Preset = 3, DictionarySize = 1 << 18, JobOverlap = Job / 2 },
+        },
         "auto" => new() { Level = 1, JobSize = SevenZipWriterOptions.AutoJobSize, Workers = workers },
         _ => new() { Level = 1, Method = SevenZipMethod.Zstd, JobSize = 1 << 17, Workers = workers },
     };
@@ -62,6 +66,7 @@ public class SevenZipThreadsTests
     [InlineData("non-solid")]
     [InlineData("delta-aes")]
     [InlineData("auto")]
+    [InlineData("overlap")]
     [InlineData("zstd")]
     public void BytesDoNotDependOnThreads(string shape)
     {
@@ -76,6 +81,7 @@ public class SevenZipThreadsTests
 
     [Theory]
     [InlineData("solid")]
+    [InlineData("overlap")]
     [InlineData("zstd")]
     [Trait("Category", "Interop")]
     public void SevenZipReadsTheJobs(string shape)

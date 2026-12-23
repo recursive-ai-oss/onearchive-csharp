@@ -312,6 +312,64 @@ public class ThreadedEncoderTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 4096)]
+    [InlineData(1, 30_001)]
+    [InlineData(1, Job)]
+    [InlineData(6, 30_001)]
+    public void OverlappingJobsDecodeAndDoNotDependOnThreadsOrWriteSplits(int preset, int overlap)
+    {
+        // The data repeats every 40000 bytes, so matches into the job before are worth having.
+        byte[] input = new byte[(7 * Job) + 123];
+        byte[] unit = Data(40_000);
+        for (int at = 0; at < input.Length; at += unit.Length)
+        {
+            unit.AsSpan(0, Math.Min(unit.Length, input.Length - at)).CopyTo(input.AsSpan(at));
+        }
+
+        LzmaOptions Options(int workers, int lap) => new() { Preset = preset, JobSize = Job + 5, Workers = workers, JobOverlap = lap };
+        byte[] expected = Lzma2.Compress(input, out byte property, Options(1, overlap));
+        Assert.Equal(input, Lzma2.Decompress(expected, property));
+        if (overlap >= 30_000)
+        {
+            Assert.True(expected.Length < Lzma2.Compress(input, out _, Options(1, 0)).Length);
+        }
+
+        foreach (int workers in (int[])[1, 3, 8])
+        {
+            foreach (int piece in (int[])[1009, 70001])
+            {
+                Assert.Equal(expected, Feed(new Lzma2Encoder(Options(workers, overlap)).Compress, input, piece));
+            }
+        }
+
+        // Flushes end jobs at odd places; the position bits must still agree with the decoder's.
+        byte[] Flushed(int workers)
+        {
+            var encoder = new Lzma2Encoder(Options(workers, overlap));
+            var output = new MemoryStream();
+            byte[] buffer = new byte[1 << 20];
+            int at = 0;
+            foreach (int upTo in (int[])[7, 10, 5001, 100_003, 100_004, input.Length])
+            {
+                encoder.Compress(input.AsSpan(at, upTo - at), buffer, out int consumed, out int written, false);
+                output.Write(buffer, 0, written);
+                at += consumed;
+                Assert.Equal(upTo, at);
+                Assert.Equal(OperationStatus.Done, encoder.Flush(buffer, out written));
+                output.Write(buffer, 0, written);
+            }
+
+            Assert.Equal(OperationStatus.Done, encoder.Compress([], buffer, out _, out int last, true));
+            output.Write(buffer, 0, last);
+            return output.ToArray();
+        }
+
+        byte[] flushed = Flushed(1);
+        Assert.Equal(input, Lzma2.Decompress(flushed, property));
+        Assert.Equal(flushed, Flushed(3));
+    }
+
     [Fact]
     public void JobSettingsOutOfRangeAreRefused()
     {
