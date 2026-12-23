@@ -100,8 +100,6 @@ public sealed class Lzma2Encoder : IQueuedEncoder
 /// </remarks>
 public sealed class LzmaEncoder : IQueuedEncoder
 {
-    private const int PumpBytes = 1 << 20;
-
     private readonly LzmaEncoderCore _core;
     private readonly OutputQueue _queue = new();
     private bool _finished;
@@ -183,7 +181,7 @@ public sealed class LzmaEncoder : IQueuedEncoder
     bool IQueuedEncoder.Pump(bool drain)
     {
         WriteHeader();
-        int n = _core.Encode(drain, PumpBytes);
+        int n = _core.Encode(drain, _core.PumpLimit);
         _total += n;
         LzmaRangeEncoder rc = _core.RangeEncoder;
         if (rc.WrittenLength > 0)

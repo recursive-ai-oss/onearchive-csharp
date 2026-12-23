@@ -116,17 +116,9 @@ public sealed partial class LzmaDecoderCore
 
     /// <summary>Sets the dictionary size. Call <see cref="ResetDictionary"/> afterwards.</summary>
     /// <param name="size">The size in bytes; values below 4 KiB are raised to 4 KiB.</param>
-    /// <exception cref="CompressionLimitException">The size cannot be held in one array on this runtime.</exception>
-    public void SetDictionary(uint size)
-    {
-        size = Math.Max(size, LzmaProperties.MinimumDictionarySize);
-        if (size > Array.MaxLength - 2 * WindowSlack)
-        {
-            throw new CompressionLimitException("lzma", "MaxDictionarySize", Array.MaxLength - 2 * WindowSlack, size);
-        }
-
-        _dictionarySize = size;
-    }
+    /// <remarks>The window grows with the output, so a size larger than one array can hold costs nothing by itself; only output that
+    /// passes that much with such a dictionary raises <see cref="CompressionLimitException"/>.</remarks>
+    public void SetDictionary(uint size) => _dictionarySize = Math.Max(size, LzmaProperties.MinimumDictionarySize);
 
     /// <summary>Empties the dictionary: the next match may only reach back to bytes produced after this call.</summary>
     /// <param name="expectedOutput">How much output is expected, or 0 when unknown; it only picks the starting size of the window.</param>
@@ -137,7 +129,7 @@ public sealed partial class LzmaDecoderCore
         _total = 0;
         _matchLeft = 0;
         long start = expectedOutput > 0 ? Math.Clamp(expectedOutput, LzmaProperties.MinimumDictionarySize, 1 << 22) : InitialWindow;
-        _capacity = (int)Math.Min(_dictionarySize + (long)WindowSlack, start);
+        _capacity = (int)Math.Min(FullWindow, start);
         if (_window.Length < _capacity + WindowSlack)
         {
             _window = new byte[_capacity + WindowSlack];
@@ -349,12 +341,23 @@ public sealed partial class LzmaDecoderCore
         return (LzmaStatus)r;
     }
 
+    // The window capacity that holds the whole dictionary, and the most one array allows.
+    private long FullWindow => _dictionarySize + (long)WindowSlack;
+
+    private static int LargestWindow => Array.MaxLength - WindowSlack;
+
     private void AdvanceWindow()
     {
-        if (_capacity < _dictionarySize + (long)WindowSlack)
+        if (_capacity < FullWindow)
         {
             // Still filling the dictionary: grow instead of wrapping.
-            long target = Math.Min(_dictionarySize + (long)WindowSlack, (long)_capacity * 2);
+            long target = Math.Min(Math.Min(FullWindow, (long)_capacity * 2), LargestWindow);
+            if (target <= _capacity)
+            {
+                // The dictionary is larger than any array, so the window can neither grow nor wrap.
+                throw new CompressionLimitException("lzma", "MaxDictionarySize", LargestWindow, _dictionarySize);
+            }
+
             if (_window.Length < target + WindowSlack)
             {
                 byte[] bigger = new byte[target + WindowSlack];

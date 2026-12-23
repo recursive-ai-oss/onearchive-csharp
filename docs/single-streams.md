@@ -10,4 +10,4 @@ normative rules (detection order, the entry name, writing) are in `archive.md` (
 | Detection | magic bytes first, then the first 512 bytes of the decompressed stream, then the file name |
 | Entry name | the gzip header's file name, else the archive name without its compression extension, else `data` |
 | Writing | exactly one regular file; levels through `ArchiveCreateOptions.CompressionLevel` |
-| Limits | the whole decompressed stream is metered against `MaxTotalSize` and `MaxExpansionRatio`; the window (Zstandard) or dictionary (xz, lzip) a stream may declare is limited by `MaxWindowSize`, 8 MiB by default |
+| Limits | the whole decompressed stream is metered against `MaxTotalSize` and `MaxExpansionRatio`; the window (Zstandard) or dictionary (xz, lzip) a stream may declare is limited by `MaxWindowSize`, 128 MiB by default |

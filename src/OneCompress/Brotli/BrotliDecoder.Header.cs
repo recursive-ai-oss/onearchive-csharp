@@ -761,7 +761,8 @@ public sealed partial class BrotliDecoder
         return true;
     }
 
-    // Makes room in the ring for a meta-block of the given length, before anything has wrapped.
+    // Makes room in the ring for a meta-block of the given length, before anything has wrapped. The length is only what the header
+    // claims, so it reserves no more than the output already produced (or 64 KiB); the ring doubles as the bytes actually arrive.
     private void PrepareRing(long length)
     {
         if (_cap >= _maxCap)
@@ -769,7 +770,7 @@ public sealed partial class BrotliDecoder
             return;
         }
 
-        long want = Math.Min(_maxCap, (long)BitOperations.RoundUpToPowerOf2((uint)Math.Min(_totalOut + length, int.MaxValue / 2)));
+        long want = Math.Min(_maxCap, (long)BitOperations.RoundUpToPowerOf2((uint)Math.Min(_totalOut + Math.Min(length, Math.Max(_totalOut, 1 << 16)), int.MaxValue / 2)));
         if (want > _cap)
         {
             GrowRingTo((int)want);

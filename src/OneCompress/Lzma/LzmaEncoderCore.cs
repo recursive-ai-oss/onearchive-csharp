@@ -111,6 +111,25 @@ public sealed partial class LzmaEncoderCore
         Reset();
     }
 
+    // How many bytes the stream encoders ask for per Encode call, so that their output queue stays small. A parse never looks past the
+    // limit of its call, so the limit is part of what decides the bytes: it must depend on the position in the stream alone, never on
+    // where a call started (which follows from how the caller cut its writes). It is the next multiple of 1 MiB; a window too small
+    // to hold that much at once only has the first one, and a smaller window still has none.
+    internal int PumpLimit
+    {
+        get
+        {
+            const int Step = 1 << 20;
+            long position = Position;
+            if (_windowDictionary >= Step)
+            {
+                return Step - (int)(position % Step);
+            }
+
+            return position < Step && _maxCapacity > Step + LookaheadLength ? Step - (int)position : int.MaxValue;
+        }
+    }
+
     // True while the encoder drains for a flush: the stream goes on, so the bytes after the end of the window are not known yet.
     // Positions too close to the end to be compared in full are then left out of the match finder (see MinimumLookaheadToRecord)
     // and recorded later, when their bytes are all there. At the end of a stream there is nothing to wait for, and they are recorded as usual.

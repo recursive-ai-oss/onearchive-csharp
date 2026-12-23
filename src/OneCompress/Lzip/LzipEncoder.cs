@@ -73,7 +73,6 @@ public sealed class LzipOptions
 /// </remarks>
 public sealed class LzipEncoder : IQueuedEncoder
 {
-    private const int PumpBytes = 1 << 20;
     private const int HeaderSize = 6;
     private const int TrailerSize = 20;
 
@@ -121,6 +120,8 @@ public sealed class LzipEncoder : IQueuedEncoder
     /// <returns>The byte for the smallest expressible size that is at least <paramref name="size"/>.</returns>
     public static byte EncodeDictionarySize(uint size)
     {
+        // lzip manual, "File format": valid dictionary sizes are 4 KiB to 512 MiB.
+        size = Math.Max(size, LzmaProperties.MinimumDictionarySize);
         for (int log = 12; log <= 29; log++)
         {
             uint b = 1u << log;
@@ -217,7 +218,7 @@ public sealed class LzipEncoder : IQueuedEncoder
             return false;
         }
 
-        int n = _core.Encode(drain, PumpBytes);
+        int n = _core.Encode(drain, _core.PumpLimit);
         LzmaRangeEncoder rc = _core.RangeEncoder;
         if (rc.WrittenLength > 0)
         {

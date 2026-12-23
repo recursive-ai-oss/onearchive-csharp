@@ -36,6 +36,7 @@ public sealed class Lzma2Decoder : IStepDecoder
     private int _bufferEnd;
     private Phase _phase;
     private bool _faulted;
+    private bool _completed;
     private bool _started;
     private long _inOffset;
     private long _totalOut;
@@ -95,7 +96,7 @@ public sealed class Lzma2Decoder : IStepDecoder
     /// <exception cref="CompressionFormatException">The input ended before the end-of-stream control byte.</exception>
     public void ThrowIfIncomplete()
     {
-        if (!IsAtFrameBoundary)
+        if (!IsAtFrameBoundary || !_completed)
         {
             throw new CompressionFormatException(Format, _inOffset, "more compressed data", isTruncated: true);
         }
@@ -166,6 +167,7 @@ public sealed class Lzma2Decoder : IStepDecoder
     private void StartStream()
     {
         _phase = Phase.Control;
+        _completed = false;
         _started = false;
         _needDictionaryReset = true;
         _needProperties = true;
@@ -193,6 +195,7 @@ public sealed class Lzma2Decoder : IStepDecoder
                         _started = false;
                         _needDictionaryReset = true;
                         _needProperties = true;
+                        _completed = true;
                         return OperationStatus.Done;
                     }
 

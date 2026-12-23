@@ -76,7 +76,10 @@ Stream position of window index `i` is `i - 1 + slid`, where `slid` counts the b
   When the window is full it moves down so that `history` bytes before the next position stay; every stored position moves with it.
   Positions at or below the shift become "empty" (0).
 - Parsing starts only when 4385 bytes (`4096` parse window, `273` longest match, `16` margin) follow the position, unless the caller
-  drains (final block, `Flush`). So a decision never depends on how the input was cut into calls. A drain shortens the parse window near
+  drains (final block, `Flush`). So a decision never depends on how the input was cut into calls.
+- The `.lzma` and lzip encoders code in runs that end at multiples of 1 MiB of the stream position (per lzip member), and the parse
+  window stops at the end of its run. With a dictionary below 1 MiB only the first multiple applies, and only when the window can
+  hold more than 1 MiB plus 4385 bytes; smaller windows have no such stop. LZMA2 runs end with their chunks instead. A drain shortens the parse window near
   the end of the data, which is why flush positions are part of an LZMA2 stream's definition.
 - `inputLength` and block/member sizes only change memory: a known input shortens the dictionary used for distances and for the cyclic
   arrays to the input length (no distance can exceed it), and an xz block or lzip member size caps both the dictionary and the hash table
@@ -187,7 +190,7 @@ the block boundaries (they are at exact multiples of it); with 0 the whole input
 
 Header `LZIP`, version 1, dictionary byte; the LZMA stream with lc/lp/pb 3/0/2 ends with the end marker; trailer CRC-32, data size and
 member size (little endian). The dictionary byte is `log2 | wedges << 5` for the smallest `2^log2 - wedges * 2^(log2 - 4)` (log2
-12 to 29, wedges 0 to 7) that is at least the dictionary size. `MemberSize` cuts the input into members of that many uncompressed bytes;
+12 to 29, wedges 0 to 7) that is at least the dictionary size and at least 4 KiB, the smallest the format allows. `MemberSize` cuts the input into members of that many uncompressed bytes;
 empty input is one empty member.
 
 ## Results against the reference tools
