@@ -150,7 +150,9 @@ Other behaviour, fixed:
   (`RestorePermissions`, default true); modification times for files and directories (`RestoreTimes`, default true).
 - A file that fails midway (limit hit, truncation, cancellation) is deleted; earlier entries stay. `Extract` and
   `ExtractAsync` check the token after every read.
-- On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link.
+- On Windows the `/` in a link target is stored as `\`, which Windows needs to open the link. A link whose target is a
+  directory when the extraction ends, early or not, is made a directory link, whether the target came before or after it.
+  A link to something that is not there stays a file link, even if a directory appears there later.
 - Races with other processes changing the target while it is extracted are not defended against.
 
 ### Limits (`ArchiveLimits`)
@@ -300,7 +302,8 @@ the options; the hash matrix entries `tar-write/*`, `tar-zst/*`, `tar-lz4/*` and
 sorted by name (ordinal, UTF-16 code units), depth first. Times come from the file system (100 ns), modes from the file
 (`0644`/`0755` where the platform has none), uid and gid are 0 with no names (not readable from managed code), symbolic links are
 stored as links (`FollowSymlinks` stores what they lead to, with its size, times and mode; a link that leads nowhere is
-`FileNotFoundException`). A FIFO or block device is refused (`ArchiveUnsupportedException`) without being opened, and so is a
+`FileNotFoundException`; a followed link that leads to a directory containing one the walk is inside, itself included, is
+`InvalidOperationException`, as is nesting deeper than 128 levels; a directory reached by two links is added under each). A FIFO or block device is refused (`ArchiveUnsupportedException`) without being opened, and so is a
 character device found inside a directory, and a socket (`IOException`); one named to `Add` itself is stored as an empty file. Windows and
 browser-wasm have no such files to detect. `Normalize = true` sorts all entries by
 name (stable, ordinal), sets the time to `NormalizedTime` (default the epoch), owners to 0 with no names, drops access and

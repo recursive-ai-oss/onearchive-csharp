@@ -56,7 +56,8 @@ public sealed class DeflateDecompressionOptions
     /// <summary>
     /// Gets a value indicating whether input after the end of the stream is ignored by <see cref="Deflate"/>, <see cref="ZLib"/>,
     /// <see cref="GZip"/> and the read-mode stream, instead of raising <see cref="CompressionFormatException"/>. For gzip, trailing bytes
-    /// that do not start a member (1F 8B) are the ignored part. The default is false.
+    /// that do not start a member (1F 8B) are the ignored part. Zero bytes after the last gzip member are accepted whatever this says,
+    /// as block devices and tape pad files with them. The default is false.
     /// </summary>
     public bool AllowTrailingData { get; init; }
 }

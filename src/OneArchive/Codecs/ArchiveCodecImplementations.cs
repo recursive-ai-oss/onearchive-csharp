@@ -65,7 +65,7 @@ internal sealed class Lz4ArchiveCodec : ArchiveCodec
 internal sealed class DeflateArchiveCodec : ArchiveCodec
 {
     public override Stream OpenDecompress(Stream source, ArchiveLimits limits) =>
-        new DeflateCodecStream(source, DeflateFormat.GZip, new DeflateDecompressionOptions { MaxOutputSize = long.MaxValue }) { AllowZeroPadding = true };
+        new DeflateCodecStream(source, DeflateFormat.GZip, new DeflateDecompressionOptions { MaxOutputSize = long.MaxValue });
 
     public override Stream OpenCompress(Stream sink, int? level, bool leaveOpen) =>
         new DeflateEncoderStream(sink, DeflateFormat.GZip, new DeflateOptions { Level = level ?? DeflateOptions.DefaultLevel }, leaveOpen);

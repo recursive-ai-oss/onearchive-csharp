@@ -95,9 +95,11 @@ public sealed class XzDecoder : IStepDecoder
 
     /// <summary>Creates a decoder.</summary>
     /// <param name="options">Limits and checks; <see langword="null"/> for <see cref="XzDecompressionOptions.Default"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><c>MaxOutputSize</c> is negative.</exception>
     public XzDecoder(XzDecompressionOptions? options = null)
     {
         _options = options ?? XzDecompressionOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfNegative(_options.MaxOutputSize, nameof(options));
         _innerOptions = new LzmaDecompressionOptions { MaxDictionarySize = _options.MaxDictionarySize, MaxOutputSize = long.MaxValue };
     }
 

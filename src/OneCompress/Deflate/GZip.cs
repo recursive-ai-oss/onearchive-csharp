@@ -7,7 +7,7 @@ namespace RecursiveAI.OneCompress.Deflate;
 public static class GZip
 {
     /// <summary>Decompresses a buffer holding a gzip file (RFC 1952), one or more members. Concatenated members are decoded one after the other and their output is joined, as the gzip tool does.</summary>
-    /// <param name="source">The compressed data. It must end where the stream ends (see <see cref="DeflateDecompressionOptions.AllowTrailingData"/>).</param>
+    /// <param name="source">The compressed data. It must end where the last member ends; zero bytes after it are accepted as padding (for anything else see <see cref="DeflateDecompressionOptions.AllowTrailingData"/>).</param>
     /// <param name="options">Limits and the preset dictionary; <see langword="null"/> for <see cref="DeflateDecompressionOptions.Default"/>.</param>
     /// <returns>The decompressed bytes.</returns>
     /// <exception cref="CompressionFormatException">The data is empty, truncated or corrupt, a checksum does not match, or input follows the end of the stream.</exception>

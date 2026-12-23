@@ -104,6 +104,7 @@ public sealed partial class DeflateDecoder
     private uint _headerCrc;
     private byte _gzipFlags;
     private uint _storedCrc;
+    private bool _padded;
 
     /// <summary>Creates a decoder.</summary>
     /// <param name="format">The wrapper to expect.</param>
@@ -149,6 +150,7 @@ public sealed partial class DeflateDecoder
     public void Reset()
     {
         _state = State.Start;
+        _padded = false;
         _faulted = false;
         _bits = 0;
         _bitCount = 0;
@@ -180,6 +182,8 @@ public sealed partial class DeflateDecoder
     /// <see cref="OperationStatus.Done"/> when a unit is complete and fully written (the next call starts a new unit);
     /// <see cref="OperationStatus.DestinationTooSmall"/> when more output is waiting; <see cref="OperationStatus.NeedMoreData"/>
     /// when all input is used and the unit is incomplete. It never returns <see cref="OperationStatus.InvalidData"/>: bad input throws.
+    /// For gzip, zero bytes after a member are padding: a call that consumes them returns <see cref="OperationStatus.Done"/>, and
+    /// anything but zeros after them, another member included, throws.
     /// </returns>
     /// <exception cref="CompressionFormatException">The data is malformed, or a checksum does not match. After this the decoder refuses calls until <see cref="Reset"/>.</exception>
     /// <exception cref="CompressionLimitException">The output would pass <see cref="DeflateDecompressionOptions.MaxOutputSize"/>, or a gzip header field is too long.</exception>
@@ -194,6 +198,24 @@ public sealed partial class DeflateDecoder
 
         consumed = 0;
         written = 0;
+
+        // Zero bytes after a gzip member pad a file out to a block or record. Once they start, nothing else may follow: another
+        // member after them is trailing data.
+        if (_format == DeflateFormat.GZip && IsAtFrameBoundary && _totalIn > 0 && !source.IsEmpty && (_padded || source[0] == 0))
+        {
+            int other = source.IndexOfAnyExcept((byte)0);
+            consumed = other < 0 ? source.Length : other;
+            _totalIn += consumed;
+            _padded = true;
+            if (other >= 0)
+            {
+                _faulted = true;
+                throw new CompressionFormatException(_name, _totalIn, "only zero bytes after the zero padding that follows the data");
+            }
+
+            return OperationStatus.Done;
+        }
+
         long allowed = _maxOutput - _totalOut;
         bool limited = destination.Length > allowed;
         Span<byte> dst = limited ? destination[..(int)Math.Max(0, allowed)] : destination;
