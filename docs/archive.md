@@ -45,9 +45,9 @@ Archive.Create("backup.tar.zst").Add("assets/").Add("notes.txt", "docs/notes.txt
 ```
 
 `Archive.Create(path)` chooses the format and compression from the extension (`.tar`, `.tar.zst`/`.tzst`, `.tar.lz4`/`.tlz4`,
-`.tar.gz`/`.tgz`, `.tar.xz`/`.txz`, `.tar.lz`/`.tlz`, `.zip`, `.cfb`, and `.gz`/`.zst`/`.lz4`/`.xz`/`.lz` for one compressed file) unless `ArchiveCreateOptions.Format`/`Compression` say otherwise. An extension
+`.tar.gz`/`.tgz`, `.tar.bz2`/`.tbz2`/`.tbz`, `.tar.xz`/`.txz`, `.tar.lz`/`.tlz`, `.zip`, `.cfb`, and `.gz`/`.bz2`/`.zst`/`.lz4`/`.xz`/`.lz` for one compressed file) unless `ArchiveCreateOptions.Format`/`Compression` say otherwise. An extension
 that names no writable format and no `Format` option is an `ArgumentException`. `Archive.Create(Stream)` defaults to
-uncompressed tar. `.tar.bz2` and `.bz2` can be read, not written.
+uncompressed tar.
 
 ### Detection
 
@@ -166,7 +166,7 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 | `MaxPathLength` | 4096 chars | entry name and link target |
 | `MaxPathDepth` | 64 components | entry name |
 | `MaxExpansionRatio` | 1000 | bytes produced (tar stream bytes plus sparse holes) per byte read from the file, only once more than 32 MiB were produced; `Archive` only; 0 disables |
-| `MaxWindowSize` | 8 MiB | Zstandard window, or xz/lzip dictionary, a compressed archive may declare (xz presets 0 to 6 and lzip levels 0 to 6 fit; raise it for the larger presets) |
+| `MaxWindowSize` | 128 MiB | Largest Zstandard window, xz or lzip dictionary, or brotli window a compressed archive may declare; every zstd level, xz preset and lzip level fits. A decoder's window grows with the data it produces, up to the declared size (about twice that for Zstandard), and is not reserved from the header. 7z LZMA and LZMA2 folders are bounded by `SevenZipReaderOptions.MaxDictionarySize` (64 MiB) instead |
 
 Tar adds (`TarReaderOptions`): `MaxExtendedHeaderSize` 1 MiB (one pax or long-name record block, checked before it is
 buffered) and `MaxSparseRegions` 100,000. `MaxExtendedHeaderSize` also bounds, together, the pax headers that precede one

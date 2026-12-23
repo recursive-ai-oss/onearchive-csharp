@@ -67,8 +67,7 @@ chain buffer when an xz block has filters. Steady-state decoding allocates nothi
   dictionary); 0x80 and above are LZMA chunks, bits 5-6 choosing the reset level (none, state, state + new properties,
   all + dictionary). Sizes are 21 bits of unpacked and 16 bits of packed size, each plus one.
 - Rules the decoder enforces (violations are `CompressionFormatException` naming the offset): the first chunk resets the
-  dictionary; after a dictionary reset the first LZMA chunk carries properties (control >= 0xC0); an LZMA chunk that follows
-  an uncompressed chunk needs at least a state reset; control values 3-0x7F are invalid; `lc + lp <= 4`; the LZMA data of a chunk
+  dictionary; after a dictionary reset, by an uncompressed chunk too, the first LZMA chunk carries properties (control >= 0xC0); control values 3-0x7F are invalid; `lc + lp <= 4`; the LZMA data of a chunk
   uses exactly its packed size and produces exactly its unpacked size, and the chunk's range decoder must end clean.
 - The dictionary property byte is 0-40: size `(2 | (b & 1)) << (b / 2 + 11)`, and 40 means 4 GiB - 1. Above 40 is an error.
 
