@@ -15,8 +15,8 @@ internal static class LzmaJobs
     public static int AutoJobSize(uint dictionarySize) => dictionarySize <= 1 << 20 ? 4 << 20 : 12 << 20;
 
     // xz blocks are independent: three dictionaries and at least 1 MiB, the block size the xz tool's manual documents for its
-    // threaded mode.
-    public static int AutoBlockSize(uint dictionarySize) => (int)Math.Min(Math.Max(1L << 20, 3L * dictionarySize), MaxJobSize);
+    // threaded mode, and at most 48 MiB so that the large dictionaries still give several threads something to do.
+    public static int AutoBlockSize(uint dictionarySize) => (int)Math.Clamp(3L * dictionarySize, 1 << 20, 48 << 20);
 
     // The job size in bytes an LZMA2 stream is cut into, or 0 for none. Asking for any number of threads but one without
     // naming a size takes the automatic one, whatever the machine can then run, so the bytes depend on the options alone.

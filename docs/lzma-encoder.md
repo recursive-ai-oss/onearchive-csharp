@@ -100,8 +100,9 @@ default's and are a little larger (the figures are below).
 - The automatic size (-1) of LZMA2 is 4 MiB when the dictionary is at most 1 MiB and 12 MiB when it is larger, whatever the
   input length and the machine. A dictionary much larger than a job therefore **gains little once threads are on**: a match
   cannot reach further back than a job and its overlap, 15 MiB at the automatic size.
-- The automatic block size (-1) of xz is three times the dictionary, at least 1 MiB and at most 1 GiB: the block size the `xz`
-  manual documents for its threaded mode. Blocks are independent, so they have no overlap.
+- The automatic block size (-1) of xz is three times the dictionary, at least 1 MiB and at most 48 MiB. Three dictionaries is
+  the block size the `xz` manual documents for its threaded mode; the upper limit, reached from preset 7, lets large inputs use
+  several threads at the high presets too. Blocks are independent, so they have no overlap.
 - The size decides the bytes; the thread count never does, nor does how the input is split into calls. With no size set,
   `Workers` 1 writes the unsplit stream, and any other value uses the automatic size: the same bytes for all of them, on any
   machine and in a browser, and the same as `Workers` 1 with the automatic size. (Zstandard differs: its `Workers` does nothing
@@ -119,8 +120,25 @@ those of the 7z writer's levels 1, 5 and 9 (dictionaries of 256 KiB, 32 MiB and 
 | Level 5 | 12 MiB, 3 MiB | 0.30% to 0.83% |
 | Level 9 | 12 MiB, 3 MiB | 0.37% to 0.95% |
 
-Data that repeats at distances beyond a job's reach can lose far more. xz blocks share nothing: at the automatic size they
-were 0.03% to 0.45% larger than one block on a 48 MB mix of documentation and code at presets 1, 3 and 6.
+Data that repeats at distances beyond a job's reach can lose far more.
+
+xz blocks share nothing, so they are larger than LZMA2 jobs and still cost more for their size. Compared with one block, on the
+same inputs (the three lengths of the Silesia tar, then the assemblies); presets 7 and 8 were not measured:
+
+| Preset | Block | Silesia: 50, 100, 212 MB | Assemblies |
+|---|---|---|---|
+| 1 | 3 MiB (automatic) | +0.74%, +0.59%, +0.44% | +1.65% |
+| 6 | 24 MiB (automatic) | +0.19%, +0.46%, +0.53% | +0.58% |
+| 6 | 12 MiB | +0.83%, +0.98%, +1.18% | +2.34% |
+| 9 | 48 MiB (automatic) | 0%, +0.46%, +0.32% | +0.69% |
+| 9 | 24 MiB | +0.58%, +0.96%, +1.09% | +4.52% |
+
+What follows from independent blocks:
+
+- **Threads are limited by the number of blocks.** A 50 MB input at preset 6 is two or three blocks, so at most that many
+  threads work on it. A smaller `BlockSize` uses more threads, for a size cost like that in the table.
+- **A dictionary larger than a block gains nothing with threads on**, whether set explicitly or from the preset: no match
+  reaches outside its block. At the automatic size that is any dictionary above 48 MiB, preset 9's 64 MiB included.
 
 **Memory.** With one thread, the encoder's usual memory (tables sized for at most one job and its overlap), and up to `2O` for
 the bytes kept to prime the next job. With `T` threads, jobs of `J` bytes and an overlap of `O` (0 for xz), at most about
@@ -144,8 +162,8 @@ levels 4 to 9. For xz (`O = 0`):
 
 | xz preset | 0 | 1 | 2 | 3 | 4 | 5, 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|
-| Block | 1 MiB | 3 MiB | 6 MiB | 12 MiB | 12 MiB | 24 MiB | 48 MiB | 96 MiB | 192 MiB |
-| Per thread | 5 MiB | 17 MiB | 33 MiB | 65 MiB | 81 MiB | 161 MiB | 313 MiB | 552 MiB | 1 GiB |
+| Block | 1 MiB | 3 MiB | 6 MiB | 12 MiB | 12 MiB | 24 MiB | 48 MiB | 48 MiB | 48 MiB |
+| Per thread | 5 MiB | 17 MiB | 33 MiB | 65 MiB | 81 MiB | 161 MiB | 313 MiB | 456 MiB | 592 MiB |
 
 To use less, set `Workers` or a smaller size.
 
