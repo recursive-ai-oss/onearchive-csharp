@@ -89,7 +89,13 @@ internal sealed class PpmdDecoderCore
     private bool _started;
     private bool _done;
     private bool _markerRead;
-    private bool _released;
+    // Who may touch the model. It reads its memory without bounds checks and relies on that memory being as it left it, so it must
+    // not be entered twice at once, after its memory was given away, or after a call that stopped in the middle of a symbol.
+    private const int Idle = 0;
+    private const int InCall = 1;
+    private const int Released = 2;
+    private const int Failed = 3;
+    private int _use;
     private Action<byte[]>? _giveBack;
     private long _inputOffset;
     private long _produced;
@@ -114,10 +120,27 @@ internal sealed class PpmdDecoderCore
     /// </summary>
     internal void Release()
     {
-        if (Interlocked.Exchange(ref _giveBack, null) is { } giveBack)
+        // A call still running on another thread keeps the model: its memory is then left to the garbage collector.
+        if (_giveBack is { } giveBack
+            && (Interlocked.CompareExchange(ref _use, Released, Idle) == Idle || Interlocked.CompareExchange(ref _use, Released, Failed) == Failed))
         {
-            _released = true;
+            _giveBack = null;
             giveBack(_model.DetachMemory());
+        }
+    }
+
+    private void Enter()
+    {
+        switch (Interlocked.CompareExchange(ref _use, InCall, Idle))
+        {
+            case Idle:
+                return;
+            case Released:
+                throw new ObjectDisposedException(GetType().FullName);
+            case Failed:
+                throw new CompressionFormatException(_format, _inputOffset, "no more calls after decoding failed");
+            default:
+                throw new InvalidOperationException("The decoder is in use by another call.");
         }
     }
 
@@ -135,7 +158,23 @@ internal sealed class PpmdDecoderCore
             return OperationStatus.Done;
         }
 
-        ObjectDisposedException.ThrowIf(_released, this);
+        Enter();
+        int after = Failed;
+        try
+        {
+            OperationStatus status = ReadEndMarkerCore(source, out consumed);
+            after = status == OperationStatus.InvalidData ? Failed : Idle;
+            return status;
+        }
+        finally
+        {
+            Volatile.Write(ref _use, after);
+        }
+    }
+
+    private OperationStatus ReadEndMarkerCore(ReadOnlySpan<byte> source, out int consumed)
+    {
+        consumed = 0;
         int pos = 0;
         int sym = _model.DecodeSymbol(source, ref pos);
         if (sym == -3)
@@ -165,7 +204,24 @@ internal sealed class PpmdDecoderCore
             return OperationStatus.Done;
         }
 
-        ObjectDisposedException.ThrowIf(_released, this);
+        Enter();
+        int after = Failed;
+        try
+        {
+            OperationStatus status = DecompressCore(source, destination, out consumed, out written, isFinalBlock);
+            after = Idle;
+            return status;
+        }
+        finally
+        {
+            Volatile.Write(ref _use, after);
+        }
+    }
+
+    private OperationStatus DecompressCore(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written, bool isFinalBlock)
+    {
+        consumed = 0;
+        written = 0;
         int pos = 0;
         if (!_started)
         {

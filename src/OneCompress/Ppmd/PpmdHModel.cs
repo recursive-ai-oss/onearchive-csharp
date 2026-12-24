@@ -119,6 +119,7 @@ public sealed partial class PpmdHModel : IPpmdModel
     {
         RestartModel();
         _rangeActive = false;
+        _stopped = false;
         _outStart = 0;
         _outLen = 0;
     }
