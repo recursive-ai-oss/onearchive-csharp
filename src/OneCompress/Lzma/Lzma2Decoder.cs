@@ -17,6 +17,8 @@ namespace RecursiveAI.OneCompress.Lzma;
 /// </remarks>
 public sealed class Lzma2Decoder : IStepDecoder
 {
+    private DecoderGuard _guard;
+
     private const string Format = "lzma2";
     private const int MaxCompressedChunk = 1 << 16;
 
@@ -112,8 +114,21 @@ public sealed class Lzma2Decoder : IStepDecoder
     /// <returns><see cref="OperationStatus.Done"/> after the end-of-stream control byte, <see cref="OperationStatus.DestinationTooSmall"/> when output is waiting, <see cref="OperationStatus.NeedMoreData"/> when all input was used.</returns>
     /// <exception cref="CompressionFormatException">The data is invalid.</exception>
     /// <exception cref="CompressionLimitException">The output passes <see cref="LzmaDecompressionOptions.MaxOutputSize"/>.</exception>
-    /// <exception cref="InvalidOperationException">A previous call threw and <see cref="Reset()"/> was not called.</exception>
+    /// <exception cref="InvalidOperationException">A previous call threw and <see cref="Reset()"/> was not called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         if (_faulted)
         {
