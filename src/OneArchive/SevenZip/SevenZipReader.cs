@@ -191,7 +191,7 @@ public sealed class SevenZipReader : ArchiveReader
         }
 
         bool encrypted = RequirePassword(entry);
-        if (_seq is null || _seqFolder != entry.FolderIndex)
+        if (_seq is null || _seqFolder != entry.FolderIndex || _seq.IsBusy)
         {
             _seq?.Dispose();
             _seq = NewCursor(entry.FolderIndex);
@@ -749,6 +749,16 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
     private Stream? _stream;
     private uint _crc;
 
+    // One read at a time: a read that is still running when its stream is closed goes on using the decoder, and the reader must
+    // neither give that decoder to another stream nor free what it holds.
+    private int _busy;
+
+    public bool IsBusy => Volatile.Read(ref _busy) != 0;
+
+    public bool TryEnter() => Interlocked.CompareExchange(ref _busy, 1, 0) == 0;
+
+    public void Exit() => Volatile.Write(ref _busy, 0);
+
     public long Position { get; private set; }
 
     /// <summary>Raises the folder's earlier error for a file that starts at <paramref name="start"/>, at or after the damage.</summary>
@@ -820,20 +830,29 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
         }
     }
 
+    // A busy cursor is left to the garbage collector: its buffers and model memory must not be handed on while the read runs.
     public void Dispose()
     {
-        _stream?.Dispose();
-        _stream = null;
+        if (TryEnter())
+        {
+            _stream?.Dispose();
+            _stream = null;
+            Exit();
+        }
     }
 }
 
 /// <summary>The content of one entry: a window of its folder's unpacked stream, with the entry's CRC-32 checked at the end.</summary>
-internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<SevenZipFolderCursor>? release, SevenZipEntry entry, bool verify, bool encrypted = false) : Stream
+internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<SevenZipFolderCursor>? release, SevenZipEntry entry, bool verify, bool encrypted = false) : Stream, IPoolUser
 {
+    // Retired by Dispose. A read that has not returned by then keeps the cursor to itself.
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private long _pos;
     private long _hashed; // The CRC covers the entry's first _hashed bytes.
     private uint _crc;
-    private bool _released;
     private bool _damaged;
     private readonly bool _check = verify && entry.Crc32 is not null;
 
@@ -883,6 +902,24 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
             return 0;
         }
 
+        using var call = PoolUse.Hold(this);
+        if (!cursor.TryEnter())
+        {
+            throw new InvalidOperationException("Another read on this reader is still running.");
+        }
+
+        try
+        {
+            return ReadHeld(buffer, left);
+        }
+        finally
+        {
+            cursor.Exit();
+        }
+    }
+
+    private int ReadHeld(Span<byte> buffer, long left)
+    {
         if (buffer.Length > left)
         {
             buffer = buffer[..(int)left];
@@ -982,10 +1019,10 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && release is not null && !_released)
+        // Not handed back while a read is running, so that no other stream gets the decoder that read is in.
+        if (disposing && _pool.Retire())
         {
-            _released = true;
-            release(cursor);
+            release?.Invoke(cursor);
         }
 
         base.Dispose(disposing);
