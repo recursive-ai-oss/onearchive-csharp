@@ -100,6 +100,9 @@ internal sealed class ArchiveExtractor
 
     // Bytes written as copies for hard links: held to MaxTotalSize with the rest, but not part of BytesWritten.
     private long _copied;
+
+    // Directories made only because an entry's path needed them: no entry count bounds these.
+    private int _impliedDirectories;
     private int _damaged;
     private readonly List<string> _damagedNames = [];
 
@@ -547,7 +550,17 @@ internal sealed class ArchiveExtractor
                 throw Unsafe(entry, "existing-file", $"'{key}' is a file, not a directory");
             }
 
-            MakeDirectory(next);
+            if (!Directory.Exists(next))
+            {
+                if (_impliedDirectories >= _options.Limits.MaxEntryCount)
+                {
+                    throw new CompressionLimitException(_format, nameof(ArchiveLimits.MaxEntryCount), _options.Limits.MaxEntryCount, _impliedDirectories + 1L);
+                }
+
+                _impliedDirectories++;
+                MakeDirectory(next);
+            }
+
             current = next;
             if (direct)
             {

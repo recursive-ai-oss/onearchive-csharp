@@ -194,7 +194,7 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 | Property | Default | Checked |
 |---|---|---|
 | `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data; and, when extracting, the bytes written including the copies made for hard links, before each copy |
-| `MaxEntryCount` | 100,000 | per entry |
+| `MaxEntryCount` | 100,000 | per entry; and, when extracting, apart from the entries, the directories created only because an entry's path needs them (not those already there or listed as entries of their own before they are needed), before each is created; one that an entry names afterwards stays counted |
 | `MaxPathLength` | 4096 chars | entry name and link target |
 | `MaxPathDepth` | 64 components | entry name |
 | `MaxExpansionRatio` | 1000 | bytes produced (tar stream bytes plus sparse holes) per byte read from the file, only once more than 32 MiB were produced; `Archive` only; 0 disables |

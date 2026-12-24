@@ -64,7 +64,11 @@ public sealed class ArchiveLimits
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
-    /// <summary>Gets the most entries an archive may hold. Default 100,000.</summary>
+    /// <summary>
+    /// Gets the most entries an archive may hold. Extraction also holds to this number, counted apart from the entries, the
+    /// directories it creates only because an entry's path needs them (counted as each is created, also when a later entry names
+    /// it). Default 100,000.
+    /// </summary>
     public int MaxEntryCount { get; init; } = DefaultMaxEntryCount;
 
     /// <summary>Gets the longest entry name or link target, in characters. Default 4096.</summary>
