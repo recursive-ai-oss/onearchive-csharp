@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-24
+
+Patch over 1.3.1 with one fix. No public API change, and compressed bytes are unchanged for every codec and level.
+
+### Fixed
+
+- **Compound files (.xls, .doc, .ppt, .msg) opened with `Recovery`:** a stream or storage whose name has a valid length but no closing null got extra characters at the end of its name, for example `Workbook` followed by a space, so looking it up by name failed. The name now ends at its stated length, as in 1.2.x, and the missing null is still reported in `Damage`. Affected: 1.3.0 and 1.3.1. Reading without `Recovery` refuses such files, as before.
+
+### Changed
+
+- As a result, when a file's name length wrongly leaves out the closing null, recovery again gives the name without its last character, as in 1.2.x, and reports it. 1.3.0 and 1.3.1 gave the whole name. A name whose length is invalid (0, odd or above 64), or 2, is still read up to its null.
+
 ## [1.3.1] - 2026-12-24
 
 Security patch over 1.3.0. No public API change, and compressed bytes are unchanged for every codec and level. **Update if your program opens archives it did not make itself, or reads an entry again after an error.**
@@ -362,7 +374,8 @@ First preview. Both codecs are preview and their public types carry `[Experiment
 - Input is treated as untrusted: the Zstandard decoder caps the window it will allocate (8 MiB by default), malformed input is a typed error, and every decoder has a fuzz target.
 - NativeAOT, trimming and browser WebAssembly are supported; output is byte-identical on every platform.
 
-[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.2
 [1.3.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.1
 [1.3.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.0
 [1.2.2]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.2
