@@ -51,17 +51,18 @@ All integers are little-endian.
   most two idle decoders are kept. Entries are listed in table order.
 - A folder is decoded from its start, so a file table can ask for far more decoding than the files hold: files listed out of
   order, gaps between files, or folders that share data blocks. This is bounded from the file table alone. Files are followed
-  in table order with one position: the folder of the file before and the offset at which it ended. For a file at offset `o`:
+  in table order with one position: the folder of the file before and the offset at which it ended. The position starts at
+  offset 0 of the folder of the first file that counts. For a file at offset `o`:
   - if it is in that folder and `o` is at or after the position `p`, it continues the pass: `o - p` is added;
-  - otherwise (another folder, or going back, and the first file) it starts a new pass:
+  - otherwise (another folder, or going back) it starts a new pass:
     `max(o, 1024 * cCFData)` is added, where `cCFData` is the block count of the file's folder. A pass decodes each block at
     most once, so this covers every file that continues it.
 
   The sum is one for the whole cabinet and separate from the total of the declared sizes. When it exceeds `MaxTotalSize`,
   listing that file and every later one raises `CompressionLimitException` (`Requested` is the sum at that file), before
   anything is decoded; opening one of them does too. Empty files and files continued from or into another cabinet add
-  nothing and do not move the position. With 32 KiB blocks and files that follow each other without gaps, a cabinet adds
-  about 1/32 of its folders' content.
+  nothing and do not move the position. With 32 KiB blocks and files that follow each other without gaps, the first folder adds
+  nothing and every further one about 1/32 of its content.
 - Folders that share data blocks are not refused as such.
 - Limits: `MaxEntryCount`, `MaxPathLength`, `MaxPathDepth`, `MaxTotalSize` (declared sizes, checked while listing),
   `MaxExpansionRatio` (compressed bytes counted per block including headers, output per block), `MaxWindowSize` (the LZX window,

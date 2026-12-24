@@ -102,22 +102,23 @@ public class CabExtraDecodingTests
     // Four blocks of 32 KiB a folder, so a new pass costs at least 4,096.
     public static TheoryData<int[][], long, int> Sums => new()
     {
-        // The first file of the cabinet starts a pass: its offset, or 1,024 a block if that is more.
-        { [[0, 0, 1]], 4096, 0 },
-        { [[0, 100, 1]], 4096, 0 },
-        { [[0, 4097, 1]], 4097, 0 },
+        // The position starts at the beginning of the first file's folder, so that file adds only its offset.
+        { [[0, 3000, 1]], 3000, 0 },
         { [[0, 10000, 1]], 10000, 0 },
+        { [[1, 3000, 1]], 3000, 0 },
 
         // At or after the position, the pass goes on: only what is passed over.
-        { [[0, 0, 100], [0, 100, 1]], 4096, 0 },
-        { [[0, 0, 100], [0, 500, 1]], 4496, 1 },
+        { [[0, 3000, 100], [0, 3100, 1]], 3000, 0 },
+        { [[0, 3000, 100], [0, 3500, 1]], 3400, 1 },
 
-        // Going back, and another folder, start a new pass; so does coming back to a folder further on.
-        { [[0, 0, 100], [0, 99, 1]], 8192, 1 },
-        { [[0, 0, 100], [0, 0, 1]], 8192, 1 },
-        { [[0, 0, 10], [1, 0, 10]], 8192, 1 },
-        { [[0, 0, 10], [1, 0, 10], [0, 10, 10]], 12288, 2 },
-        { [[0, 0, 10], [1, 0, 10], [0, 9000, 10]], 17192, 2 },
+        // Going back, and another folder, start a new pass: the offset, or 1,024 a block if that is more. So does coming
+        // back to a folder further on.
+        { [[0, 3000, 100], [0, 3099, 1]], 7096, 1 },
+        { [[0, 3000, 100], [0, 0, 1]], 7096, 1 },
+        { [[0, 3000, 10], [1, 0, 10]], 7096, 1 },
+        { [[0, 3000, 10], [1, 9000, 10]], 12000, 1 },
+        { [[0, 3000, 10], [1, 0, 10], [0, 3010, 10]], 11192, 2 },
+        { [[0, 3000, 10], [1, 0, 10], [0, 9000, 10]], 16096, 2 },
     };
 
     [Theory]
@@ -154,21 +155,21 @@ public class CabExtraDecodingTests
             files.Add((i, End, 1));
         }
 
-        Refused(List(Shared(500, 1000, Block, files)), 63, 32 * ((1024 * 1000) + End - 1));
+        Refused(List(Shared(500, 1000, Block, files)), 63, (32 * (End - 1)) + (31 * 1024 * 1000));
     }
 
     [Fact]
     public void TinyBlocksCountAsAKilobyteEach()
     {
         byte[] cab = Shared(1, 65535, 1, [.. Enumerable.Repeat((0, 65534L, 1), 100)]);
-        Refused(List(cab), 16, 17 * 1024 * 65535L);
+        Refused(List(cab), 16, 65534 + (16 * 1024 * 65535L));
     }
 
     [Fact]
     public void FoldersSharingTinyBlocksWithAFileThatSpansThemAreRefused()
     {
         byte[] cab = Shared(1000, 65535, 1, [.. Enumerable.Range(0, 1000).Select(i => (i, 0L, 65535))]);
-        Refused(List(cab), 16, 17 * 1024 * 65535L);
+        Refused(List(cab), 17, 17 * 1024 * 65535L);
     }
 
     [Theory]
@@ -208,10 +209,13 @@ public class CabExtraDecodingTests
     [Fact]
     public void EmptyAndSpanningFilesDoNotMoveThePosition()
     {
+        // Nor do they decide where it starts: the file at 3000 is the first that counts, so it adds its offset alone.
+        Assert.Null(List(Shared(2, 4, Block, [(1, 0, 0), (0xFFFE, 0, 10), (0, 3000, 10)]), 3000).Refusal);
+
         // Between two files that follow each other: one that goes on into the next cabinet (folder index 0xFFFE) and empty
         // ones, in this folder and another. Had any of them moved the position, the last file would start a second pass.
-        byte[] cab = Shared(2, 4, Block, [(0, 0, 4000), (0xFFFE, 100, 10), (0, 20, 0), (1, 0, 0), (0, 4000, 10)]);
-        (int listed, CompressionLimitException? refusal) = List(cab, 4096);
+        byte[] cab = Shared(2, 4, Block, [(0, 0, 4000), (0xFFFE, 5000, 10), (0, 5000, 0), (1, 0, 0), (0, 4000, 10)]);
+        (int listed, CompressionLimitException? refusal) = List(cab, 4020);
         Assert.Null(refusal);
         Assert.Equal(5, listed);
     }
@@ -221,7 +225,7 @@ public class CabExtraDecodingTests
     {
         // The second file goes back and takes the sum past the limit; the third, the empty one after it, adds nothing.
         byte[] cab = Shared(1, 4, Block, [(0, 0, 4000), (0, 3000, 10), (0, 0, 0)]);
-        var options = new CabReaderOptions { Limits = new ArchiveLimits { MaxTotalSize = 8191 } };
+        var options = new CabReaderOptions { Limits = new ArchiveLimits { MaxTotalSize = 4095 } };
         using var reader = new CabReader(new MemoryStream(cab), options);
         CabEntry first = reader.GetNextEntry()!;
         Assert.Throws<CompressionLimitException>(() => reader.GetNextEntry());

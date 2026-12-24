@@ -256,7 +256,8 @@ public sealed class CabReader : ArchiveReader
     // the same pass over the folder and costs the bytes it passes over. Any other file starts a new pass, which decodes each
     // block of the folder at most once: it costs its offset, and at least 1,024 for every block of the folder, as tiny
     // blocks take far more work than their bytes. The sum over the whole cabinet is held to MaxTotalSize, apart from the
-    // content's own total. It follows from the file table alone.
+    // content's own total. The position starts at the beginning of the folder of the first file that counts, so the first pass
+    // costs only that file's offset. It all follows from the file table alone.
     private void MeasureExtraDecoding()
     {
         _extra = new long[_items.Count];
@@ -269,6 +270,11 @@ public sealed class CabReader : ArchiveReader
             if (e.Continuation == CabContinuation.None && e.Size > 0)
             {
                 long offset = e.FolderOffset;
+                if (folder < 0)
+                {
+                    folder = e.FolderIndex;
+                }
+
                 extra += e.FolderIndex == folder && offset >= position
                     ? offset - position
                     : Math.Max(offset, 1024L * _folders[e.FolderIndex].BlockCount);
