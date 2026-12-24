@@ -178,5 +178,10 @@ public sealed class SevenZipReaderOptions
     /// with 2^power rounds (7-Zip writes 19, about 0.1 s), so this bounds the time a hostile archive can spend. A larger
     /// value raises <see cref="RecursiveAI.OneCompress.CompressionLimitException"/>. Default 24.
     /// </summary>
+    /// <remarks>It also bounds the key derivation of the whole archive, to 16 * 2^value + 2^16 rounds (by default 16 keys
+    /// at the highest cost, or 512 at 7-Zip's). Each derivation is charged 2^power + 64 rounds; the 64 most recently used
+    /// keys are kept and cost nothing again. An archive whose folders share a salt, as 7-Zip writes them, derives one key.
+    /// Passing the total raises the same exception, whose <c>Requested</c> is the lowest value that would have allowed the
+    /// derivation at hand.</remarks>
     public int MaxKeyDerivationPower { get; init; } = DefaultMaxKeyDerivationPower;
 }

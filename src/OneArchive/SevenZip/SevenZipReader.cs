@@ -41,7 +41,7 @@ public sealed class SevenZipReader : ArchiveReader
     private readonly List<(int Folder, SevenZipFolderCursor Cursor)> _cache = [];
     private SevenZipFolderCursor? _linkCursor;
     private int _linkFolder = -1;
-    private readonly SevenZipKeyCache _keys = new();
+    private readonly SevenZipKeyCache _keys;
 
     /// <summary>Creates a reader over <paramref name="stream"/>, whose current position is the start of the archive.</summary>
     /// <param name="stream">A readable, seekable stream of 7z data.</param>
@@ -61,6 +61,7 @@ public sealed class SevenZipReader : ArchiveReader
         _leaveOpen = leaveOpen;
         _origin = stream.Position;
         _options = options ?? SevenZipReaderOptions.Default;
+        _keys = new SevenZipKeyCache(_options.MaxKeyDerivationPower);
         _meter = new ExpansionMeter(Limits, SevenZipFormat.Name);
     }
 

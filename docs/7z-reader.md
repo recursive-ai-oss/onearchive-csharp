@@ -54,6 +54,13 @@ error naming the folder's first packed stream offset.
   own default dictionary is 16 MiB. The zip LZMA and xz entries use `MaxWindowSize`.
 - `MaxCodersPerFolder` (default 32) and 64 streams per folder; every count read from the header is checked against the
   remaining header bytes or the limit before an array is allocated.
+- **Key derivation.** The file chooses each folder's salt and cost, so the reader bounds both. A power above
+  `MaxKeyDerivationPower` (default 24) is refused. The derivations of one reader together may cost at most
+  16 × 2^`MaxKeyDerivationPower` + 65,536 rounds (by default 268,500,992: 16 keys at power 24, or 512 at 7-Zip's power 19),
+  saturating at large values. Each derivation is charged 2^power + 64 rounds. The 64 most recently used keys, by power and
+  salt, are kept and cost nothing again; all are cleared when the reader is disposed. The derivation that would pass the
+  total raises the limit error for `MaxKeyDerivationPower` before any hashing; its `Requested` is the lowest value whose
+  total holds it. 7-Zip uses no salt, so its archives derive one key.
 - `MaxPathLength` and `MaxPathDepth` apply to every name: `GetNextEntry` checks each entry as it returns it, and `Items`
   checks all records at once. `GetNextEntry` also holds a link's target to `MaxPathLength`; `Items` leaves targets to the
   4 × `MaxPathLength` byte bound.
