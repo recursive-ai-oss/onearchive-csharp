@@ -59,6 +59,91 @@ public class IsoSafetyTests
         Assert.Throws<CompressionFormatException>(() => ReadAll(image));
     }
 
+    // Each row is two directories under the root: first block and length of one, then of the other. Sectors 19 to 22 are zeros
+    // apart from the records at the start of 19.
+    [Theory]
+    [InlineData(19, 2 * S, 20, S)]       // the second starts inside the first
+    [InlineData(20, S, 19, 2 * S)]       // the second ends inside the first
+    [InlineData(19, 3 * S, 20, 100)]     // the second lies inside the first
+    [InlineData(19, S + 1, 20, S)]       // one byte into a sector takes the sector
+    [InlineData(19, S, 19, 3 * S)]       // same start, longer
+    public void DirectoriesThatShareASectorAreRefused(long firstBlock, long firstLength, long secondBlock, long secondLength)
+    {
+        byte[] image = RawIso.Image(
+            [RawIso.Rec("A", firstBlock, firstLength, 2), RawIso.Rec("B", secondBlock, secondLength, 2)],
+            true,
+            new byte[S],
+            new byte[S],
+            new byte[S],
+            new byte[S]);
+        var ex = Assert.Throws<CompressionFormatException>(() => ReadAll(image));
+        Assert.Contains("a directory extent that no other directory uses (directory 'B'", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("iso9660", ex.Format);
+        Assert.True(ex.Offset >= 18L * S && ex.Offset < 19L * S);   // B's record, in the root directory
+    }
+
+    [Fact]
+    public void NeighbouringDirectoriesAndSharedFileExtentsAreRead()
+    {
+        byte[] image = RawIso.Image(
+            [
+                RawIso.Rec("A", 19, S, 2),
+                RawIso.Rec("B", 20, 100, 2),
+                RawIso.Rec("C", 21, S, 2),
+                RawIso.Rec("F.TXT;1", 22, 2 * S, 0),
+                RawIso.Rec("G.TXT;1", 22, 2 * S, 0),
+                RawIso.Rec("H.TXT;1", 23, 5, 0),
+                RawIso.Rec("I.TXT;1", 19, S, 0),
+            ],
+            true,
+            new byte[S],
+            new byte[S],
+            new byte[S],
+            new byte[S],
+            new byte[S]);
+        Assert.Equal(["A", "B", "C", "F.TXT", "G.TXT", "H.TXT", "I.TXT"], ReadAll(image));
+    }
+
+    [Fact]
+    public void ManyDirectoriesThatClaimOneLargeExtentAreRefusedWithoutReadingItAgain()
+    {
+        // 40 directories that all claim the same 1 MiB.
+        byte[][] records = [.. Enumerable.Range(0, 40).Select(static i => RawIso.Rec($"D{i:D2}", 19, 512L * S, 2))];
+        byte[] image = RawIso.Image(records, true, new byte[512 * S]);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Throws<CompressionFormatException>(() => ReadAll(image));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 4 << 20);
+    }
+
+    [Fact]
+    public void ARelocatedDirectoryMayNotUseSectorsOfAnotherDirectory()
+    {
+        byte[] location = new byte[8];
+        RawIso.Both32(location, 0, 19);
+        byte[] placeholder = RawIso.Rec("MOVED.;1", 0, 0, 0, RawIso.Concat(RawIso.Px(0x41ED), RawIso.Su("CL", location)));
+        byte[] image = RawIso.Image([RawIso.Rec("A", 19, S, 2), placeholder], true, RawIso.SubDir(19, 18));
+        ExpectFormatError(image, "a directory extent that no other directory uses");
+    }
+
+    [Theory]
+    [InlineData(IsoTree.Primary, true)]
+    [InlineData(IsoTree.Primary, false)]
+    [InlineData(IsoTree.Joliet, false)]
+    public void DeepAndEmptyDirectoriesFromTheWriterAreRead(IsoTree tree, bool rockRidge)
+    {
+        using var ms = new MemoryStream();
+        using (var writer = new IsoWriter(ms, new IsoWriterOptions(), leaveOpen: true))
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                writer.WriteEntry(new ArchiveEntry { Name = $"a/b/c/d/e/f/g/h/i/j/empty{i}", Kind = ArchiveEntryKind.Directory });
+            }
+        }
+
+        List<string> names = ReadAll(ms.ToArray(), new IsoReaderOptions { Tree = tree, UseRockRidge = rockRidge });
+        Assert.Equal(310, names.Count);
+    }
+
     [Fact]
     public void ADirectoryPastTheEndOfTheImageIsRefused()
     {
