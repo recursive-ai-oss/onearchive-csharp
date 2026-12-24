@@ -317,7 +317,8 @@ public sealed partial class LzmaDecoderCore
     // every symbol, so no symbol can run out of input and nothing needs an undo log. Returns Low when the margin is gone (the
     // caller finishes the segment with the journalling loop), or a LzmaStatus. Same decisions as Run<JournalOff>.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private int RunFast(ReadOnlySpan<byte> input, int limit)
+    private int RunFast<TLiterals>(ReadOnlySpan<byte> input, int limit)
+        where TLiterals : struct
     {
         byte[] w = _window;
         ushort[] p = _probs;
@@ -376,7 +377,18 @@ public sealed partial class LzmaDecoderCore
             {
                 // LZMA specification, "The Literal Decoding".
                 int prev = pos > 0 ? w[pos - 1] : (_full ? w[capacity - 1] : 0);
-                int lit = LzmaModel.Literal + (LzmaModel.LiteralCoderSize * ((((int)total & lpMask) << lc) + (prev >> (8 - lc))));
+                int context = (((int)total & lpMask) << lc) + (prev >> (8 - lc));
+                int lit;
+                if (typeof(TLiterals) == typeof(EveryLiteral))
+                {
+                    lit = LzmaModel.Literal + (LzmaModel.LiteralCoderSize * context);
+                }
+                else
+                {
+                    lit = LiteralTable(context);
+                    p = _probs;
+                }
+
                 int sym;
                 var lrc = new Rc { Range = range, Code = code, Ip = ip };
                 if (state >= LzmaModel.LiteralStateLimit)

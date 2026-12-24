@@ -46,7 +46,17 @@ public sealed partial class LzmaDecoderCore
     // stays inside it).
     internal const int WindowSlack = 32;
 
+    // Up to this many literal context and position bits together, every literal table is set up at each state reset, as LZMA2 and
+    // the usual settings need (at most 4). Above it a table is set up when its context first comes up: all 4096 of them are 6 MB,
+    // far more than a short stream uses.
+    private const int EagerLiteralBits = 4;
+
     private ushort[] _probs = [];
+
+    // Null while every literal table is in place. Otherwise, for each literal context, 1 plus the position of its table among the
+    // _literalTables set up so far, or 0.
+    private ushort[]? _literalSlots;
+    private int _literalTables;
     private int _lc;
     private int _lp;
     private int _pb;
@@ -107,10 +117,28 @@ public sealed partial class LzmaDecoderCore
         _lc = lc;
         _lp = lp;
         _pb = pb;
-        int n = LzmaModel.ProbabilityCount(lc, lp);
+        int n;
+        if (lc + lp <= EagerLiteralBits)
+        {
+            _literalSlots = null;
+            n = LzmaModel.ProbabilityCount(lc, lp);
+        }
+        else
+        {
+            if (_literalSlots?.Length != 1 << (lc + lp))
+            {
+                _literalSlots = new ushort[1 << (lc + lp)];
+                _literalTables = 0;
+            }
+
+            n = LzmaModel.ProbabilityCount(0, EagerLiteralBits);
+        }
+
         if (_probs.Length < n)
         {
             _probs = new ushort[n];
+            _literalTables = 0;
+            _literalSlots?.AsSpan().Clear();
         }
     }
 
@@ -139,7 +167,16 @@ public sealed partial class LzmaDecoderCore
     /// <summary>Resets the probabilities, the state and the recent distances to their initial values.</summary>
     public void ResetState()
     {
-        LzmaModel.ResetProbabilities(_probs.AsSpan(0, LzmaModel.ProbabilityCount(_lc, _lp)));
+        if (_literalSlots is null)
+        {
+            LzmaModel.ResetProbabilities(_probs.AsSpan(0, LzmaModel.ProbabilityCount(_lc, _lp)));
+        }
+        else
+        {
+            LzmaModel.ResetProbabilities(_probs.AsSpan(0, LzmaModel.Literal));
+            Array.Clear(_literalSlots);
+            _literalTables = 0;
+        }
         _state = 0;
         _rep0 = _rep1 = _rep2 = _rep3 = 0;
         _matchLeft = 0;
@@ -381,7 +418,8 @@ public sealed partial class LzmaDecoderCore
     {
         while (true)
         {
-            int r = markerOnly ? Run<JournalOff>(input, limit, single: false, markerOnly) : RunFast(input, limit);
+            int r = markerOnly ? Run<JournalOff>(input, limit, single: false, markerOnly)
+                : _literalSlots is null ? RunFast<EveryLiteral>(input, limit) : RunFast<LiteralOnDemand>(input, limit);
             if (r != Low)
             {
                 return r;
@@ -398,6 +436,33 @@ public sealed partial class LzmaDecoderCore
     private struct JournalOn;
 
     private struct JournalOff;
+
+    // How RunFast finds a literal table: a type argument, so that the loop for streams with every table in place carries no test.
+    private struct EveryLiteral;
+
+    private struct LiteralOnDemand;
+
+    // Where the table of a literal context starts, setting it up if this is the first literal in that context since the last state
+    // reset. It may move _probs to a larger array; positions in it stay the same.
+    private int LiteralTable(int context)
+    {
+        int slot = _literalSlots![context];
+        if (slot == 0)
+        {
+            int end = LzmaModel.Literal + (LzmaModel.LiteralCoderSize * (_literalTables + 1));
+            if (end > _probs.Length)
+            {
+                int tables = Math.Min(2 * _literalTables, _literalSlots.Length);
+                Array.Resize(ref _probs, LzmaModel.Literal + (LzmaModel.LiteralCoderSize * tables));
+            }
+
+            LzmaModel.ResetProbabilities(_probs.AsSpan(end - LzmaModel.LiteralCoderSize, LzmaModel.LiteralCoderSize));
+            slot = ++_literalTables;
+            _literalSlots[context] = (ushort)slot;
+        }
+
+        return LzmaModel.Literal + (LzmaModel.LiteralCoderSize * (slot - 1));
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int Bit<TJ>(ref LzmaRangeDecoder rc, ReadOnlySpan<byte> input, ushort[] p, int index)
@@ -622,7 +687,14 @@ public sealed partial class LzmaDecoderCore
                 }
 
                 int prev = pos > 0 ? w[pos - 1] : (_full ? w[capacity - 1] : 0);
-                int lit = LzmaModel.Literal + (LzmaModel.LiteralCoderSize * ((((int)total & lpMask) << lc) + (prev >> (8 - lc))));
+                int context = (((int)total & lpMask) << lc) + (prev >> (8 - lc));
+                int lit = LzmaModel.Literal + (LzmaModel.LiteralCoderSize * context);
+                if (_literalSlots is not null)
+                {
+                    lit = LiteralTable(context);
+                    p = _probs;
+                }
+
                 int sym = 1;
                 if (state >= LzmaModel.LiteralStateLimit)
                 {
