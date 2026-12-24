@@ -139,12 +139,19 @@ public sealed partial class PpmdHModel
 
     int IPpmdModel.DecodeBlock(ReadOnlySpan<byte> input, ref int pos, Span<byte> destination, out int count)
     {
+        count = 0;
+        if (!Begin())
+        {
+            return -2;
+        }
+
         int n = 0;
         while (n < destination.Length)
         {
-            int sym = DecodeSymbol(input, ref pos);
+            int sym = DecodeNext(input, ref pos);
             if (sym < 0)
             {
+                _stopped = sym != -3;
                 count = n;
                 return sym;
             }
@@ -152,6 +159,7 @@ public sealed partial class PpmdHModel
             destination[n++] = (byte)sym;
         }
 
+        _stopped = false;
         count = n;
         return 0;
     }
@@ -436,17 +444,45 @@ public sealed partial class PpmdHModel
     /// <param name="input">The compressed bytes.</param>
     /// <param name="pos">The read position; advanced past the bytes the symbol used.</param>
     /// <returns>
-    /// A byte value, -1 for the end marker, -2 when the data is invalid, or -3 when the symbol needs bytes past the end of <paramref name="input"/>:
+    /// A byte value, -1 for the end marker, -2 when the data is invalid (and for every call after -1 or -2, until <see cref="Reset"/>), or -3 when the symbol needs bytes past the end of <paramref name="input"/>:
     /// the model is then unchanged and <paramref name="pos"/> is where the symbol began, so the call can be repeated with the same bytes and more after them.
     /// </returns>
     /// <exception cref="InvalidOperationException">Decoding was not started.</exception>
     public int DecodeSymbol(ReadOnlySpan<byte> input, ref int pos)
     {
-        Span<byte> mem = _m;
+        if (!Begin())
+        {
+            return -2;
+        }
+
+        int sym = DecodeNext(input, ref pos);
+        _stopped = sym is -1 or -2;
+        return sym;
+    }
+
+    // Set while a symbol is being decoded, and left set by one that ends the stream, is invalid or throws: the model is then part
+    // way through an update, and its memory is read without bounds checks, so only Reset makes it usable again.
+    private bool _stopped;
+
+    private bool Begin()
+    {
         if (!_rangeActive)
         {
             throw new InvalidOperationException("Call StartDecoding first.");
         }
+
+        if (_stopped)
+        {
+            return false;
+        }
+
+        _stopped = true;
+        return true;
+    }
+
+    private int DecodeNext(ReadOnlySpan<byte> input, ref int pos)
+    {
+        Span<byte> mem = _m;
 
         // A symbol reads at most two bytes per escape level and a model is at most MaxOrder + 1 levels deep, so with this much input
         // left it cannot run past the end and needs no journal to roll back.

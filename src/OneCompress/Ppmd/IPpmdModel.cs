@@ -28,4 +28,7 @@ internal interface IPpmdModel
     /// <paramref name="count"/> is the number of bytes written either way.
     /// </summary>
     int DecodeBlock(ReadOnlySpan<byte> input, ref int pos, Span<byte> destination, out int count);
+
+    /// <summary>Gives up the model memory, zeroed wherever the model wrote; the model is unusable afterwards.</summary>
+    byte[] DetachMemory();
 }

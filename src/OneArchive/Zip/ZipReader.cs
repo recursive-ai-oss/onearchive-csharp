@@ -58,6 +58,9 @@ public sealed partial class ZipReader : ArchiveReader
     private bool _ended;
     private bool _first = true;
     private ZipEntryStream? _entryStream;
+
+    // Decoder memory that entries take turns with.
+    internal SpareMemory Spare { get; } = new();
     private Rec? _currentRec;
     private bool _currentZip64Descriptor;
     private long _knownTotal;

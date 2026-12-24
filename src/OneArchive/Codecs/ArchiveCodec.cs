@@ -21,12 +21,15 @@ internal enum CodecId
 }
 
 /// <summary>A zip entry's decoder: the step function, and whether more frames may follow the first one's end.</summary>
-internal sealed class ZipBlockDecoder(StepDecode decode, bool multiFrame = false)
+internal sealed class ZipBlockDecoder(StepDecode decode, bool multiFrame = false, Action? release = null)
 {
     public StepDecode Decode => decode;
 
     /// <summary>True when the method allows several concatenated frames in one entry (zstd).</summary>
     public bool MultiFrame => multiFrame;
+
+    /// <summary>The entry's stream will not be read any further: the decoder can give back what it borrowed.</summary>
+    public void Release() => release?.Invoke();
 }
 
 /// <summary>Decodes one cabinet data block ([MS-CAB] 2.4); history carries from block to block.</summary>
@@ -68,6 +71,9 @@ internal abstract class ArchiveCodec
     /// <summary>A zip entry decoder that also knows the entry's compressed size (-1 if unknown); the default ignores it.</summary>
     public virtual ZipBlockDecoder CreateZipDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits) => CreateZipDecoder(size, dataOffset, limits);
 
+    /// <summary>A zip entry decoder that may work in memory the reader keeps between entries; the default does not.</summary>
+    public virtual ZipBlockDecoder CreateZipDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits, SpareMemory spare) => CreateZipDecoder(size, compressedSize, dataOffset, limits);
+
     /// <summary>A zip entry encoder over a sink it leaves open.</summary>
     public virtual Stream OpenZipCompress(Stream sink, int? level, long size) => throw NoRole("writing zip entries");
 
@@ -80,6 +86,10 @@ internal abstract class ArchiveCodec
     /// <summary>A 7z coder's decoder (<paramref name="coder"/> names the method and holds its properties).</summary>
     public virtual Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset) =>
         throw NoRole("reading 7z coders");
+
+    /// <summary>A 7z coder's decoder that may work in memory the reader keeps between folders; the default does not.</summary>
+    public virtual Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset, SpareMemory spare) =>
+        OpenSevenZipDecoder(coder, input, limits, options, unpackSize, errorOffset);
 
     /// <summary>A 7z compression coder over a sink it leaves open. <paramref name="setProperties"/> receives the coder's property bytes once known.</summary>
     public virtual Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold) =>

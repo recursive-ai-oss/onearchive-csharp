@@ -21,7 +21,8 @@ bits 12–15 restore method). The zip header can express only whole MiB from 1 t
 The model and coders are ported from the public-domain sources named in the header of each file in `src/OneCompress/Ppmd`
 (see `THIRD-PARTY-NOTICES.md`). The model keeps the original's memory layout (12-byte units, 32-bit offsets) because the sequence of
 allocations decides when memory runs out and the model restarts, so any other layout would write different bytes. The model is
-a byte array with bounds-checked access; no unchecked accessors are used.
+a byte array. Field reads and writes go through the accessors in `PpmdRaw.cs`, which skip bounds checks in release builds and
+check them in the `Checked` configuration that tests and fuzzing use.
 
 ## Behaviour the formats leave open
 
@@ -63,6 +64,21 @@ a byte array with bounds-checked access; no unchecked accessors are used.
   naming the field and its offset in the properties or header.
 - Truncated input raises `CompressionFormatException` with `IsTruncated`; a decoder given a damaged stream may produce wrong bytes before
   it notices (the format has no checksum), so archives rely on their own CRCs.
+
+## Model memory in archives
+
+A zip or 7z reader keeps the model arrays it has used and lets later PPMd entries take turns in them, so that many small entries
+that each claim a large model do not each allocate one. The claimed size still sets the model's layout and behaviour: an entry in a
+larger array uses the first bytes of it only.
+
+- An entry has its arrays to itself until its stream has been decoded to the end, or is disposed or abandoned by the reader. Entries
+  open at the same time each get their own.
+- A 7z folder may chain several PPMd coders, which are all open at once: the 7z reader keeps up to as many arrays as a folder may
+  have coders (`MaxCodersPerFolder`), the zip reader one.
+- Before an array is handed on, everything the model wrote in it is zeroed (text, and the units taken from either end of the units
+  area), at a cost that follows the data decoded. The model also reads nothing it has not written; the tests check both.
+- An array grows to at least twice its length (never past the limit) when a later entry claims more.
+- An entry's stream that is neither decoded to its end nor disposed keeps its arrays until it is collected.
 
 ## Streaming
 
