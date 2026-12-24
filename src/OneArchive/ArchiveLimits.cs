@@ -64,14 +64,18 @@ public sealed class ArchiveLimits
 
     /// <summary>
     /// Gets the most content bytes all entries together may declare, counting a sparse file at its full size.
-    /// The sum of declared sizes is checked as each header is read, before any data is. The cab reader also holds to it what
-    /// it would have to decode in passing. Default 1 GiB.
+    /// The sum of declared sizes is checked as each header is read, before any data is. Extraction also holds every byte it
+    /// writes to this limit, including the copies it makes for hard links (tar, and RAR5 hard link and file copy records),
+    /// which declare no size of their own; a copy that would pass it is not started. The cab, 7z and tar readers also hold to
+    /// it, in sums of their own, work that no entry accounts for: data decoded again or in passing, the middle streams of
+    /// coder chains, and long extended headers. Default 1 GiB.
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
     /// <summary>
     /// Gets the most entries an archive may hold. The 7z reader also holds its folders to it, and its packed streams to four
-    /// times it. Default 100,000.
+    /// times it. Extraction also holds to this number, counted apart from the entries, the directories it creates only because
+    /// an entry's path needs them (counted as each is created, also when a later entry names it). Default 100,000.
     /// </summary>
     public int MaxEntryCount { get; init; } = DefaultMaxEntryCount;
 

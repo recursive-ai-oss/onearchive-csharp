@@ -13,8 +13,9 @@ namespace RecursiveAI.OneCompress.BZip2;
 /// the symbol map, 2 to 6 tables, 1 to 32767 selectors (those past 18002 are read and ignored, as bzip2 1.0.8 does) each below the table count, code lengths from 1 to 20 that do not
 /// oversubscribe the code space and change by at most 40 steps per symbol, that symbols never overflow the level's block size,
 /// that runs of zeros fit the block, the block CRC, and the combined CRC of the stream.</para>
-/// <para>Memory: one transformation vector of 4 bytes per byte of the block size level (at most 3.6 MB), a 64 KiB staging
-/// buffer for block headers, and a few small tables. They are allocated when first needed and reused for every block and stream.</para>
+/// <para>Memory: one transformation vector of 4 bytes per byte of the largest block seen (at most 3.6 MB), a staging buffer of at
+/// most 64 KiB for block headers, and a few small tables. They are allocated when first needed, the first two growing with the data
+/// rather than with what a header declares, and reused for every block and stream.</para>
 /// </remarks>
 public sealed partial class BZip2Decoder
 {
@@ -25,6 +26,9 @@ public sealed partial class BZip2Decoder
     private const int GroupSize = 50;
     private const int MaxLengthChanges = 40;
     private const int StageCapacity = 64 * 1024;
+    private const int InitialStage = 512;
+    private const int InitialVector = 4096;
+    private const int VectorGrowth = 8;
     private const int ChunkSize = 4096;
     private const int MaxTables = 6;
 
@@ -272,7 +276,6 @@ public sealed partial class BZip2Decoder
     // stalls, the whole source stays in the stage (consumed): staged bytes always belong to the unfinished header.
     private Parse ParseStaged(ReadOnlySpan<byte> src, long baseOffset, ref int pos, Parse what)
     {
-        byte[] stage = _stage ??= new byte[StageCapacity];
         if (_stageLen == 0)
         {
             _stageStartBit = 0;
@@ -281,6 +284,7 @@ public sealed partial class BZip2Decoder
 
         int before = _stageLen;
         int take = Math.Min(src.Length - pos, StageCapacity - _stageLen);
+        byte[] stage = Stage(_stageLen + take);
         src.Slice(pos, take).CopyTo(stage.AsSpan(_stageLen));
         _stageLen += take;
 
@@ -316,6 +320,28 @@ public sealed partial class BZip2Decoder
         return result;
     }
 
+    // The staging buffer, at least <paramref name="need"/> (at most StageCapacity) long, keeping what is staged.
+    private byte[] Stage(int need)
+    {
+        if (_stage is null || _stage.Length < need)
+        {
+            byte[] grown = new byte[Math.Min(StageCapacity, Math.Max(need, _stage is null ? InitialStage : 2 * _stage.Length))];
+            _stage?.AsSpan(0, _stageLen).CopyTo(grown);
+            _stage = grown;
+        }
+
+        return _stage;
+    }
+
+    // Makes room for <paramref name="need"/> symbols (at most the block size) in the transformation vector. The header only says how
+    // large a block may be, so the vector follows the symbols that actually arrive.
+    private uint[] GrowVector(int need, int used)
+    {
+        uint[] grown = new uint[Math.Min(_blockMax, Math.Max(need, VectorGrowth * _tt!.Length))];
+        _tt.AsSpan(0, used).CopyTo(grown);
+        return _tt = grown;
+    }
+
     private Parse ParseStreamHeader(out long bitEnd)
     {
         // "BZh" and the block size level as the ASCII digit '1' to '9'. Wrong bytes are reported as soon as they are seen.
@@ -342,12 +368,6 @@ public sealed partial class BZip2Decoder
 
         _level = s[3] - '0';
         _blockMax = _level * 100_000;
-        int need = _blockMax;
-        if (_tt is null || _tt.Length < need)
-        {
-            _tt = new uint[need];
-        }
-
         bitEnd = 32;
         return Parse.StreamHeader;
     }
@@ -436,7 +456,13 @@ public sealed partial class BZip2Decoder
         }
 
         // Selectors: each a unary count of 1 bits (ended by a 0 bit), then undone by move-to-front.
-        byte[] selectors = _selectors ??= new byte[MaxSelectors];
+        int kept = Math.Min(selectorCount, MaxSelectors);
+        if (_selectors is null || _selectors.Length < kept)
+        {
+            _selectors = new byte[kept];
+        }
+
+        byte[] selectors = _selectors;
         BZip2MoveToFront selMtf = _selectorMtf ??= new BZip2MoveToFront();
         selMtf.Reset(tableCount);
         for (int i = 0; i < selectorCount; i++)

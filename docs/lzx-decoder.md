@@ -19,7 +19,7 @@ test compressor (`tests/OneCompress.Tests/Lzx/LzxTestEncoder.cs`, written from t
 - Blocks, trees, the three repeated offsets and the window carry over from frame to frame; a block may span frames. A match never
   crosses a frame boundary or the end of its block (the decoder rejects one that does).
 - The window is 2^15 to 2^21 bytes (the cabinet folder's `typeCompress >> 8 & 31`). It starts empty: an offset larger than the bytes
-  decoded so far is an error. The decoder allocates the window up front.
+  decoded so far is an error. The decoder's window memory grows with the data decoded (at least doubling) up to the declared size.
 - First bit of the first frame: 1 = x86 call translation on, followed by the 32-bit translation size (high 16 bits first); 0 = off.
 
 ## Blocks

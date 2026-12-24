@@ -47,8 +47,9 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
 {
     private const int HistorySize = 32768;
 
-    private readonly byte[] _out = new byte[CabReader.MaxBlockUncompressed];
-    private byte[]? _compressed;
+    // The buffers follow the sizes of the blocks met: a folder of one small block costs little.
+    private byte[] _out = [];
+    private byte[] _compressed = [];
     private CabBlockDecoder? _decoder;
     private int _block;
     private long _nextOffset = folder.DataOffset;
@@ -159,7 +160,7 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
             throw Bad(fileLength, $"{compressedLength} bytes of data for block {_block} of folder {folder.Index} at offset {dataAt}", true);
         }
 
-        byte[] data = _compressed ??= new byte[ushort.MaxValue];
+        byte[] data = Fit(ref _compressed, compressedLength, ushort.MaxValue);
         ReadAt(dataAt, data.AsSpan(0, compressedLength));
         if (verify && csum != 0)
         {
@@ -172,7 +173,7 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
         }
 
         meter.AddCompressed(headerLength + compressedLength);
-        Span<byte> output = _out.AsSpan(0, uncompressedLength);
+        Span<byte> output = Fit(ref _out, uncompressedLength, CabReader.MaxBlockUncompressed).AsSpan(0, uncompressedLength);
         bool last = _block == folder.BlockCount - 1;
         switch (folder.Compression)
         {
@@ -207,6 +208,16 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
         _outPos = 0;
         _outLength = uncompressedLength;
         return true;
+    }
+
+    private static byte[] Fit(ref byte[] buffer, int need, int most)
+    {
+        if (buffer.Length < need)
+        {
+            buffer = new byte[Math.Min(most, Math.Max(need, 2 * buffer.Length))];
+        }
+
+        return buffer;
     }
 
     private void ReadAt(long offset, Span<byte> destination)

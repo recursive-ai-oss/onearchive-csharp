@@ -31,7 +31,8 @@ public sealed class ArchiveExtractResult
     /// <summary>Gets the names of the first 1,000 damaged entries, in archive order.</summary>
     public IReadOnlyList<string> DamagedEntryNames { get; }
 
-    /// <summary>Gets the number of content bytes written (sparse holes are not counted).</summary>
+    /// <summary>Gets the number of content bytes written from the archive's entries. Sparse holes and the copies made for hard links
+    /// are not counted here; the copies do count against <see cref="ArchiveLimits.MaxTotalSize"/>.</summary>
     public long BytesWritten { get; }
 }
 
@@ -96,6 +97,12 @@ internal sealed class ArchiveExtractor
     private int _extracted;
     private int _skipped;
     private long _bytes;
+
+    // Bytes written as copies for hard links: held to MaxTotalSize with the rest, but not part of BytesWritten.
+    private long _copied;
+
+    // Directories made only because an entry's path needed them: no entry count bounds these.
+    private int _impliedDirectories;
     private int _damaged;
     private readonly List<string> _damagedNames = [];
 
@@ -543,7 +550,17 @@ internal sealed class ArchiveExtractor
                 throw Unsafe(entry, "existing-file", $"'{key}' is a file, not a directory");
             }
 
-            MakeDirectory(next);
+            if (!Directory.Exists(next))
+            {
+                if (_impliedDirectories >= _options.Limits.MaxEntryCount)
+                {
+                    throw new CompressionLimitException(_format, nameof(ArchiveLimits.MaxEntryCount), _options.Limits.MaxEntryCount, _impliedDirectories + 1L);
+                }
+
+                _impliedDirectories++;
+                MakeDirectory(next);
+            }
+
             current = next;
             if (direct)
             {
@@ -741,10 +758,7 @@ internal sealed class ArchiveExtractor
                         break;
                     }
 
-                    if (n > _options.Limits.MaxTotalSize - _bytes)
-                    {
-                        throw new CompressionLimitException(_format, nameof(ArchiveLimits.MaxTotalSize), _options.Limits.MaxTotalSize, _bytes + n, runningTotal: true);
-                    }
+                    CheckTotalSize(n);
 
                     if (sparse && !buffer.AsSpan(0, n).ContainsAnyExcept((byte)0))
                     {
@@ -932,10 +946,13 @@ internal sealed class ArchiveExtractor
             copy = Path.Combine(Path.GetDirectoryName(dest)!, ".link-" + Guid.NewGuid().ToString("N"));
         }
 
+        long length = 0;
         try
         {
             if (copy is not null)
             {
+                length = new FileInfo(source).Length;
+                CheckTotalSize(length);
                 File.Copy(source, copy, overwrite: false);
             }
 
@@ -950,8 +967,13 @@ internal sealed class ArchiveExtractor
             }
             else
             {
+                // Checked only once it is known that there will be a copy: an entry that is skipped writes nothing.
+                length = new FileInfo(source).Length;
+                CheckTotalSize(length);
                 File.Copy(source, dest, overwrite: false);
             }
+
+            _copied += length;
         }
         finally
         {
@@ -964,6 +986,16 @@ internal sealed class ArchiveExtractor
         ApplyMetadata(dest, null, entry.ModifiedTime, isDirectory: false);
         _files[relKey] = dest;
         _extracted++;
+    }
+
+    // Every byte written counts, whether it came out of the archive or was copied for a hard link.
+    private void CheckTotalSize(long more)
+    {
+        long written = _bytes + _copied;
+        if (more > _options.Limits.MaxTotalSize - written)
+        {
+            throw new CompressionLimitException(_format, nameof(ArchiveLimits.MaxTotalSize), _options.Limits.MaxTotalSize, written + more, runningTotal: true);
+        }
     }
 
     private bool WillApplyMetadata(UnixFileMode? mode, DateTimeOffset? time) =>

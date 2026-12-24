@@ -78,8 +78,10 @@ limit with `CompressionLimitException`; no output is written past it. `VerifyChe
 default false: input after the last stream is an error (the tool ignores it with a warning); when allowed, input that does not
 start with `BZh` ends the data.
 
-**Memory.** One 32-bit word per byte of the stream's block size limit (up to 3.6 MB), a 64 KiB staging buffer, a 4 KiB output
-chunk and six tables of about 3 KB. All are allocated when first needed and kept across blocks, streams and `Reset`.
+**Memory.** One 32-bit word per byte of the largest block met (up to 3.6 MB), a staging buffer of at most 64 KiB, a 4 KiB output
+chunk, up to 18002 selectors and six tables of about 3 KB. All are allocated when first needed and kept across blocks, streams and
+`Reset`. The vector starts at 4096 words and grows eightfold, up to the block size, and the staging buffer and selectors are as
+long as the data has needed, so a stream that declares a large block and holds a few bytes costs little.
 
 **Streaming.** `BZip2Decoder.Decompress` ends each stream with `Done` and consumes exactly its bytes. It reads the symbols
 straight from the caller's buffer through a 64-bit accumulator; block headers are parsed from a staging buffer so that a header
