@@ -12,6 +12,7 @@ internal sealed class FolderFailures
 {
     private static readonly object s_fromSource = new();
 
+    private readonly Lock _gate = new(); // Reads of different folders may overlap after an entry stream is closed.
     private Dictionary<int, (long Point, ExceptionDispatchInfo Error)>? _folders;
 
     /// <summary>Marks an error as the source stream's doing, not the data's, so that it is not remembered.</summary>
@@ -36,6 +37,7 @@ internal sealed class FolderFailures
             CompressionDictionaryException => true,
             _ => false,
         };
+        using var gate = _gate.EnterScope();
         if (damage && !(_folders is not null && _folders.TryGetValue(folder, out var known) && known.Point <= point))
         {
             (_folders ??= [])[folder] = (point, ExceptionDispatchInfo.Capture(error));
@@ -45,9 +47,15 @@ internal sealed class FolderFailures
     /// <summary>Raises the folder's error again for a file that starts at <paramref name="start"/>, at or after the damage.</summary>
     public void ThrowIfBehind(int folder, long start)
     {
-        if (_folders is not null && _folders.TryGetValue(folder, out var known) && start >= known.Point)
+        ExceptionDispatchInfo? error = null;
+        lock (_gate)
         {
-            known.Error.Throw();
+            if (_folders is not null && _folders.TryGetValue(folder, out var known) && start >= known.Point)
+            {
+                error = known.Error;
+            }
         }
+
+        error?.Throw();
     }
 }

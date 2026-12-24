@@ -128,9 +128,11 @@ internal sealed class SevenZipKeyCache(int maxPower) : IDisposable
     // Least recently used first. A scan of at most 64 entries costs nothing beside one derivation.
     private readonly List<(int Power, byte[] Salt, byte[] Key)> _keys = [];
     private long _spent;
+    private readonly Lock _gate = new();
 
     public byte[] Get(ReadOnlyMemory<char> password, SevenZipAes.Parameters p)
     {
+        using var gate = _gate.EnterScope();
         for (int i = _keys.Count - 1; i >= 0; i--)
         {
             (int power, byte[] salt, byte[] kept) = _keys[i];

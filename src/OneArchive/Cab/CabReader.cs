@@ -146,7 +146,7 @@ public sealed class CabReader : ArchiveReader
             return new MemoryReadStream(ReadOnlyMemory<byte>.Empty);
         }
 
-        if (_seq is null || _seqFolder != entry.FolderIndex)
+        if (_seq is null || _seqFolder != entry.FolderIndex || _seq.IsBusy)
         {
             _seq?.Dispose();
             _seq = NewCursor(entry.FolderIndex);

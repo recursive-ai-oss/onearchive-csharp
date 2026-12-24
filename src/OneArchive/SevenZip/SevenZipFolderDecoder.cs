@@ -41,8 +41,13 @@ internal sealed class SevenZipPackStream(Stream file, long start, long length, l
             buffer = buffer[..(int)left];
         }
 
-        file.Position = start + _pos;
-        int n = file.Read(buffer);
+        int n;
+        lock (meter.SourceGate)
+        {
+            file.Position = start + _pos;
+            n = file.Read(buffer);
+        }
+
         if (n == 0)
         {
             throw FolderFailures.FromSource(new CompressionFormatException(SevenZipFormat.Name, start + _pos, "the rest of the packed stream; the archive ends early", true));

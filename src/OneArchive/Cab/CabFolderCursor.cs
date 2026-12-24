@@ -56,6 +56,16 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
     private int _outPos;
     private int _outLength;
 
+    // One read at a time: a read that is still running when its stream is closed goes on using the decoder, and the reader must
+    // neither give that decoder to another stream nor free what it holds.
+    private int _busy;
+
+    public bool IsBusy => Volatile.Read(ref _busy) != 0;
+
+    public bool TryEnter() => Interlocked.CompareExchange(ref _busy, 1, 0) == 0;
+
+    public void Exit() => Volatile.Write(ref _busy, 0);
+
     /// <summary>Gets the number of uncompressed bytes of the folder that have been read.</summary>
     public long Position { get; private set; }
 
@@ -114,9 +124,14 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
         }
     }
 
+    // A busy cursor is left to the garbage collector, with its decoder.
     public void Dispose()
     {
-        _decoder = null;
+        if (TryEnter())
+        {
+            _decoder = null;
+            Exit();
+        }
     }
 
     private void Restart()
@@ -229,6 +244,7 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
 
     private void ReadAt(long offset, Span<byte> destination)
     {
+        using var gate = meter.SourceGate.EnterScope();
         file.Seek(origin + offset, SeekOrigin.Begin);
         int done = 0;
         while (done < destination.Length)
@@ -245,10 +261,14 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
 }
 
 /// <summary>The content of one entry: a window of its folder's uncompressed stream.</summary>
-internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCursor>? release, CabEntry entry) : Stream
+internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCursor>? release, CabEntry entry) : Stream, IPoolUser
 {
+    // Retired by Dispose. A read that has not returned by then keeps the cursor to itself.
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private long _pos;
-    private bool _released;
 
     public override bool CanRead => true;
 
@@ -283,16 +303,29 @@ internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCur
             buffer = buffer[..(int)left];
         }
 
-        cursor.ThrowIfBehindDamage(entry.FolderOffset);
-        cursor.SkipTo(entry.FolderOffset + _pos);
-        int n = cursor.Read(buffer);
-        if (n == 0)
+        using var call = PoolUse.Hold(this);
+        if (!cursor.TryEnter())
         {
-            throw new CompressionFormatException(CabReader.Name, 0, $"{left} more bytes of '{entry.Name}'; the folder ended", true);
+            throw new InvalidOperationException("Another read on this reader is still running.");
         }
 
-        _pos += n;
-        return n;
+        try
+        {
+            cursor.ThrowIfBehindDamage(entry.FolderOffset);
+            cursor.SkipTo(entry.FolderOffset + _pos);
+            int n = cursor.Read(buffer);
+            if (n == 0)
+            {
+                throw new CompressionFormatException(CabReader.Name, 0, $"{left} more bytes of '{entry.Name}'; the folder ended", true);
+            }
+
+            _pos += n;
+            return n;
+        }
+        finally
+        {
+            cursor.Exit();
+        }
     }
 
     public override long Seek(long offset, SeekOrigin origin)
@@ -318,10 +351,10 @@ internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCur
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && release is not null && !_released)
+        // Not handed back while a read is running, so that no other stream gets the decoder that read is in.
+        if (disposing && _pool.Retire())
         {
-            _released = true;
-            release(cursor);
+            release?.Invoke(cursor);
         }
 
         base.Dispose(disposing);

@@ -8,20 +8,23 @@ internal sealed class ExpansionMeter(ArchiveLimits limits, string format)
     private long _compressed;
     private long _produced;
 
+    // Held around each seek and read of the archive: a read left running on a closed entry stream may overlap the next one.
+    public Lock SourceGate { get; } = new();
+
     public long Compressed => _compressed;
 
-    public void AddCompressed(long n) => _compressed += n;
+    public void AddCompressed(long n) => Interlocked.Add(ref _compressed, n);
 
     public void AddProduced(long n)
     {
-        _produced += n;
+        long produced = Interlocked.Add(ref _produced, n);
         long ratio = limits.MaxExpansionRatio;
-        if (ratio > 0 && _produced > ArchiveLimits.ExpansionRatioGraceBytes)
+        if (ratio > 0 && produced > ArchiveLimits.ExpansionRatioGraceBytes)
         {
             long basis = Math.Max(_compressed, 1);
-            if (basis <= long.MaxValue / ratio && _produced > basis * ratio)
+            if (basis <= long.MaxValue / ratio && produced > basis * ratio)
             {
-                throw new CompressionLimitException(format, nameof(ArchiveLimits.MaxExpansionRatio), ratio, _produced / basis);
+                throw new CompressionLimitException(format, nameof(ArchiveLimits.MaxExpansionRatio), ratio, produced / basis);
             }
         }
     }
