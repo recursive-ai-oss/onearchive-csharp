@@ -10,6 +10,7 @@ public sealed partial class BZip2Decoder
     private void StartSymbols()
     {
         (_symbolMtf ??= new BZip2MoveToFront()).Reset(_symbolMap.AsSpan(0, _usedCount));
+        _tt ??= new uint[Math.Min(InitialVector, _blockMax)];
         _nblock = 0;
         _runLength = 0;
         _runShift = 0;
@@ -30,6 +31,7 @@ public sealed partial class BZip2Decoder
         uint[] tt = _tt!;
         int nblock = _nblock;
         int blockMax = _blockMax;
+        int room = Math.Min(tt.Length, blockMax); // the symbols the vector can take before it must grow
         BZip2MoveToFront mtf = _symbolMtf!;
         byte[] selectors = _selectors!;
         BZip2HuffmanTable[] tables = _tables!;
@@ -109,6 +111,12 @@ public sealed partial class BZip2Decoder
 
                 if (runLength > 0)
                 {
+                    if (runLength > room - nblock)
+                    {
+                        tt = GrowVector(nblock + runLength, nblock);
+                        room = tt.Length;
+                    }
+
                     tt.AsSpan(nblock, runLength).Fill(mtf.Front);
                     nblock += runLength;
                     runLength = 0;
@@ -121,9 +129,15 @@ public sealed partial class BZip2Decoder
                     break;
                 }
 
-                if (nblock >= blockMax)
+                if (nblock >= room)
                 {
-                    throw Bad(baseOffset + p - (nbits >> 3), $"at most {blockMax} symbols in the block (block size level {_level})");
+                    if (nblock >= blockMax)
+                    {
+                        throw Bad(baseOffset + p - (nbits >> 3), $"at most {blockMax} symbols in the block (block size level {_level})");
+                    }
+
+                    tt = GrowVector(nblock + 1, nblock);
+                    room = tt.Length;
                 }
 
                 tt[nblock++] = mtf.Decode(sym - 1);
@@ -179,8 +193,8 @@ public sealed partial class BZip2Decoder
         _chunkLen = 0;
 
         // The accumulator's bits belong to the next header: park them at the front of the stage.
-        byte[] stage = _stage ??= new byte[StageCapacity];
         int bytes = (_nbits + 7) >> 3;
+        byte[] stage = Stage(bytes);
         if (bytes > 0)
         {
             ulong v = _acc >> (64 - _nbits);

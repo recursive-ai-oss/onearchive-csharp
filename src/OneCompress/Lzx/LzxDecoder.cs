@@ -11,7 +11,8 @@ namespace RecursiveAI.OneCompress.Lzx;
 /// frame is: 32768 bytes for every frame except possibly the last. Blocks, Huffman trees, the repeated offsets and the window carry over
 /// from one frame to the next, so one decoder must see every frame of a stream and no other.</para>
 /// <para>Window sizes are 2<sup>15</sup> to 2<sup>21</sup> bytes and must be known in advance (a cabinet stores them in the folder's
-/// compression type). Memory is the window plus a few tables, allocated by the constructor.</para>
+/// compression type). Memory is a few tables, allocated by the constructor, and the window, which grows with the data decoded up to
+/// the declared size.</para>
 /// <para>Hostile input: every length and offset is checked against the window, the frame and the block before it is used. Errors are
 /// <see cref="CompressionFormatException"/> with the byte offset in the compressed stream (the sum of the frames given so far plus the
 /// position in this frame). After an error the decoder refuses further frames until <see cref="Reset"/>.</para>
@@ -45,7 +46,7 @@ public sealed class LzxDecoder
     private readonly int _slotCount;
     private readonly int _mainSymbols;
     private readonly long _maxOutput;
-    private readonly byte[] _window;
+    private byte[] _window = []; // as long as the data decoded needs: until it reaches _windowSize, nothing has wrapped
     private readonly byte[] _mainLengths;
     private readonly byte[] _lengthLengths = new byte[LengthSymbols];
     private readonly byte[] _alignedLengths = new byte[AlignedSymbols];
@@ -85,7 +86,6 @@ public sealed class LzxDecoder
         _mainSymbols = LiteralSymbols + (8 * _slotCount);
         _mainLengths = new byte[_mainSymbols];
         _mainCode = new LzxPrefixCode(_mainSymbols);
-        _window = new byte[_windowSize];
     }
 
     /// <summary>Gets the window size exponent.</summary>
@@ -147,6 +147,8 @@ public sealed class LzxDecoder
         {
             throw new CompressionLimitException(FormatName, nameof(LzxDecompressionOptions.MaxOutputSize), _maxOutput, _total + destination.Length);
         }
+
+        GrowWindow((int)Math.Min(_windowSize, _total + destination.Length));
 
         try
         {
@@ -217,6 +219,14 @@ public sealed class LzxDecoder
         }
 
         return used;
+    }
+
+    private void GrowWindow(int need)
+    {
+        if (_window.Length < need)
+        {
+            Array.Resize(ref _window, Math.Min(_windowSize, Math.Max(need, 2 * _window.Length)));
+        }
     }
 
     // [MS-PATCH] 2.3.1: a 3-bit block type, a 24-bit uncompressed size, then the type's own header.
@@ -391,7 +401,7 @@ public sealed class LzxDecoder
             {
                 window.AsSpan(src, length).CopyTo(window.AsSpan(pos));
                 pos += length;
-                if (pos == window.Length)
+                if (pos == _windowSize)
                 {
                     pos = 0;
                 }
