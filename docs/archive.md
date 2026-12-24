@@ -191,8 +191,8 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 
 | Property | Default | Checked |
 |---|---|---|
-| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data |
-| `MaxEntryCount` | 100,000 | per entry |
+| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data. cab also holds to it the bytes it would have to decode in passing (`cab-reader.md`) |
+| `MaxEntryCount` | 100,000 | per entry. 7z also holds its folder count to it and its packed streams to four times it (`7z-reader.md`) |
 | `MaxPathLength` | 4096 chars | entry name and link target |
 | `MaxPathDepth` | 64 components | entry name |
 | `MaxExpansionRatio` | 1000 | bytes produced (tar stream bytes plus sparse holes) per byte read from the file, only once more than 32 MiB were produced; `Archive` only; 0 disables |

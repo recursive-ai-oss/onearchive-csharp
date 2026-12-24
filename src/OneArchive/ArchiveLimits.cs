@@ -8,6 +8,12 @@ namespace RecursiveAI.OneArchive;
 /// </summary>
 public sealed class ArchiveLimits
 {
+    // What a byte of compressed data decoded over and above CompressedDataAllowance times the archive's own length counts for
+    // against MaxTotalSize: a block can spend far more compressed data than it gives, and takes time for all of it. The
+    // allowance lets an ordinary archive go back over a large part of itself a few times.
+    internal const long CompressedDataWeight = 32;
+    internal const long CompressedDataAllowance = 4;
+
     /// <summary>The default for <see cref="MaxTotalSize"/>: 1 GiB.</summary>
     public const long DefaultMaxTotalSize = 1L << 30;
 
@@ -58,11 +64,15 @@ public sealed class ArchiveLimits
 
     /// <summary>
     /// Gets the most content bytes all entries together may declare, counting a sparse file at its full size.
-    /// The sum of declared sizes is checked as each header is read, before any data is. Default 1 GiB.
+    /// The sum of declared sizes is checked as each header is read, before any data is. The cab reader also holds to it what
+    /// it would have to decode in passing. Default 1 GiB.
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
-    /// <summary>Gets the most entries an archive may hold. Default 100,000.</summary>
+    /// <summary>
+    /// Gets the most entries an archive may hold. The 7z reader also holds its folders to it, and its packed streams to four
+    /// times it. Default 100,000.
+    /// </summary>
     public int MaxEntryCount { get; init; } = DefaultMaxEntryCount;
 
     /// <summary>Gets the longest entry name or link target, in characters. Default 4096.</summary>

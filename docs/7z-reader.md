@@ -54,10 +54,22 @@ error naming the folder's first packed stream offset.
   own default dictionary is 16 MiB. The zip LZMA and xz entries use `MaxWindowSize`.
 - `MaxCodersPerFolder` (default 32) and 64 streams per folder; every count read from the header is checked against the
   remaining header bytes or the limit before an array is allocated.
+- **Key derivation.** The file chooses each folder's salt and cost, so the reader bounds both. A power above
+  `MaxKeyDerivationPower` (default 24) is refused. The derivations of one reader together may cost at most
+  16 × 2^`MaxKeyDerivationPower` + 65,536 rounds (by default 268,500,992: 16 keys at power 24, or 512 at 7-Zip's power 19),
+  saturating at large values. Each derivation is charged 2^power + 64 rounds. The 64 most recently used keys, by power and
+  salt, are kept and cost nothing again; all are cleared when the reader is disposed. The derivation that would pass the
+  total raises the limit error for `MaxKeyDerivationPower` before any hashing; its `Requested` is the lowest value whose
+  total holds it. 7-Zip uses no salt, so its archives derive one key.
 - `MaxPathLength` and `MaxPathDepth` apply to every name: `GetNextEntry` checks each entry as it returns it, and `Items`
   checks all records at once. `GetNextEntry` also holds a link's target to `MaxPathLength`; `Items` leaves targets to the
   4 × `MaxPathLength` byte bound.
-- File count against `ArchiveLimits.MaxEntryCount`; each folder's unpack size against `MaxTotalSize` before any decoding;
+- File count, folder count and the files the folders are divided into, each on its own, against
+  `ArchiveLimits.MaxEntryCount`, before anything of that size is allocated. A folder may hold no file.
+- Packed streams against 4 × `MaxEntryCount` (BCJ2, the coder with the most inputs, has four per folder), before anything
+  of that size is allocated. The error names `MaxEntryCount`; its `Limit` is 4 × `MaxEntryCount` and its `Requested` the
+  declared number of packed streams.
+- Each folder's unpack size against `MaxTotalSize` before any decoding;
   the declared entry sizes through the shared `Admit` check; the expansion ratio over the bytes read from packed streams
   and bytes produced.
 - Coder graphs: bonds and packed indices must use each stream once, and every coder must be reachable from the result

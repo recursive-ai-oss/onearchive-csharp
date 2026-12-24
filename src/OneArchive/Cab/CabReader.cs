@@ -40,7 +40,7 @@ public sealed class CabReader : ArchiveReader
     private CabHeader _header = new();
     private CabFolder[] _folders = [];
     private List<CabEntry> _items = [];
-    private long[] _repeated = [];
+    private long[] _extra = [];
     private int _next;
     private CabFolderCursor? _seq;
     private int _seqFolder = -1;
@@ -107,6 +107,9 @@ public sealed class CabReader : ArchiveReader
 
     /// <summary>Reads the next entry.</summary>
     /// <returns>The entry, or <see langword="null"/> after the last one.</returns>
+    /// <exception cref="CompressionLimitException">A limit of <see cref="ArchiveLimits"/> is passed. This includes what the file table
+    /// would make a reader decode in passing (again, because files are listed out of order or folders share data, or over gaps between
+    /// files), which is held to <see cref="ArchiveLimits.MaxTotalSize"/>: the file at which it passes the limit and every later one are refused.</exception>
     public new CabEntry? GetNextEntry() => (CabEntry?)base.GetNextEntry();
 
     /// <summary>Reads the next entry.</summary>
@@ -119,13 +122,20 @@ public sealed class CabReader : ArchiveReader
     protected override ValueTask<ArchiveEntry?> ReadNextEntryAsync(bool async, CancellationToken cancellationToken)
     {
         EnsureLoaded();
-        return new ValueTask<ArchiveEntry?>(_next < _items.Count ? _items[_next++] : null);
+        if (_next >= _items.Count)
+        {
+            return new ValueTask<ArchiveEntry?>((ArchiveEntry?)null);
+        }
+
+        int index = _next++;
+        CheckExtraDecoding(index);
+        return new ValueTask<ArchiveEntry?>(_items[index]);
     }
 
     /// <inheritdoc />
     /// <exception cref="ArchiveUnsupportedException">The file continues in another cabinet, or its folder uses Quantum or an unknown method.</exception>
-    /// <exception cref="CompressionLimitException">The folder's LZX window is larger than <see cref="ArchiveLimits.MaxWindowSize"/>, or the files
-    /// up to this one are listed so far out of order that reading them would decode more than <see cref="ArchiveLimits.MaxTotalSize"/> a second time.</exception>
+    /// <exception cref="CompressionLimitException">The folder's LZX window is larger than <see cref="ArchiveLimits.MaxWindowSize"/>, or the file
+    /// is one that <see cref="GetNextEntry()"/> refuses.</exception>
     public override Stream OpenEntryStream()
     {
         ThrowIfDisposed();
@@ -215,10 +225,8 @@ public sealed class CabReader : ArchiveReader
             return false;
         }
 
-        if (_repeated[entry.Index] > Limits.MaxTotalSize)
-        {
-            throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, _repeated[entry.Index], runningTotal: true);
-        }
+        // Entries reached through Items have not been through the check that listing them makes.
+        CheckExtraDecoding(entry.Index);
 
         CabFolder folder = _folders[entry.FolderIndex];
         switch (folder.Compression)
@@ -242,15 +250,21 @@ public sealed class CabReader : ArchiveReader
         return true;
     }
 
-    // A folder can only be decoded from its start, so files listed out of order make a reader decode the same data again, and a
-    // small cabinet could ask for that once per file. What reading the files in table order would decode twice is added up
-    // here, per file, and held to MaxTotalSize. It is a property of the cabinet, so the order a caller opens entries in does
-    // not change which of them are refused.
-    private void MeasureRepeatedDecoding()
+    // A folder can only be decoded from its start, so a small cabinet could make a reader decode the same data once per file:
+    // by listing files out of order, or by giving many folders the same data blocks. The files are followed in table order
+    // with one position, the folder and end of the file before. A file at or after that position in that folder goes on with
+    // the same pass over the folder and costs the bytes it passes over. Any other file starts a new pass, which decodes each
+    // block of the folder at most once: it costs its offset, and at least 1,024 for every block of the folder, as tiny
+    // blocks take far more work than their bytes. The sum over the whole cabinet is held to MaxTotalSize, apart from the
+    // content's own total. The position starts at the beginning of the folder of the first file that counts, so the first pass
+    // costs only that file's offset. It all follows from the file table alone; AddCompressedData adds what the blocks' stored
+    // sizes show.
+    private void MeasureExtraDecoding()
     {
-        _repeated = new long[_items.Count];
-        long[] decoded = new long[_folders.Length];
-        long repeated = 0;
+        _extra = new long[_items.Count];
+        var newPass = new bool[_items.Count];
+        long atMost = 0; // no passes hold more compressed data than this
+        long extra = 0;
         int folder = -1;
         long position = 0;
         for (int i = 0; i < _items.Count; i++)
@@ -259,24 +273,105 @@ public sealed class CabReader : ArchiveReader
             if (e.Continuation == CabContinuation.None && e.Size > 0)
             {
                 long offset = e.FolderOffset;
-                bool restart = e.FolderIndex != folder || offset < position;
-                folder = e.FolderIndex;
-                if (restart)
+                bool first = folder < 0;
+                if (first)
                 {
-                    position = 0;
-                    if (decoded[folder] > 0)
-                    {
-                        // The first block again, and something for every block read on the way: blocks may be tiny.
-                        repeated += Math.Min(MaxBlockUncompressed, decoded[folder]) + (1024 * Math.Min(offset + 1, _folders[folder].BlockCount));
-                    }
+                    folder = e.FolderIndex;
                 }
 
-                repeated += Math.Max(0, Math.Min(offset, decoded[folder]) - position);
+                bool goesOn = e.FolderIndex == folder && offset >= position;
+                extra += goesOn ? offset - position : Math.Max(offset, 1024L * _folders[e.FolderIndex].BlockCount);
+
+                // The first file starts a pass too, although its blocks are not charged above.
+                newPass[i] = first || !goesOn;
+                if (newPass[i])
+                {
+                    atMost += Math.Min((long)ushort.MaxValue * _folders[e.FolderIndex].BlockCount, _length);
+                }
+
+                folder = e.FolderIndex;
                 position = offset + e.Size;
-                decoded[folder] = Math.Max(decoded[folder], position);
             }
 
-            _repeated[i] = repeated;
+            _extra[i] = extra;
+        }
+
+        // Only a cabinet that could be refused for its compressed data has its block headers read.
+        if (atMost - (ArchiveLimits.CompressedDataAllowance * _length) > (Limits.MaxTotalSize - extra) / ArchiveLimits.CompressedDataWeight)
+        {
+            AddCompressedData(newPass);
+        }
+    }
+
+    // The second sum: the compressed bytes of every pass. A block may spend far more compressed data than it gives, which the
+    // sum above does not see. Cabinets with a pass over each folder and no shared data hold less than their own length, and
+    // going back a few times stays within a few lengths, so only what goes beyond ArchiveLimits.CompressedDataAllowance of them
+    // counts, many times over (CompressedDataWeight).
+    private void AddCompressedData(bool[] newPass)
+    {
+        // Folders that start at the same block and have the same count are read once. A pass is only looked at while the first sum
+        // alone is within the limit, and every pass but the first put 1,024 a block into it, which bounds the headers read here.
+        // Nothing more is read once a file is refused.
+        var sizes = new Dictionary<(long Start, int Blocks), long>();
+        long compressed = 0;
+        long added = 0;
+        bool refused = false;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (newPass[i] && !refused && _extra[i] <= Limits.MaxTotalSize)
+            {
+                CabFolder folder = _folders[_items[i].FolderIndex];
+                if (!sizes.TryGetValue((folder.DataOffset, folder.BlockCount), out long size))
+                {
+                    size = CompressedSize(folder);
+                    sizes.Add((folder.DataOffset, folder.BlockCount), size);
+                }
+
+                compressed += size;
+                added = ArchiveLimits.CompressedDataWeight * Math.Max(0, compressed - (ArchiveLimits.CompressedDataAllowance * _length));
+            }
+
+            _extra[i] += added;
+            refused |= _extra[i] > Limits.MaxTotalSize;
+        }
+    }
+
+    // The stored sizes of a folder's blocks, from their headers. A header that reading would refuse ends the count; the error is
+    // raised when the folder is read.
+    private long CompressedSize(CabFolder folder)
+    {
+        int headerLength = 8 + _header.DataReserveSize;
+        Span<byte> h = stackalloc byte[8];
+        long at = folder.DataOffset;
+        long size = 0;
+        for (int block = 0; block < folder.BlockCount && at + headerLength <= _length; block++)
+        {
+            _stream.Position = _origin + at;
+            if (_stream.ReadAtLeast(h, h.Length, throwOnEndOfStream: false) < h.Length)
+            {
+                break;
+            }
+
+            int stored = BinaryPrimitives.ReadUInt16LittleEndian(h[4..]);
+            int unpacked = BinaryPrimitives.ReadUInt16LittleEndian(h[6..]);
+            at += headerLength + stored;
+            if (unpacked is 0 or > MaxBlockUncompressed || at > _length)
+            {
+                break;
+            }
+
+            size += stored;
+        }
+
+        return size;
+    }
+
+    // Raised for the file at which the sum passes the limit and for every file after it.
+    private void CheckExtraDecoding(int index)
+    {
+        if (_extra[index] > Limits.MaxTotalSize)
+        {
+            throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, _extra[index], runningTotal: true);
         }
     }
 
@@ -307,7 +402,7 @@ public sealed class CabReader : ArchiveReader
         }
 
         Load();
-        MeasureRepeatedDecoding();
+        MeasureExtraDecoding();
         _loaded = true;
     }
 

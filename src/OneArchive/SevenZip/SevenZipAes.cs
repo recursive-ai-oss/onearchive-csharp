@@ -114,36 +114,75 @@ internal static class SevenZipAes
     }
 }
 
-/// <summary>Remembers the last derived key so that the folders of one archive, which share a password and usually a salt, derive it once.</summary>
-internal sealed class SevenZipKeyCache : IDisposable
+/// <summary>
+/// Derives and keeps the keys of one archive. The file chooses the salt and the cost of every folder, so the keys derived
+/// last are kept, and the total work of deriving them is held to a budget that follows the highest cost the caller allows:
+/// 16 keys at that cost, plus 2^16 rounds. A key that is kept costs nothing again; each derivation is charged its 2^power
+/// rounds plus 64.
+/// </summary>
+internal sealed class SevenZipKeyCache(int maxPower) : IDisposable
 {
-    private byte[]? _key;
-    private byte[] _salt = [];
-    private int _power = -1;
+    private const int Capacity = 64;
+    private const long RoundsPerDerivation = 64;
+
+    // Least recently used first. A scan of at most 64 entries costs nothing beside one derivation.
+    private readonly List<(int Power, byte[] Salt, byte[] Key)> _keys = [];
+    private long _spent;
 
     public byte[] Get(ReadOnlyMemory<char> password, SevenZipAes.Parameters p)
     {
-        if (_key is null || _power != p.Power || !_salt.AsSpan().SequenceEqual(p.Salt))
+        for (int i = _keys.Count - 1; i >= 0; i--)
         {
-            Clear();
-            _key = SevenZipAes.DeriveKey(password, p.Salt, p.Power);
-            _salt = p.Salt;
-            _power = p.Power;
+            (int power, byte[] salt, byte[] kept) = _keys[i];
+            if (power == p.Power && salt.AsSpan().SequenceEqual(p.Salt))
+            {
+                _keys.RemoveAt(i);
+                _keys.Add((power, salt, kept));
+                return kept;
+            }
         }
 
-        return _key;
+        long needed = Add(_spent, Add(Rounds(p.Power), RoundsPerDerivation));
+        if (needed > Budget(maxPower))
+        {
+            // Reported in the option's own unit: the lowest setting whose budget holds this derivation as well.
+            int enough = Math.Max(maxPower, 0);
+            while (enough < 63 && Budget(enough) < needed)
+            {
+                enough++;
+            }
+
+            throw new CompressionLimitException(SevenZipFormat.Name, nameof(SevenZipReaderOptions.MaxKeyDerivationPower), maxPower, enough);
+        }
+
+        byte[] key = SevenZipAes.DeriveKey(password, p.Salt, p.Power);
+        _spent = needed;
+        if (_keys.Count == Capacity)
+        {
+            CryptographicOperations.ZeroMemory(_keys[0].Key);
+            _keys.RemoveAt(0);
+        }
+
+        _keys.Add((p.Power, p.Salt, key));
+        return key;
     }
 
-    public void Clear()
+    public void Dispose()
     {
-        if (_key is not null)
+        foreach ((_, _, byte[] key) in _keys)
         {
-            CryptographicOperations.ZeroMemory(_key);
-            _key = null;
+            CryptographicOperations.ZeroMemory(key);
         }
+
+        _keys.Clear();
     }
 
-    public void Dispose() => Clear();
+    private static long Rounds(int power) => 1L << Math.Clamp(power, 0, 62);
+
+    private static long Add(long a, long b) => a > long.MaxValue - b ? long.MaxValue : a + b;
+
+    // 16 * 2^maxPower + 2^16, saturating: a caller may set any power.
+    private static long Budget(int maxPower) => maxPower >= 58 ? long.MaxValue : Add(16 * Rounds(maxPower), 1 << 16);
 }
 
 /// <summary>Decrypts AES-256 in CBC mode without padding; the output is cut to the coder's unpack size by the caller.</summary>

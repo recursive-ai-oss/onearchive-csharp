@@ -15,7 +15,7 @@ reference archives; the experiments themselves used a small Python script with `
   salt, a 16-byte IV, and so writes `0x40 | power`, `0x0F`, IV.
 - **Key** (experiment 1): SHA-256 over 2^power repetitions of `salt || password as UTF-16LE || round counter`, where the
   counter is the round number as an 8-byte little-endian integer starting at 0, all fed to one running hash. The 32-byte digest
-  is the AES-256 key. 7-Zip writes power 19. The reader refuses a power above `SevenZipReaderOptions.MaxKeyDerivationPower`
+  is the AES-256 key. 7-Zip writes power 19. The reader also bounds the derivation work of one archive (`7z-reader.md`, limits). The reader refuses a power above `SevenZipReaderOptions.MaxKeyDerivationPower`
   (default 24) with `CompressionLimitException` before any hashing, since 2^power rounds is the work a hostile archive asks for.
 - **Cipher** (experiment 1): AES-256 in CBC mode without padding, with the 16-byte IV, over the whole packed stream. The packed
   size is a multiple of 16; the coder's unpack size (in the folder's unpack-size list) is the true length and the rest is padding.

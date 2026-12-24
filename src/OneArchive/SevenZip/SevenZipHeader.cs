@@ -393,10 +393,18 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
         return info;
     }
 
-    private static void ParsePackInfo(SevenZipByteReader r, SevenZipStreamsInfo info)
+    private void ParsePackInfo(SevenZipByteReader r, SevenZipStreamsInfo info)
     {
         info.PackPos = r.ReadSize("pack position");
         int n = r.ReadCount("packed stream count", r.Remaining);
+
+        // A folder has more than one packed stream only for a filter with several inputs, of which BCJ2 has the most, four.
+        long maxPacked = 4L * _maxFiles;
+        if (n > maxPacked)
+        {
+            throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxEntryCount), maxPacked, n);
+        }
+
         info.PackSizes = new long[n];
         byte id = r.ReadByte();
         while (id != SevenZipFormat.End)
@@ -430,6 +438,14 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
 
         // Every folder takes at least two header bytes (a coder count and one coder flag byte).
         int n = r.ReadCount("folder count", r.Remaining / 2);
+
+        // An encoded header can name millions of folders in a few kilobytes, and each is an object here, so the entry limit
+        // applies to them too, ahead of the first allocation.
+        if (n > _maxFiles)
+        {
+            throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxEntryCount), _maxFiles, n);
+        }
+
         if (r.ReadByte() != 0)
         {
             throw new ArchiveUnsupportedException(SevenZipFormat.Name, "folders stored in additional header streams");
