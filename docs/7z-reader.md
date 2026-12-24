@@ -74,6 +74,11 @@ error naming the folder's first packed stream offset.
   and bytes produced.
 - Coder graphs: bonds and packed indices must use each stream once, and every coder must be reachable from the result
   (a loop is refused).
+- A coder in the middle of a chain can be declared far larger than the folder's result, and no entry shows that work. One
+  sum per archive, the encoded header's folders included, is held to `MaxTotalSize` before anything is decoded. Each coder
+  output that is not its folder's result counts, when positive, 32 × (its size − the folder's packed stream sizes) if it
+  feeds a decompressor (LZMA, LZMA2, PPMd, Deflate, Deflate64, BZip2, Zstandard), and (its size − the result's size)
+  otherwise. A folder with a method the reader does not support counts nothing: none of it is decoded.
 - Packed stream positions are checked against the file length when the header is read.
 - A file's CRC-32 is checked when it has been read to its end (`VerifyChecksum`, default on). The header CRCs always are.
   A folder CRC is checked when the folder has been decoded to its end and some file in it has no CRC of its own.
