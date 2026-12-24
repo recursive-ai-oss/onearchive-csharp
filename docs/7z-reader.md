@@ -64,7 +64,9 @@ error naming the folder's first packed stream offset.
 - `MaxPathLength` and `MaxPathDepth` apply to every name: `GetNextEntry` checks each entry as it returns it, and `Items`
   checks all records at once. `GetNextEntry` also holds a link's target to `MaxPathLength`; `Items` leaves targets to the
   4 × `MaxPathLength` byte bound.
-- File count against `ArchiveLimits.MaxEntryCount`; each folder's unpack size against `MaxTotalSize` before any decoding;
+- File count, folder count and the files the folders are divided into, each on its own, against
+  `ArchiveLimits.MaxEntryCount`, before anything of that size is allocated. A folder may hold no file.
+- Each folder's unpack size against `MaxTotalSize` before any decoding;
   the declared entry sizes through the shared `Admit` check; the expansion ratio over the bytes read from packed streams
   and bytes produced.
 - Coder graphs: bonds and packed indices must use each stream once, and every coder must be reachable from the result

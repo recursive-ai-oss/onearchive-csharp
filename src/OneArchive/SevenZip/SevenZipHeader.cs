@@ -430,6 +430,14 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
 
         // Every folder takes at least two header bytes (a coder count and one coder flag byte).
         int n = r.ReadCount("folder count", r.Remaining / 2);
+
+        // An encoded header can name millions of folders in a few kilobytes, and each is an object here, so the entry limit
+        // applies to them too, ahead of the first allocation.
+        if (n > _maxFiles)
+        {
+            throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxEntryCount), _maxFiles, n);
+        }
+
         if (r.ReadByte() != 0)
         {
             throw new ArchiveUnsupportedException(SevenZipFormat.Name, "folders stored in additional header streams");
