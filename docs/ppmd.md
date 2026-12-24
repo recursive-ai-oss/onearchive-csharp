@@ -65,6 +65,11 @@ check them in the `Checked` configuration that tests and fuzzing use.
 - Truncated input raises `CompressionFormatException` with `IsTruncated`; a decoder given a damaged stream may produce wrong bytes before
   it notices (the format has no checksum), so archives rely on their own CRCs.
 
+A decoder whose call threw, or reported invalid data, stopped part way through a symbol. Every later call raises
+`CompressionFormatException` without reading the model. The raw models do the same: after `DecodeSymbol` has returned -1 (end
+marker) or -2 (invalid), or has thrown, it returns -2 until `Reset`. A second call while one is running raises
+`InvalidOperationException`, and disposing a stream while it is being read leaves the model memory to the garbage collector.
+
 ## Model memory in archives
 
 A zip or 7z reader keeps the model arrays it has used and lets later PPMd entries take turns in them, so that many small entries

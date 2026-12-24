@@ -191,6 +191,8 @@ public sealed class PpmdIDecoder
     /// <returns><see cref="OperationStatus.Done"/> at the end of the data, <see cref="OperationStatus.DestinationTooSmall"/>, or <see cref="OperationStatus.NeedMoreData"/> (not for the final block).</returns>
     /// <exception cref="CompressionFormatException">The data is corrupt or truncated.</exception>
     /// <exception cref="CompressionLimitException">The output passes <see cref="PpmdIDecompressionOptions.MaxOutputSize"/>.</exception>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
+    /// <remarks>After a call that threw, or reported invalid data, every later call raises <see cref="CompressionFormatException"/>.</remarks>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesConsumed, out int bytesWritten, bool isFinalBlock) =>
         _core.Decompress(source, destination, out bytesConsumed, out bytesWritten, isFinalBlock);
 }
