@@ -252,7 +252,7 @@ internal sealed class ZipEntryStream : Stream
             case ZipMethod.Xz:
             case ZipMethod.Ppmd:
                 _decoder = CodecRegistry.Require(CodecOf(method), ZipFormat.Name, $"compression method {(int)method} ({ZipFormat.MethodName((int)method)})")
-                    .CreateZipDecoder(size, _compRemaining, input.Offset, limits);
+                    .CreateZipDecoder(size, _compRemaining, input.Offset, limits, owner.Spare);
                 break;
             default:
                 throw new ArchiveUnsupportedException(ZipFormat.Name, $"compression method {(int)method} ({ZipFormat.MethodName((int)method)})");
@@ -276,7 +276,11 @@ internal sealed class ZipEntryStream : Stream
     // (contentVerified: a CRC-32 that survived matches; truncated: the input ended inside the descriptor).
     public Func<bool, bool, long, bool>? AcceptBadDescriptor { get; set; }
 
-    public void Invalidate() => _invalid = true;
+    public void Invalidate()
+    {
+        _invalid = true;
+        _decoder?.Release();
+    }
 
     public override bool CanRead => !_invalid;
 
@@ -776,8 +780,10 @@ internal sealed class ZipEntryStream : Stream
             ReleaseCrypt();
         }
 
+        // A forward-only entry stays readable after this (the reader may still have to decode to its end), until the reader moves on.
         if (disposing && _ownsInput)
         {
+            _decoder?.Release();
             _input.Dispose();
         }
 

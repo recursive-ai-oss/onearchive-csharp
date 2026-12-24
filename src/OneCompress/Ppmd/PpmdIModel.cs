@@ -57,7 +57,8 @@ public sealed partial class PpmdIModel : IPpmdModel
     private static readonly byte[] s_ns2BsIndx = BuildNs2BsIndx();
     private static readonly byte[] s_ns2Indx = BuildNs2Indx();
 
-    private readonly byte[] _m;
+    private byte[] _m;
+    private PpmdWritten _written = new();
     private readonly int _size;
     private readonly int _alignOffset;
     private readonly int _restoreMethod;
@@ -91,6 +92,12 @@ public sealed partial class PpmdIModel : IPpmdModel
     /// <param name="restoreMethod">What to do when memory runs out.</param>
     /// <exception cref="ArgumentOutOfRangeException">A parameter is outside its range.</exception>
     public PpmdIModel(int order, int memorySize, PpmdRestoreMethod restoreMethod = PpmdRestoreMethod.Restart)
+        : this(order, memorySize, restoreMethod, null)
+    {
+    }
+
+    // memory, if given, is used instead of a new array when it is large enough. The model only reads what it has written.
+    internal PpmdIModel(int order, int memorySize, PpmdRestoreMethod restoreMethod, byte[]? memory)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, MinOrder);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(order, MaxOrder);
@@ -107,7 +114,7 @@ public sealed partial class PpmdIModel : IPpmdModel
         _restoreMethod = (int)restoreMethod;
         _size = memorySize;
         _alignOffset = (4 - memorySize) & 3;
-        _m = new byte[_alignOffset + memorySize];
+        _m = memory is not null && memory.Length >= _alignOffset + memorySize ? memory : new byte[_alignOffset + memorySize];
         RestartModel();
     }
 
@@ -127,6 +134,16 @@ public sealed partial class PpmdIModel : IPpmdModel
         _rangeActive = false;
         _outStart = 0;
         _outLen = 0;
+    }
+
+    // Gives up the memory, zeroed wherever this model wrote to it. The model cannot be used afterwards.
+    byte[] IPpmdModel.DetachMemory()
+    {
+        byte[] memory = _m;
+        _m = [];
+        _written.Pointers(_loUnit, _hiUnit);
+        _written.Clear(memory, _alignOffset + _size);
+        return memory;
     }
 
     private static byte[] BuildNs2BsIndx()
@@ -322,6 +339,7 @@ public sealed partial class PpmdIModel : IPpmdModel
                 if (us - _text > numBytes)
                 {
                     _unitsStart = us - numBytes;
+                    _written.UnitsStart(_unitsStart);
                     return _unitsStart;
                 }
 
@@ -464,11 +482,17 @@ public sealed partial class PpmdIModel : IPpmdModel
     private void RestartModel()
     {
         Span<byte> mem = _m;
+        if (_hiUnit != 0)
+        {
+            _written.Pointers(_loUnit, _hiUnit);
+        }
+
         Array.Clear(_freeList);
         Array.Clear(_stamps);
         _text = _alignOffset;
         _hiUnit = _text + _size;
         _loUnit = _unitsStart = _hiUnit - (_size / 8 / UnitSize * 7 * UnitSize);
+        _written.UnitsStart(_unitsStart);
         _glueCount = 0;
 
         _orderFall = Order;
@@ -1011,6 +1035,7 @@ public sealed partial class PpmdIModel : IPpmdModel
             int text = _text;
             PpmdRaw.At(mem, text++) = PpmdRaw.At(mem, _foundState);
             _text = text;
+            _written.Text(text);
             if (text >= _unitsStart)
             {
                 RestoreModel(c);

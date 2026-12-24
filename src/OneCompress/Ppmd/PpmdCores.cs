@@ -89,6 +89,8 @@ internal sealed class PpmdDecoderCore
     private bool _started;
     private bool _done;
     private bool _markerRead;
+    private bool _released;
+    private Action<byte[]>? _giveBack;
     private long _inputOffset;
     private long _produced;
 
@@ -102,6 +104,22 @@ internal sealed class PpmdDecoderCore
     }
 
     internal long TotalProduced => _produced;
+
+    /// <summary>Asks for the model's memory to be handed to <paramref name="giveBack"/> on <see cref="Release"/>.</summary>
+    internal void ReturnMemoryTo(Action<byte[]> giveBack) => _giveBack = giveBack;
+
+    /// <summary>
+    /// Ends the use of the model: its memory, zeroed, goes to whoever asked for it, once. Afterwards a stream that had reached its end
+    /// still says so; anything that would need the model throws. Does nothing when nobody asked.
+    /// </summary>
+    internal void Release()
+    {
+        if (Interlocked.Exchange(ref _giveBack, null) is { } giveBack)
+        {
+            _released = true;
+            giveBack(_model.DetachMemory());
+        }
+    }
 
     /// <summary>Reads the end marker that follows the last byte of a stream whose size was given. Call it after <see cref="Decompress"/> reported Done.</summary>
     internal OperationStatus ReadEndMarker(ReadOnlySpan<byte> source, out int consumed)
@@ -117,6 +135,7 @@ internal sealed class PpmdDecoderCore
             return OperationStatus.Done;
         }
 
+        ObjectDisposedException.ThrowIf(_released, this);
         int pos = 0;
         int sym = _model.DecodeSymbol(source, ref pos);
         if (sym == -3)
@@ -146,6 +165,7 @@ internal sealed class PpmdDecoderCore
             return OperationStatus.Done;
         }
 
+        ObjectDisposedException.ThrowIf(_released, this);
         int pos = 0;
         if (!_started)
         {

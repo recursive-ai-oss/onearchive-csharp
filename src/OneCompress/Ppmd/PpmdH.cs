@@ -134,6 +134,11 @@ public sealed class PpmdHDecoder
     /// <exception cref="CompressionFormatException">The order or memory size is outside what the format allows.</exception>
     /// <exception cref="CompressionLimitException">The memory size passes <see cref="PpmdHDecompressionOptions.MaxMemorySize"/>; nothing is allocated.</exception>
     public PpmdHDecoder(PpmdHDecompressionOptions options)
+        : this(options, null)
+    {
+    }
+
+    internal PpmdHDecoder(PpmdHDecompressionOptions options, byte[]? memory)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegative(options.MaxOutputSize, nameof(options));
@@ -152,7 +157,7 @@ public sealed class PpmdHDecoder
             throw new CompressionLimitException("ppmd7", nameof(PpmdHDecompressionOptions.MaxMemorySize), options.MaxMemorySize, options.MemorySize);
         }
 
-        _model = new PpmdHModel(options.Order, options.MemorySize);
+        _model = new PpmdHModel(options.Order, options.MemorySize, memory);
         _core = new PpmdDecoderCore(_model, "ppmd7", 5, options.OutputSize, options.MaxOutputSize);
     }
 

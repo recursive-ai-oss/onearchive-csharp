@@ -64,6 +64,19 @@ a byte array with bounds-checked access; no unchecked accessors are used.
 - Truncated input raises `CompressionFormatException` with `IsTruncated`; a decoder given a damaged stream may produce wrong bytes before
   it notices (the format has no checksum), so archives rely on their own CRCs.
 
+## Model memory in archives
+
+A zip or 7z reader keeps one model array and lets the PPMd entries take turns in it, so that many small entries that each claim a
+large model do not each allocate one. The claimed size still sets the model's layout and behaviour: an entry in a larger array uses
+the first bytes of it only.
+
+- An entry has the array to itself until its stream has been decoded to the end, or is disposed or abandoned by the reader. Entries
+  open at the same time each get their own.
+- Before an array is handed on, everything the model wrote in it is zeroed (text, and the units taken from either end of the units
+  area), at a cost that follows the data decoded. The model also reads nothing it has not written; the tests check both.
+- An array grows to at least twice its length (never past the limit) when a later entry claims more.
+- An entry's stream that is neither decoded to its end nor disposed keeps its array until it is collected.
+
 ## Streaming
 
 The span decoder (`OperationStatus Decompress(...)`) may be given input in pieces of any size. A symbol that needs bytes

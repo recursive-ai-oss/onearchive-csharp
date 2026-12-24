@@ -59,13 +59,16 @@ internal sealed class PpmdArchiveCodec : ArchiveCodec
         return memory;
     }
 
+    // The array a model of this size works in: the size, rounded up to a multiple of four.
+    internal static int MemoryLength(long memorySize) => (int)((memorySize + 3) & ~3L);
+
     // ---- zip ----
 
-    public override ZipBlockDecoder CreateZipDecoder(long size, long dataOffset, ArchiveLimits limits) =>
-        CreateZipDecoder(size, -1, dataOffset, limits);
-
-    public override ZipBlockDecoder CreateZipDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits) =>
-        new(new ZipPpmdDecoder(size, compressedSize, dataOffset, limits).Decompress);
+    public override ZipBlockDecoder CreateZipDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits, SpareMemory spare)
+    {
+        var decoder = new ZipPpmdDecoder(size, compressedSize, dataOffset, limits, spare);
+        return new(decoder.Decompress, release: decoder.Release);
+    }
 
     public override Stream OpenZipCompress(Stream sink, int? level, long size) => OpenZipCompress(sink, level, size, null);
 
@@ -94,7 +97,7 @@ internal sealed class PpmdArchiveCodec : ArchiveCodec
 
     // ---- 7z ----
 
-    public override Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset)
+    public override Stream OpenSevenZipDecoder(SevenZipCoder coder, Stream input, ArchiveLimits limits, SevenZipReaderOptions options, long unpackSize, long errorOffset, SpareMemory spare)
     {
         ReadOnlySpan<byte> props = coder.Properties.Span;
         if (props.Length != 5)
@@ -120,14 +123,18 @@ internal sealed class PpmdArchiveCodec : ArchiveCodec
             throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxPpmdMemorySize), limits.MaxPpmdMemorySize, memory);
         }
 
-        return new PpmdStream(input, new PpmdHDecompressionOptions
-        {
-            Order = order,
-            MemorySize = (int)memory,
-            OutputSize = unpackSize,
-            MaxMemorySize = (int)limit,
-            MaxOutputSize = long.MaxValue,
-        });
+        var decoder = new PpmdHDecoder(
+            new PpmdHDecompressionOptions
+            {
+                Order = order,
+                MemorySize = (int)memory,
+                OutputSize = unpackSize,
+                MaxMemorySize = (int)limit,
+                MaxOutputSize = long.MaxValue,
+            },
+            spare.Take(MemoryLength(memory), MemoryLength(limit)));
+        decoder.Core.ReturnMemoryTo(spare.Give);
+        return new PpmdStream(input, decoder);
     }
 
     public override Stream OpenSevenZipCompress(SevenZipMethod method, Stream sink, SevenZipWriterOptions options, long knownLength, Action<byte[]> setProperties, int deferThreshold)
@@ -154,7 +161,7 @@ internal sealed class PpmdArchiveCodec : ArchiveCodec
 /// Decodes a zip method 98 entry: the two-byte parameter header, the range-coded data, and the end marker 7-Zip writes after it.
 /// The PPMd decoder cannot stop in the middle of a symbol, so bytes of a symbol that is not complete yet are kept here until the rest arrives.
 /// </summary>
-internal sealed class ZipPpmdDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits)
+internal sealed class ZipPpmdDecoder(long size, long compressedSize, long dataOffset, ArchiveLimits limits, SpareMemory spare)
 {
     private PpmdIDecoder? _decoder;
     private byte[] _carry = [];
@@ -255,16 +262,21 @@ internal sealed class ZipPpmdDecoder(long size, long compressedSize, long dataOf
             throw new CompressionLimitException(ZipFormat.Name, nameof(ArchiveLimits.MaxPpmdMemorySize), limits.MaxPpmdMemorySize, parsed.MemorySize);
         }
 
-        _decoder = new PpmdIDecoder(new PpmdIDecompressionOptions
-        {
-            Order = parsed.Order,
-            MemorySize = parsed.MemorySize,
-            RestoreMethod = parsed.RestoreMethod,
-            OutputSize = size,
-            MaxMemorySize = (int)max,
-            MaxOutputSize = long.MaxValue,
-        });
+        _decoder = new PpmdIDecoder(
+            new PpmdIDecompressionOptions
+            {
+                Order = parsed.Order,
+                MemorySize = parsed.MemorySize,
+                RestoreMethod = parsed.RestoreMethod,
+                OutputSize = size,
+                MaxMemorySize = (int)max,
+                MaxOutputSize = long.MaxValue,
+            },
+            spare.Take(PpmdArchiveCodec.MemoryLength(parsed.MemorySize), PpmdArchiveCodec.MemoryLength(max)));
+        _decoder.Core.ReturnMemoryTo(spare.Give);
     }
+
+    public void Release() => _decoder?.Core.Release();
 
     // Decodes, and after the last byte of output reads the end marker that 7-Zip writes (other writers leave it out: then the
     // entry's compressed size, or the bytes that follow, say so).
@@ -294,6 +306,12 @@ internal sealed class ZipPpmdDecoder(long size, long compressedSize, long dataOf
                         _markerDone = true; // not a marker: the stream has none
                         break;
                 }
+            }
+
+            if (_markerDone)
+            {
+                // Nothing more will be decoded: the next entry can have the memory now, whenever this stream is disposed.
+                _decoder.Core.Release();
             }
         }
 

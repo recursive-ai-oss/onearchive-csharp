@@ -71,6 +71,12 @@ public sealed class PpmdStream : Stream
     {
     }
 
+    // Over a decoder the caller has set up.
+    internal PpmdStream(Stream stream, PpmdHDecoder decoder)
+        : this(stream, leaveOpen: false, decoder: decoder.Core, encoder: null, write: false)
+    {
+    }
+
     private PpmdStream(Stream stream, bool leaveOpen, PpmdDecoderCore? decoder, PpmdEncoderCore? encoder, bool write)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -292,6 +298,11 @@ public sealed class PpmdStream : Stream
     {
         OperationStatus status = _decoder!.Decompress(_buffer.AsSpan(_start, _end - _start), destination, out int consumed, out int written, _innerEnded);
         _start += consumed;
+        if (_decoder.IsDone)
+        {
+            _decoder.Release();
+        }
+
         needInput = status == OperationStatus.NeedMoreData && written == 0;
         return written;
     }
@@ -325,6 +336,7 @@ public sealed class PpmdStream : Stream
     {
         if (disposing && _buffer is not null)
         {
+            _decoder?.Release();
             try
             {
                 Finish();
@@ -348,6 +360,7 @@ public sealed class PpmdStream : Stream
     {
         if (_buffer is not null)
         {
+            _decoder?.Release();
             try
             {
                 await FinishAsync().ConfigureAwait(false);

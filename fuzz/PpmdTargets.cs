@@ -1,3 +1,4 @@
+using System.Buffers;
 using RecursiveAI.OneCompress;
 using RecursiveAI.OneCompress.Ppmd;
 
@@ -36,6 +37,37 @@ internal static class PpmdTargets
         (byte[]? whole, string? wholeError) = Attempt(() => variantI
             ? PpmdI.Decompress(data, new PpmdIDecompressionOptions { Order = order, MemorySize = mem, RestoreMethod = restore, OutputSize = size, MaxOutputSize = 1 << 21 })
             : PpmdH.Decompress(data, new PpmdHDecompressionOptions { Order = order, MemorySize = mem, OutputSize = size, MaxOutputSize = 1 << 21 }));
+        // A reader hands one entry's model memory to the next: junk in it must change nothing, and zeroed memory must come back zeroed.
+        foreach (byte fill in new byte[] { 0, 0xFF, 1 })
+        {
+            var memory = new byte[((mem + 3) & ~3) + 64];
+            memory.AsSpan().Fill(fill);
+            (byte[]? reused, string? reusedError) = Attempt(() =>
+            {
+                PpmdDecoderCore core = variantI
+                    ? new PpmdIDecoder(new PpmdIDecompressionOptions { Order = order, MemorySize = mem, RestoreMethod = restore, OutputSize = size, MaxOutputSize = 1 << 21 }, memory).Core
+                    : new PpmdHDecoder(new PpmdHDecompressionOptions { Order = order, MemorySize = mem, OutputSize = size, MaxOutputSize = 1 << 21 }, memory).Core;
+                core.ReturnMemoryTo(static _ => { });
+                try
+                {
+                    return Drain(core, data);
+                }
+                finally
+                {
+                    core.Release();
+                }
+            });
+            if (reusedError != wholeError || (whole is not null && !whole.AsSpan().SequenceEqual(reused)))
+            {
+                throw new InvalidOperationException($"over memory filled with {fill}: {reusedError ?? "ok"}, fresh: {wholeError ?? "ok"}");
+            }
+
+            if (fill == 0 && memory.AsSpan().IndexOfAnyExcept((byte)0) >= 0)
+            {
+                throw new InvalidOperationException("model memory came back with data in it");
+            }
+        }
+
         if (!known)
         {
             // Without a size the end of the data is the end of the stream; only the one-shot path defines that, so the stream is not compared.
@@ -61,6 +93,23 @@ internal static class PpmdTargets
         {
             throw new InvalidOperationException("stream produced different output");
         }
+    }
+
+    private static byte[] Drain(PpmdDecoderCore core, byte[] data)
+    {
+        var output = new MemoryStream();
+        var chunk = new byte[4096];
+        int consumed = 0;
+        OperationStatus status;
+        do
+        {
+            status = core.Decompress(data.AsSpan(consumed), chunk, out int c, out int w, isFinalBlock: true);
+            consumed += c;
+            output.Write(chunk, 0, w);
+        }
+        while (status != OperationStatus.Done);
+
+        return output.ToArray();
     }
 
     private static (byte[]?, string?) Attempt(Func<byte[]> decode)

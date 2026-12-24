@@ -129,7 +129,7 @@ internal sealed class SevenZipLimitedStream(Stream inner, long size, long errorO
 /// <summary>Builds the decoding stream of a folder from its coder graph (7zFormat.txt "Folder").</summary>
 internal static class SevenZipFolderDecoder
 {
-    public static Stream Open(SevenZipFolder folder, Func<int, Stream> openPacked, long errorOffset, ArchiveLimits limits, SevenZipReaderOptions options, SevenZipKeyCache keys)
+    public static Stream Open(SevenZipFolder folder, Func<int, Stream> openPacked, long errorOffset, ArchiveLimits limits, SevenZipReaderOptions options, SevenZipKeyCache keys, SpareMemory spare)
     {
         // Check the methods first so that an unsupported one fails before any input is touched.
         foreach (SevenZipCoder c in folder.Coders)
@@ -165,7 +165,7 @@ internal static class SevenZipFolderDecoder
                     inputs[j] = In(inFirst[coder] + j);
                 }
 
-                Stream decoded = Decode(c, inputs, limits, options, keys, folder.UnpackSizes[outFirst[coder]], errorOffset);
+                Stream decoded = Decode(c, inputs, limits, options, keys, folder.UnpackSizes[outFirst[coder]], errorOffset, spare);
                 opened.Add(decoded);
                 return new SevenZipLimitedStream(decoded, folder.UnpackSizes[outFirst[coder]], errorOffset);
             }
@@ -238,7 +238,7 @@ internal static class SevenZipFolderDecoder
     // Methods.txt: 00 Copy, 04 01 08 Deflate, 04 02 02 BZip2, 03 01 01 LZMA, 21 LZMA2, 03 Delta, the branch filters, and
     // 04 F7 11 01 Zstandard (F7 11 01 from releases up to 1.2.2). A coder's output is cut to the size the header gives, so the decoders run without an output limit
     // of their own.
-    private static Stream Decode(SevenZipCoder c, Stream[] inputs, ArchiveLimits limits, SevenZipReaderOptions options, SevenZipKeyCache keys, long unpackSize, long errorOffset)
+    private static Stream Decode(SevenZipCoder c, Stream[] inputs, ArchiveLimits limits, SevenZipReaderOptions options, SevenZipKeyCache keys, long unpackSize, long errorOffset, SpareMemory spare)
     {
         Stream input = inputs[0];
         if (IsBranchFilter(c.MethodId))
@@ -281,7 +281,7 @@ internal static class SevenZipFolderDecoder
             case SevenZipFormat.MethodZstdShort:
                 return Codec(CodecId.Zstd, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
             case SevenZipFormat.MethodPpmd:
-                return Codec(CodecId.Ppmd, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
+                return Codec(CodecId.Ppmd, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset, spare);
             case SevenZipFormat.MethodDelta:
                 return Codec(CodecId.Filters, c).OpenSevenZipDecoder(c, input, limits, options, unpackSize, errorOffset);
             case SevenZipFormat.MethodLzma:
