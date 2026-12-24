@@ -40,7 +40,7 @@ public sealed class SevenZipReader : ArchiveReader
     private int _seqFolder = -1;
     private readonly List<(int Folder, SevenZipFolderCursor Cursor)> _cache = [];
     private SevenZipFolderCursor? _linkCursor;
-    private readonly SpareMemory _spare = new(); // Decoder memory that folders take turns with.
+    private readonly SpareMemory _spare; // Decoder memory that folders take turns with.
     private int _linkFolder = -1;
     private readonly SevenZipKeyCache _keys = new();
 
@@ -63,6 +63,7 @@ public sealed class SevenZipReader : ArchiveReader
         _origin = stream.Position;
         _options = options ?? SevenZipReaderOptions.Default;
         _meter = new ExpansionMeter(Limits, SevenZipFormat.Name);
+        _spare = new SpareMemory(_options.MaxCodersPerFolder); // a folder's coders are all open at once
     }
 
     /// <inheritdoc />
