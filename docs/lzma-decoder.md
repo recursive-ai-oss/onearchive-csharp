@@ -29,9 +29,14 @@ Memory is the declared dictionary at most (the window grows with the output, dou
 output size is declared, at that size up to 4 MiB). The header alone never reserves the dictionary, so a declared dictionary
 larger than one array can hold (the format allows 4 GiB - 1) decodes like any other once `MaxDictionarySize` allows it; only
 output of more than about 2 GiB with such a dictionary raises `CompressionLimitException`. On top of the window come 32 spare bytes behind the ring (a match copy rounds up to whole 16-byte steps; the ring is the dictionary size plus 32, so the overshoot lands on bytes too old for any match to reach), plus the
-probability tables (`0x300 << (lc + lp)` 16-bit entries plus a fixed part; at most about 6 MiB, since the `.lzma` format allows
-lc up to 8 and lp up to 4), plus 64 KiB of
+probability tables (`0x300` 16-bit entries for each literal context in use plus a fixed part), plus 64 KiB of
 chain buffer when an xz block has filters. Steady-state decoding allocates nothing.
+
+A stream has `1 << (lc + lp)` literal contexts. Up to lc + lp = 4, the most LZMA2 allows, every table is in place from the
+start. Above that (`.lzma`, zip and 7z allow lc up to 8 and lp up to 4, or 4096 tables, about 6 MiB) a table is set up when
+its context first comes up after a state reset, so a short stream costs what it uses and not what its header allows; the
+array of tables doubles as needed, and those allocations are the exception to the steady state above. The decoded bytes are
+the same either way.
 
 ## LZMA
 
