@@ -41,8 +41,11 @@ public sealed partial class PpmdHModel
     // ---- range encoder (7z flavour: carry propagation through a cache byte) ----
 
     /// <summary>Starts encoding: writes nothing yet (the first output byte is produced by the first shift).</summary>
+    /// <exception cref="InvalidOperationException">The model has decoded since it was created or last <see cref="Reset"/>.</exception>
     public void StartEncoding()
     {
+        Choose(decoding: false);
+        _journaling = false;
         _low = 0;
         _range = 0xFFFFFFFF;
         _cache = 0;
@@ -110,8 +113,14 @@ public sealed partial class PpmdHModel
     }
 
     /// <summary>Writes the five bytes that finish a 7z PPMd stream.</summary>
+    /// <exception cref="InvalidOperationException">Encoding was not started, or is already finished.</exception>
     public void FinishEncoding()
     {
+        if (!_rangeActive || _decoding != false)
+        {
+            throw new InvalidOperationException("Call StartEncoding first.");
+        }
+
         for (int i = 0; i < 5; i++)
         {
             ShiftLow();
@@ -166,15 +175,44 @@ public sealed partial class PpmdHModel
 
     /// <summary>Encodes one byte, or the end marker when <paramref name="symbol"/> is -1 (7z streams do not use the marker).</summary>
     /// <param name="symbol">A byte value 0 to 255, or -1.</param>
-    /// <exception cref="InvalidOperationException">Encoding was not started.</exception>
+    /// <exception cref="InvalidOperationException">Encoding was not started, or an earlier call encoded the end marker or threw and <see cref="Reset"/> was not called.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="symbol"/> is below -1 or above 255.</exception>
     /// <exception cref="CompressionException">The model's frequency total passed the range coder's capacity.</exception>
     public void EncodeSymbol(int symbol)
     {
-        Span<byte> mem = _m;
-        if (!_rangeActive)
+        ArgumentOutOfRangeException.ThrowIfLessThan(symbol, -1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(symbol, 255);
+        if (!_rangeActive || _decoding != false)
         {
             throw new InvalidOperationException("Call StartEncoding first.");
         }
+
+        if (_stopped)
+        {
+            throw new InvalidOperationException("Call Reset first: the model ended a stream or stopped part way through a symbol.");
+        }
+
+        _stopped = true;
+        EncodeNext(symbol);
+        _stopped = symbol < 0;
+    }
+
+    // A model codes in one direction between resets: the decoder journals what it changes and the encoder must not.
+    private bool? _decoding;
+
+    private void Choose(bool decoding)
+    {
+        if (_decoding is { } chosen && chosen != decoding)
+        {
+            throw new InvalidOperationException("Call Reset before using the model in the other direction.");
+        }
+
+        _decoding = decoding;
+    }
+
+    private void EncodeNext(int symbol)
+    {
+        Span<byte> mem = _m;
 
         int mc = _minContext;
         if (PpmdRaw.U16(mem, mc) != 1)
@@ -401,8 +439,10 @@ public sealed partial class PpmdHModel
     /// <param name="input">The compressed bytes.</param>
     /// <param name="pos">The read position; advanced past the header (beyond <paramref name="input"/>'s end when it is too short).</param>
     /// <returns>True when the header is valid (first byte zero, code below 0xFFFFFFFF).</returns>
+    /// <exception cref="InvalidOperationException">The model has encoded since it was created or last <see cref="Reset"/>.</exception>
     public bool StartDecoding(ReadOnlySpan<byte> input, ref int pos)
     {
+        Choose(decoding: true);
         _code = 0;
         _range = 0xFFFFFFFF;
         bool ok = ReadByte(input, ref pos) == 0;
@@ -466,7 +506,7 @@ public sealed partial class PpmdHModel
 
     private bool Begin()
     {
-        if (!_rangeActive)
+        if (!_rangeActive || _decoding != true)
         {
             throw new InvalidOperationException("Call StartDecoding first.");
         }

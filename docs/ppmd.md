@@ -67,7 +67,8 @@ check them in the `Checked` configuration that tests and fuzzing use.
 
 A decoder whose call threw, or reported invalid data, stopped part way through a symbol. Every later call raises
 `CompressionFormatException` without reading the model. The raw models do the same: after `DecodeSymbol` has returned -1 (end
-marker) or -2 (invalid), or has thrown, it returns -2 until `Reset`. A second call while one is running raises
+marker) or -2 (invalid), or has thrown, it returns -2 until `Reset`. A raw model codes in one direction between resets, and encodes nothing
+more after the end marker or a call that threw; calls out of order raise `InvalidOperationException`. A second call while one is running raises
 `InvalidOperationException`, and disposing a stream while it is being read leaves the model memory to the garbage collector.
 
 ## Model memory in archives
