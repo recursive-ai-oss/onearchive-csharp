@@ -20,9 +20,10 @@ namespace RecursiveAI.OneArchive.Iso;
 /// <para>Extended attribute records are skipped, interleaved files are read as contiguous, and zisofs-compressed files are listed
 /// but raise <see cref="ArchiveUnsupportedException"/> when opened. A boot catalog is reported in
 /// <see cref="IsoVolumeInfo.BootCatalogBlock"/> and nothing more. Block sizes other than 2048 bytes are not supported.</para>
-/// <para>Errors: <see cref="CompressionFormatException"/> names the byte offset (directory loops, extents past the end of the
-/// image, overlapping or repeated continuation areas, a missing descriptor terminator, records that do not fit their sector);
-/// a limit raises <see cref="CompressionLimitException"/>; unsupported features raise <see cref="ArchiveUnsupportedException"/>.</para>
+/// <para>Errors: <see cref="CompressionFormatException"/> names the byte offset (directory extents that share a sector, which
+/// includes directory loops; extents past the end of the image; overlapping or repeated continuation areas; a missing
+/// descriptor terminator; records that do not fit their sector); a limit raises <see cref="CompressionLimitException"/>;
+/// unsupported features raise <see cref="ArchiveUnsupportedException"/>.</para>
 /// </remarks>
 public sealed class IsoReader : ArchiveReader
 {
@@ -552,8 +553,11 @@ public sealed class IsoReader : ArchiveReader
     private void Walk(IsoTree tree, long rootExtent, long rootLength, bool rr, int skip)
     {
         var items = new List<IsoEntry>();
-        var visited = new HashSet<long> { rootExtent };
+        // The sectors of the directories listed so far. Without this, directory records that claim the same data make the reader
+        // read and parse it once for each of them.
+        var used = new SortedSet<SectorRun>(SectorRun.Order);
         var stack = new Stack<Frame>();
+        used.Add(SectorRun.Of(rootExtent, rootLength));
         List<Rec> rootChildren = ParseDirectory(ReadDirectoryBytes(rootExtent, rootLength, rootExtent * IsoFormat.SectorSize), rootExtent, rr, skip, probeDot: false).Children;
         stack.Push(new Frame(rootChildren, string.Empty, string.Empty, 0));
         while (stack.Count > 0)
@@ -633,11 +637,8 @@ public sealed class IsoReader : ArchiveReader
                     throw new CompressionLimitException(Name, nameof(ArchiveLimits.MaxPathDepth), Limits.MaxPathDepth, frame.Depth + 1);
                 }
 
-                if (!visited.Add(extent))
-                {
-                    throw IsoFormat.Bad(rec.Offset, $"a directory that is reached once (block {extent} is a directory loop or is listed twice)");
-                }
-
+                CheckDirectoryExtent(extent, length, rec.Offset);
+                Claim(used, extent, length, rec.Offset, name);
                 byte[] bytes = ReadDirectoryBytes(extent, length, rec.Offset);
                 (childDot, childRecs) = ParseDirectory(bytes, extent, rr, skip, probeDot: false);
                 extents = [new IsoExtent(extent, length)];
@@ -671,6 +672,26 @@ public sealed class IsoReader : ArchiveReader
         }
 
         _items = items;
+    }
+
+    // ECMA-119 6.8.1: a directory is a file of its own, so no sector is part of two directories. This also ends directory loops.
+    // The cost is one set element per directory, whatever length it claims.
+    private static void Claim(SortedSet<SectorRun> used, long extent, long length, long recordOffset, string name)
+    {
+        if (!used.Add(SectorRun.Of(extent, length)))
+        {
+            throw IsoFormat.Bad(recordOffset, $"a directory extent that no other directory uses (directory '{name}', block {extent}, {length} bytes)");
+        }
+    }
+
+    // Sectors First up to End. Runs that share a sector compare as equal, so a set of them refuses the second.
+    private readonly record struct SectorRun(long First, long End)
+    {
+        // A length that ends inside a sector takes the whole sector.
+        public static SectorRun Of(long extent, long length) => new(extent, extent + ((length + IsoFormat.SectorSize - 1) / IsoFormat.SectorSize));
+
+        public static readonly IComparer<SectorRun> Order =
+            Comparer<SectorRun>.Create(static (a, b) => a.End <= b.First ? -1 : b.End <= a.First ? 1 : 0);
     }
 
     private static string DecodeJoliet(Rec rec)
