@@ -33,6 +33,7 @@ internal sealed class FolderFailures
             CompressionFormatException e => !e.Data.Contains(s_fromSource),
             CompressionLimitException e => e.LimitName != nameof(ArchiveLimits.MaxExpansionRatio),
             ArchiveUnsupportedException => true,
+            CompressionDictionaryException => true,
             _ => false,
         };
         if (damage && !(_folders is not null && _folders.TryGetValue(folder, out var known) && known.Point <= point))

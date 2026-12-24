@@ -230,6 +230,26 @@ public class DamagedFolderTests
         Assert.Equal(answers[0], await ReadOne(() => reader.OpenEntryStream(Entries(reader)[0]), false));
     }
 
+    [Fact]
+    public void AFrameThatNeedsADictionaryIsDecodedUpToOnce()
+    {
+        // A Zstandard folder of two frames; the second names dictionary 7, which an archive cannot supply.
+        byte[] packed = [.. RecursiveAI.OneCompress.Zstd.Zstd.Compress(Lcg(1, 30_000)), 0x28, 0xB5, 0x2F, 0xFD, 0x01, 0x00, 0x07, 0x09, 0x00, 0x00, (byte)'x'];
+        byte[] streams = Cat(
+            0x06, 0UL, 1UL, 0x09, (ulong)packed.Length, 0x00,
+            0x07, 0x0B, 1UL, 0, 1UL, 0x04, 0x04, 0xF7, 0x11, 0x01, 0x0C, 30_002UL, 0x00,
+            0x08, 0x0D, 3UL, 0x09, 30_000UL, 1UL, 0x00, 0x00);
+        var source = new Source(Build(packed, Header(streams, 3, Names("a", "b", "c"))));
+        using var reader = new SevenZipReader(source);
+        SevenZipEntry second = reader.Items[1];
+        SevenZipEntry third = reader.Items[2];
+        CompressionDictionaryException first = Assert.Throws<CompressionDictionaryException>(() => reader.OpenEntryStream(second).CopyTo(Stream.Null));
+        long read = source.BytesRead;
+        CompressionDictionaryException later = Assert.Throws<CompressionDictionaryException>(() => reader.OpenEntryStream(third).CopyTo(Stream.Null));
+        Assert.Equal(first.Message, later.Message);
+        Assert.Equal(read, source.BytesRead);
+    }
+
     public static TheoryData<bool, string> Faults()
     {
         var data = new TheoryData<bool, string>();
