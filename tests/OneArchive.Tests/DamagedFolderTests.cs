@@ -11,7 +11,7 @@ namespace RecursiveAI.OneArchive.Tests;
 /// A folder that is damaged part of the way through: every file gives the bytes and the error that a reader of its own gives,
 /// and the files that start at or after the damage do not have the folder decoded again.
 /// </summary>
-public class DamagedFolderTests
+public partial class DamagedFolderTests
 {
     public enum Order
     {
