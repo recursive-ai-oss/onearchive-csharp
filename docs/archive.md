@@ -162,7 +162,9 @@ Other behaviour, fixed:
 - A link replaced under `Existing = Overwrite` is deleted, never written through; files are created with
   `CreateNew`, which does not follow a link that appeared after the check.
 - Hard links are extracted as **copies** of the file already written (managed code cannot create hard links). The
-  target must be a regular file this run extracted. A hard link onto its own target keeps the file.
+  target must be a regular file this run extracted. A hard link onto its own target keeps the file. A copy counts
+  against `MaxTotalSize` like any other bytes written (`BytesWritten` does not include it), and one that would pass the
+  limit is not started: the destination is left as it was.
 - Parent directories that the archive does not list are created. Directory modes and times are applied after all
   entries (so a read-only directory does not block its contents), and also when the extraction stops early. A directory
   that was there before the extraction keeps its mode and time unless `Existing = Overwrite`.
@@ -191,7 +193,7 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 
 | Property | Default | Checked |
 |---|---|---|
-| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data |
+| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data; and, when extracting, the bytes written including the copies made for hard links, before each copy |
 | `MaxEntryCount` | 100,000 | per entry |
 | `MaxPathLength` | 4096 chars | entry name and link target |
 | `MaxPathDepth` | 64 components | entry name |

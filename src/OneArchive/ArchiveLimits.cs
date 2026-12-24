@@ -58,7 +58,9 @@ public sealed class ArchiveLimits
 
     /// <summary>
     /// Gets the most content bytes all entries together may declare, counting a sparse file at its full size.
-    /// The sum of declared sizes is checked as each header is read, before any data is. Default 1 GiB.
+    /// The sum of declared sizes is checked as each header is read, before any data is. Extraction also holds every byte it
+    /// writes to this limit, including the copies it makes for hard links (tar, and RAR5 hard link and file copy records),
+    /// which declare no size of their own; a copy that would pass it is not started. Default 1 GiB.
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
