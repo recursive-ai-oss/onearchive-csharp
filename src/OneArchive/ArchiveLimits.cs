@@ -62,7 +62,10 @@ public sealed class ArchiveLimits
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
-    /// <summary>Gets the most entries an archive may hold. Default 100,000.</summary>
+    /// <summary>
+    /// Gets the most entries an archive may hold. The 7z reader also holds its folders to it, and its packed streams to four
+    /// times it. Default 100,000.
+    /// </summary>
     public int MaxEntryCount { get; init; } = DefaultMaxEntryCount;
 
     /// <summary>Gets the longest entry name or link target, in characters. Default 4096.</summary>

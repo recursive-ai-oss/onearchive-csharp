@@ -393,10 +393,18 @@ internal sealed class SevenZipHeaderParser(SevenZipReaderOptions options)
         return info;
     }
 
-    private static void ParsePackInfo(SevenZipByteReader r, SevenZipStreamsInfo info)
+    private void ParsePackInfo(SevenZipByteReader r, SevenZipStreamsInfo info)
     {
         info.PackPos = r.ReadSize("pack position");
         int n = r.ReadCount("packed stream count", r.Remaining);
+
+        // A folder has more than one packed stream only for a filter with several inputs, of which BCJ2 has the most, four.
+        long maxPacked = 4L * _maxFiles;
+        if (n > maxPacked)
+        {
+            throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxEntryCount), maxPacked, n);
+        }
+
         info.PackSizes = new long[n];
         byte id = r.ReadByte();
         while (id != SevenZipFormat.End)

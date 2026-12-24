@@ -66,6 +66,9 @@ error naming the folder's first packed stream offset.
   4 × `MaxPathLength` byte bound.
 - File count, folder count and the files the folders are divided into, each on its own, against
   `ArchiveLimits.MaxEntryCount`, before anything of that size is allocated. A folder may hold no file.
+- Packed streams against 4 × `MaxEntryCount` (BCJ2, the coder with the most inputs, has four per folder), before anything
+  of that size is allocated. The error names `MaxEntryCount`; its `Limit` is 4 × `MaxEntryCount` and its `Requested` the
+  declared number of packed streams.
 - Each folder's unpack size against `MaxTotalSize` before any decoding;
   the declared entry sizes through the shared `Admit` check; the expansion ratio over the bytes read from packed streams
   and bytes produced.

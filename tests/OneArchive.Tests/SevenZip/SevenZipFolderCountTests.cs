@@ -95,4 +95,47 @@ public class SevenZipFolderCountTests
         // The decoded header and its decoder; a million folder objects took hundreds of megabytes.
         Assert.True(allocated < 32L << 20, $"allocated {allocated} bytes");
     }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    public void PackedStreamsAreHeldToFourTimesTheEntryLimit(int packed, bool allowed)
+    {
+        // One Copy folder of one file, and more packed streams than it uses.
+        byte[] streams = Cat(
+            0x06, 0UL, (ulong)packed, 0x09, 5UL, Cat([.. Enumerable.Repeat<object>(0UL, packed - 1)]), 0x00,
+            0x07, 0x0B, 1UL, 0, Cat(1UL, 0x00), 0x0C, 5UL, 0x00, 0x00);
+        byte[] archive = Build("hello"u8.ToArray(), Header(streams, 1, Names("a")));
+        if (allowed)
+        {
+            Assert.Equal(1, Count(archive, 1));
+            return;
+        }
+
+        CompressionLimitException ex = Assert.Throws<CompressionLimitException>(() => Count(archive, 1));
+        Assert.Equal(nameof(ArchiveLimits.MaxEntryCount), ex.LimitName);
+        Assert.Equal(4, ex.Limit);
+        Assert.Equal(5, ex.Requested);
+    }
+
+    [Fact]
+    public void ManyPackedStreamsInASmallHeaderAreRefusedBeforeTheyAreAllocated()
+    {
+        const int n = 4_000_000;
+        var header = new List<byte>(Cat(0x01, 0x04, 0x06, 0UL, (ulong)n, 0x09));
+        header.AddRange(new byte[n]);
+        header.AddRange([0x00, 0x00, 0x00]);
+        byte[] packed = Lzma2.Compress(header.ToArray(), out byte property, new LzmaOptions { Preset = 1 });
+        byte[] archive = Build(packed, Cat(
+            0x17, 0x06, 0UL, 1UL, 0x09, (ulong)packed.Length, 0x00,
+            0x07, 0x0B, 1UL, 0, 1UL, 0x21, 0x21, 1UL, property,
+            0x0C, (ulong)header.Count, 0x00, 0x00));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        CompressionLimitException ex = Assert.Throws<CompressionLimitException>(() => Count(archive, ArchiveLimits.DefaultMaxEntryCount));
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(400_000, ex.Limit);
+        Assert.Equal(n, ex.Requested);
+        Assert.True(allocated < 32L << 20, $"allocated {allocated} bytes");
+    }
 }
