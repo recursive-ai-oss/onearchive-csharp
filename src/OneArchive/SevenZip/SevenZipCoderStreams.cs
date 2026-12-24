@@ -8,8 +8,12 @@ namespace RecursiveAI.OneArchive.SevenZip;
 internal delegate OperationStatus StepDecode(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written);
 
 /// <summary>Reads a bare codec stream (no container) through a tier-2 decoder: LZMA and LZMA2 as 7z stores them.</summary>
-internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Action finish, long errorOffset) : Stream
+internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Action finish, long errorOffset) : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private byte[]? _in = ArrayPool<byte>.Shared.Rent(64 * 1024);
     private int _pos;
     private int _end;
@@ -38,14 +42,16 @@ internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Act
 
     public override int Read(Span<byte> buffer)
     {
-        if (_done || buffer.IsEmpty || _in is null)
+        byte[]? chunk = _in;
+        if (_done || buffer.IsEmpty || chunk is null)
         {
             return 0;
         }
 
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
-            OperationStatus status = decode(_in.AsSpan(_pos, _end - _pos), buffer, out int consumed, out int written);
+            OperationStatus status = decode(chunk.AsSpan(_pos, _end - _pos), buffer, out int consumed, out int written);
             _pos += consumed;
             if (written > 0)
             {
@@ -75,14 +81,14 @@ internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Act
                 throw new CompressionFormatException(SevenZipFormat.Name, errorOffset, "the end of the compressed stream; the packed data ended early", true);
             }
 
-            if (_end == _in.Length)
+            if (_end == chunk.Length)
             {
-                System.Buffer.BlockCopy(_in, _pos, _in, 0, _end - _pos);
+                System.Buffer.BlockCopy(chunk, _pos, chunk, 0, _end - _pos);
                 _end -= _pos;
                 _pos = 0;
             }
 
-            int n = input.Read(_in, _end, _in.Length - _end);
+            int n = input.Read(chunk, _end, chunk.Length - _end);
             if (n == 0)
             {
                 _eof = true;
@@ -102,11 +108,7 @@ internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Act
     {
         if (disposing)
         {
-            if (_in is not null)
-            {
-                ArrayPool<byte>.Shared.Return(_in);
-                _in = null;
-            }
+            PoolUse.Drop(ref _in, _pool.Retire());
 
             input.Dispose();
         }
@@ -116,8 +118,12 @@ internal sealed class SevenZipDecoderStream(Stream input, StepDecode decode, Act
 }
 
 /// <summary>Applies a branch/call/jump filter while reading (xz format spec 5.3.2; 7z uses the same transforms).</summary>
-internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : Stream
+internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private byte[]? _buf = ArrayPool<byte>.Shared.Rent(64 * 1024);
     private int _pos;
     private int _ready;
@@ -146,11 +152,13 @@ internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : 
 
     public override int Read(Span<byte> buffer)
     {
-        if (buffer.IsEmpty || _buf is null)
+        byte[]? chunk = _buf;
+        if (buffer.IsEmpty || chunk is null)
         {
             return 0;
         }
 
+        using var hold = PoolUse.Hold(this);
         while (_pos == _ready)
         {
             if (_eof)
@@ -160,10 +168,10 @@ internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : 
 
             // Keep the bytes the filter has not judged yet, then top the buffer up.
             int tail = _filled - _ready;
-            System.Buffer.BlockCopy(_buf, _ready, _buf, 0, tail);
+            System.Buffer.BlockCopy(chunk, _ready, chunk, 0, tail);
             _pos = _ready = 0;
             _filled = tail;
-            int n = input.Read(_buf, _filled, _buf.Length - _filled);
+            int n = input.Read(chunk, _filled, chunk.Length - _filled);
             if (n == 0)
             {
                 _eof = true;
@@ -172,12 +180,12 @@ internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : 
             else
             {
                 _filled += n;
-                _ready = filter.Convert(_buf.AsSpan(0, _filled));
+                _ready = filter.Convert(chunk.AsSpan(0, _filled));
             }
         }
 
         int take = Math.Min(buffer.Length, _ready - _pos);
-        _buf.AsSpan(_pos, take).CopyTo(buffer);
+        chunk.AsSpan(_pos, take).CopyTo(buffer);
         _pos += take;
         return take;
     }
@@ -192,11 +200,7 @@ internal sealed class SevenZipBranchStream(Stream input, BranchFilter filter) : 
     {
         if (disposing)
         {
-            if (_buf is not null)
-            {
-                ArrayPool<byte>.Shared.Return(_buf);
-                _buf = null;
-            }
+            PoolUse.Drop(ref _buf, _pool.Retire());
 
             input.Dispose();
         }

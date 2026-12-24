@@ -16,6 +16,8 @@ namespace RecursiveAI.OneCompress.Lzma;
 /// </remarks>
 public sealed class LzmaDecoder : IStepDecoder
 {
+    private DecoderGuard _guard;
+
     private const string Format = "lzma";
     private const int HeaderSize = 13;
 
@@ -86,7 +88,21 @@ public sealed class LzmaDecoder : IStepDecoder
     public long TotalWritten => _totalOut;
 
     /// <summary>Forgets everything about the stream being read and clears a failure. Buffers are kept.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _phase = _raw ? Phase.Begin : Phase.Header;
         _faulted = false;
@@ -114,8 +130,21 @@ public sealed class LzmaDecoder : IStepDecoder
     /// <returns><see cref="OperationStatus.Done"/> when a stream is complete, <see cref="OperationStatus.DestinationTooSmall"/> when output is waiting, <see cref="OperationStatus.NeedMoreData"/> when all input was used.</returns>
     /// <exception cref="CompressionFormatException">The data is invalid.</exception>
     /// <exception cref="CompressionLimitException">The dictionary size or the output passes a limit.</exception>
-    /// <exception cref="InvalidOperationException">A previous call threw and <see cref="Reset"/> was not called.</exception>
+    /// <exception cref="InvalidOperationException">A previous call threw and <see cref="Reset"/> was not called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         if (_faulted)
         {

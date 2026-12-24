@@ -1,3 +1,4 @@
+using RecursiveAI.OneCompress;
 using System.Buffers;
 using RecursiveAI.OneCompress.Filters;
 
@@ -55,8 +56,12 @@ internal sealed class CountingSink(Stream output) : WriteOnlyStream
 /// inner stream, which stays open. The first <c>skip</c> output bytes are dropped: LZMA's 13-byte stand-alone header,
 /// which 7z carries in the coder properties instead.
 /// </summary>
-internal sealed class EncodeStepStream : WriteOnlyStream
+internal sealed class EncodeStepStream : WriteOnlyStream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly Stream _inner;
     private readonly EncodeStep _step;
     private byte[]? _buffer = ArrayPool<byte>.Shared.Rent(1 << 16);
@@ -89,6 +94,7 @@ internal sealed class EncodeStepStream : WriteOnlyStream
     public override void Write(ReadOnlySpan<byte> data)
     {
         byte[] buffer = _buffer ?? throw new ObjectDisposedException(nameof(EncodeStepStream));
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -107,6 +113,7 @@ internal sealed class EncodeStepStream : WriteOnlyStream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
     {
         byte[] buffer = _buffer ?? throw new ObjectDisposedException(nameof(EncodeStepStream));
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -127,9 +134,10 @@ internal sealed class EncodeStepStream : WriteOnlyStream
     {
         if (disposing && _buffer is { } buffer)
         {
+            bool alone = _pool.Retire();
             try
             {
-                if (!_finished)
+                if (alone && !_finished)
                 {
                     _finished = true;
                     OperationStatus status;
@@ -147,8 +155,7 @@ internal sealed class EncodeStepStream : WriteOnlyStream
             }
             finally
             {
-                _buffer = null;
-                ArrayPool<byte>.Shared.Return(buffer);
+                PoolUse.Drop(ref _buffer, alone);
             }
         }
 
@@ -159,9 +166,10 @@ internal sealed class EncodeStepStream : WriteOnlyStream
     {
         if (_buffer is { } buffer)
         {
+            bool alone = _pool.Retire();
             try
             {
-                if (!_finished)
+                if (alone && !_finished)
                 {
                     _finished = true;
                     OperationStatus status;
@@ -179,8 +187,7 @@ internal sealed class EncodeStepStream : WriteOnlyStream
             }
             finally
             {
-                _buffer = null;
-                ArrayPool<byte>.Shared.Return(buffer);
+                PoolUse.Drop(ref _buffer, alone);
             }
         }
 
@@ -193,8 +200,12 @@ internal sealed class EncodeStepStream : WriteOnlyStream
 /// holds back the few trailing bytes it has not looked at until more data arrives; at the end they go out unconverted,
 /// which is what the decoder expects. Disposing writes them, then disposes the next stream.
 /// </summary>
-internal sealed class FilterEncodeStream : WriteOnlyStream
+internal sealed class FilterEncodeStream : WriteOnlyStream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly Stream _next;
     private readonly BranchFilter? _branch;
     private readonly DeltaFilter? _delta;
@@ -237,6 +248,7 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
     public override void Write(ReadOnlySpan<byte> data)
     {
         byte[] buffer = _buffer ?? throw new ObjectDisposedException(nameof(FilterEncodeStream));
+        using var hold = PoolUse.Hold(this);
         while (data.Length > 0)
         {
             int n = Math.Min(buffer.Length - _held, data.Length);
@@ -256,6 +268,7 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
     {
         byte[] buffer = _buffer ?? throw new ObjectDisposedException(nameof(FilterEncodeStream));
+        using var hold = PoolUse.Hold(this);
         while (data.Length > 0)
         {
             int n = Math.Min(buffer.Length - _held, data.Length);
@@ -276,17 +289,21 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
     {
         if (disposing && _buffer is { } buffer)
         {
+            bool alone = _pool.Retire();
             _buffer = null;
             try
             {
-                if (_held > 0)
+                if (alone && _held > 0)
                 {
                     _next.Write(buffer, 0, _held);
                 }
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                if (alone)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
 
             // Only after a good write: finishing the next coder after a failed one would hide the first error.
@@ -300,17 +317,21 @@ internal sealed class FilterEncodeStream : WriteOnlyStream
     {
         if (_buffer is { } buffer)
         {
+            bool alone = _pool.Retire();
             _buffer = null;
             try
             {
-                if (_held > 0)
+                if (alone && _held > 0)
                 {
                     await _next.WriteAsync(buffer.AsMemory(0, _held)).ConfigureAwait(false);
                 }
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(buffer);
+                if (alone)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
 
             await _next.DisposeAsync().ConfigureAwait(false);

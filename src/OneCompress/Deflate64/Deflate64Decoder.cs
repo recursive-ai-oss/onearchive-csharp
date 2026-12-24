@@ -15,6 +15,8 @@ namespace RecursiveAI.OneCompress.Deflate64;
 /// </remarks>
 public sealed class Deflate64Decoder
 {
+    private DecoderGuard _guard;
+
     private const string Name = "deflate64";
     private const int WindowKeep = Deflate64Tables.WindowSize;
     private const int WindowCapacity = 2 * Deflate64Tables.WindowSize;
@@ -109,7 +111,21 @@ public sealed class Deflate64Decoder
     public long TotalWritten => _totalOut;
 
     /// <summary>Returns the decoder to its initial state so it can decode another stream. The window is forgotten.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.BlockHeader;
         _faulted = false;
@@ -142,8 +158,21 @@ public sealed class Deflate64Decoder
     /// </returns>
     /// <exception cref="CompressionFormatException">The data is corrupt: a forbidden block type, a bad stored length, an invalid Huffman code, a symbol that is not allowed, or a match that reaches before the start of the output.</exception>
     /// <exception cref="CompressionLimitException">The output would pass <see cref="Deflate64DecompressionOptions.MaxOutputSize"/>; nothing is written past the limit.</exception>
-    /// <exception cref="InvalidOperationException">The decoder failed earlier and has not been reset.</exception>
+    /// <exception cref="InvalidOperationException">The decoder failed earlier and has not been reset. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         if (_faulted)
         {

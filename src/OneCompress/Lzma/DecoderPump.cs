@@ -6,9 +6,13 @@ namespace RecursiveAI.OneCompress.Lzma;
 /// The read-side plumbing shared by the LZMA, xz and lzip streams: reads the inner stream into a pooled buffer and feeds a step decoder.
 /// The end of the data is reported only at a unit boundary; an inner stream that ends earlier throws the truncated format error.
 /// </summary>
-internal sealed class DecoderPump<T> : IDisposable
+internal sealed class DecoderPump<T> : IDisposable, IPoolUser
     where T : class, IStepDecoder
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     public const int InputBufferSize = 64 * 1024;
 
     private readonly Stream _inner;
@@ -52,6 +56,7 @@ internal sealed class DecoderPump<T> : IDisposable
     public int Read(Span<byte> buffer)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (buffer.IsEmpty)
         {
             return 0;
@@ -71,6 +76,7 @@ internal sealed class DecoderPump<T> : IDisposable
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         cancellationToken.ThrowIfCancellationRequested();
         if (buffer.IsEmpty)
         {
@@ -239,14 +245,7 @@ internal sealed class DecoderPump<T> : IDisposable
 
     private bool ReleaseBuffer()
     {
-        byte[]? input = _input;
-        _input = null;
-        if (input is null)
-        {
-            return false;
-        }
-
-        ArrayPool<byte>.Shared.Return(input);
-        return true;
+        bool alone = _pool.Retire();
+        return PoolUse.Drop(ref _input, alone);
     }
 }

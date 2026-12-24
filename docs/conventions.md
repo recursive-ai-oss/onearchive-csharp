@@ -83,6 +83,9 @@ public sealed class XxxDecoder
 - `XxxStream : Stream`, sync and async paths, `CancellationToken` on `ReadAsync`/`WriteAsync`.
 - Input is read into a pooled buffer. `leaveOpen` as in the BCL. End of data is reported only at a unit boundary;
   an inner stream that ends early throws the truncated format error.
+- A stream is not thread-safe. Disposing it while a call is still running (an asynchronous read or write that has not completed,
+  or a call on another thread) leaves its pooled buffers to the garbage collector instead of returning them, and does not
+  finish compressed data being written.
 
 ## Hot paths and `Unsafe`
 

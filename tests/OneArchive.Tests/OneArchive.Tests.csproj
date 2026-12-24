@@ -43,6 +43,7 @@
   <!-- The LZX test compressor is shared with the codec tests so that cabinets with LZX folders can be built here. -->
   <ItemGroup>
     <Compile Include="../OneCompress.Tests/Lzx/LzxTestEncoder.cs" Link="Cab/LzxTestEncoder.cs" />
+    <Compile Include="../OneCompress.Tests/HeldStream.cs" Link="HeldStream.cs" />
   </ItemGroup>
 
   <ItemGroup>

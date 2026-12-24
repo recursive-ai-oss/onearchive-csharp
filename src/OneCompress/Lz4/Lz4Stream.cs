@@ -17,8 +17,12 @@ namespace RecursiveAI.OneCompress.Lz4;
 /// ends the frame (the end mark and the checksum) and, unless <c>leaveOpen</c> is set, disposes the inner stream. A stream that
 /// is never disposed leaves an unfinished frame.</para>
 /// </remarks>
-public sealed class Lz4Stream : Stream
+public sealed class Lz4Stream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffer that holds compressed bytes read from the inner stream.</summary>
     public const int InputBufferSize = 64 * 1024;
 
@@ -107,10 +111,12 @@ public sealed class Lz4Stream : Stream
             return;
         }
 
+        byte[] output = _output;
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
-            OperationStatus status = _encoder.Flush(_output, out int w);
-            _inner.Write(_output, 0, w);
+            OperationStatus status = _encoder.Flush(output, out int w);
+            _inner.Write(output, 0, w);
             if (status == OperationStatus.Done)
             {
                 break;
@@ -128,10 +134,12 @@ public sealed class Lz4Stream : Stream
             return;
         }
 
+        byte[] output = _output;
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
-            OperationStatus status = _encoder.Flush(_output, out int w);
-            await _inner.WriteAsync(_output.AsMemory(0, w), cancellationToken).ConfigureAwait(false);
+            OperationStatus status = _encoder.Flush(output, out int w);
+            await _inner.WriteAsync(output.AsMemory(0, w), cancellationToken).ConfigureAwait(false);
             if (status == OperationStatus.Done)
             {
                 break;
@@ -160,6 +168,7 @@ public sealed class Lz4Stream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         Lz4Encoder encoder = GetEncoder(out byte[] output);
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             OperationStatus status = encoder.Compress(buffer, output, out int c, out int w, isFinalBlock: false);
@@ -189,6 +198,7 @@ public sealed class Lz4Stream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         Lz4Encoder encoder = GetEncoder(out byte[] output);
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -230,6 +240,7 @@ public sealed class Lz4Stream : Stream
     public override int Read(Span<byte> buffer)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (buffer.IsEmpty)
         {
             return 0;
@@ -260,6 +271,7 @@ public sealed class Lz4Stream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         cancellationToken.ThrowIfCancellationRequested();
         if (buffer.IsEmpty)
         {
@@ -374,12 +386,13 @@ public sealed class Lz4Stream : Stream
     {
         if (disposing)
         {
-            if (_encoder is not null && _output is not null)
+            bool alone = _pool.Retire();
+            if (alone && _encoder is not null && _output is not null)
             {
                 FinishFrame();
             }
 
-            if (ReleaseBuffers() && !_leaveOpen)
+            if (ReleaseBuffers(alone) && !_leaveOpen)
             {
                 _inner.Dispose();
             }
@@ -391,12 +404,13 @@ public sealed class Lz4Stream : Stream
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        if (_encoder is not null && _output is not null)
+        bool alone = _pool.Retire();
+        if (alone && _encoder is not null && _output is not null)
         {
             await FinishFrameAsync().ConfigureAwait(false);
         }
 
-        if (ReleaseBuffers() && !_leaveOpen)
+        if (ReleaseBuffers(alone) && !_leaveOpen)
         {
             await _inner.DisposeAsync().ConfigureAwait(false);
         }
@@ -431,28 +445,11 @@ public sealed class Lz4Stream : Stream
         while (status != OperationStatus.Done);
     }
 
-    // Returns the buffers to the pool; true only the first time.
-    private bool ReleaseBuffers()
+    // Clears the buffers; true when there was one.
+    private bool ReleaseBuffers(bool alone)
     {
-        byte[]? input = _input;
-        byte[]? output = _output;
-        _input = null;
-        _output = null;
-        if (input is null && output is null)
-        {
-            return false;
-        }
-
-        if (input is not null)
-        {
-            ArrayPool<byte>.Shared.Return(input);
-        }
-
-        if (output is not null)
-        {
-            ArrayPool<byte>.Shared.Return(output);
-        }
-
-        return true;
+        bool input = PoolUse.Drop(ref _input, alone);
+        bool output = PoolUse.Drop(ref _output, alone);
+        return input || output;
     }
 }

@@ -25,6 +25,8 @@ namespace RecursiveAI.OneCompress.Zstd;
 /// </remarks>
 public sealed class ZstdDecoder
 {
+    private DecoderGuard _guard;
+
     private enum State
     {
         FrameStart,
@@ -106,7 +108,21 @@ public sealed class ZstdDecoder
         ZstdFrameHeader.TryParse(source, out header, out _);
 
     /// <summary>Forgets any partly decoded frame and clears the failed state, so the decoder can start on new data.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.FrameStart;
         _failed = false;
@@ -160,8 +176,21 @@ public sealed class ZstdDecoder
     /// <exception cref="CompressionFormatException">The data is not valid Zstandard, or its content checksum does not match.</exception>
     /// <exception cref="CompressionLimitException">A frame exceeds <see cref="ZstdDecompressionOptions.MaxWindowSize"/>, <see cref="ZstdDecompressionOptions.MaxOutputSize"/> or the skippable frame limit.</exception>
     /// <exception cref="CompressionDictionaryException">A frame names a dictionary that was not supplied.</exception>
-    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> has not been called.</exception>
+    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> has not been called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         consumed = 0;
         written = 0;

@@ -20,6 +20,8 @@ namespace RecursiveAI.OneCompress.Deflate;
 /// </remarks>
 public sealed partial class DeflateDecoder
 {
+    private DecoderGuard _guard;
+
     private const int WindowKeep = DeflateTables.WindowSize;
     private const int WindowCapacity = 2 * DeflateTables.WindowSize;
 
@@ -147,7 +149,21 @@ public sealed partial class DeflateDecoder
     public GZipHeader CurrentGZipHeader { get; private set; }
 
     /// <summary>Forgets everything, including a fault from an earlier exception, and starts at a unit boundary. The total counters restart at 0.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.Start;
         _padded = false;
@@ -188,8 +204,21 @@ public sealed partial class DeflateDecoder
     /// <exception cref="CompressionFormatException">The data is malformed, or a checksum does not match. After this the decoder refuses calls until <see cref="Reset"/>.</exception>
     /// <exception cref="CompressionLimitException">The output would pass <see cref="DeflateDecompressionOptions.MaxOutputSize"/>, or a gzip header field is too long.</exception>
     /// <exception cref="CompressionDictionaryException">A zlib stream needs a dictionary that was not supplied or does not match.</exception>
-    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> was not called.</exception>
+    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> was not called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         if (_faulted)
         {

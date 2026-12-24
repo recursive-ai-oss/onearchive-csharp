@@ -30,6 +30,8 @@ namespace RecursiveAI.OneCompress.Lz4;
 /// </remarks>
 public sealed class Lz4Decoder
 {
+    private DecoderGuard _guard;
+
     private enum State
     {
         FrameStart,
@@ -111,7 +113,21 @@ public sealed class Lz4Decoder
     public long TotalProduced => _totalOutput;
 
     /// <summary>Forgets any partly decoded frame and clears the failed state, so the decoder can start on new data.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.FrameStart;
         _failed = false;
@@ -278,8 +294,21 @@ public sealed class Lz4Decoder
     /// <exception cref="CompressionFormatException">The data is corrupt, or a checksum or the declared content size does not match.</exception>
     /// <exception cref="CompressionLimitException">The data exceeds a limit of the options (<c>MaxBlockSize</c>, <c>MaxOutputSize</c>, <c>MaxSkippableFrameSize</c>), before the memory is allocated.</exception>
     /// <exception cref="CompressionDictionaryException">A frame names a dictionary that was not supplied.</exception>
-    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> has not been called.</exception>
+    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> has not been called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         int ip = 0;
         int dpos = 0;
@@ -319,9 +348,23 @@ public sealed class Lz4Decoder
     /// <exception cref="CompressionFormatException">The data is empty, truncated or corrupt, or a checksum does not match.</exception>
     /// <exception cref="CompressionLimitException">The data exceeds a limit of the decoder's options.</exception>
     /// <exception cref="CompressionDictionaryException">A frame names a dictionary that was not supplied.</exception>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public bool TryDecompress(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesWritten)
     {
-        Reset();
+        _guard.Enter();
+        try
+        {
+            return TryDecompressUnguarded(source, destination, out bytesWritten);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private bool TryDecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesWritten)
+    {
+        ResetUnguarded();
         bytesWritten = 0;
         if (source.IsEmpty)
         {

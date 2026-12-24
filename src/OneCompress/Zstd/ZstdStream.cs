@@ -16,8 +16,12 @@ namespace RecursiveAI.OneCompress.Zstd;
 /// writes an empty frame). Reading from a write-mode stream, and writing to a read-mode one, throw
 /// <see cref="NotSupportedException"/>.</para>
 /// </remarks>
-public sealed class ZstdStream : Stream
+public sealed class ZstdStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffer that holds compressed bytes read from the inner stream.</summary>
     public const int InputBufferSize = 64 * 1024;
 
@@ -108,11 +112,13 @@ public sealed class ZstdStream : Stream
             return;
         }
 
+        byte[] output = _output;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
-            status = _encoder.Flush(_output, out int written);
-            _inner.Write(_output, 0, written);
+            status = _encoder.Flush(output, out int written);
+            _inner.Write(output, 0, written);
         }
         while (status == OperationStatus.DestinationTooSmall);
         _inner.Flush();
@@ -126,11 +132,13 @@ public sealed class ZstdStream : Stream
             return;
         }
 
+        byte[] output = _output;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
-            status = _encoder.Flush(_output, out int written);
-            await _inner.WriteAsync(_output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+            status = _encoder.Flush(output, out int written);
+            await _inner.WriteAsync(output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
         }
         while (status == OperationStatus.DestinationTooSmall);
         await _inner.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -154,6 +162,7 @@ public sealed class ZstdStream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] output = GetOutput();
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             OperationStatus status = _encoder!.Compress(buffer, output, out int consumed, out int written, false);
@@ -182,6 +191,7 @@ public sealed class ZstdStream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] output = GetOutput();
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -219,11 +229,12 @@ public sealed class ZstdStream : Stream
         }
 
         _finished = true;
+        byte[] output = _output!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(ReadOnlySpan<byte>.Empty, _output, out _, out int written, true);
-            _inner.Write(_output, 0, written);
+            status = _encoder.Compress(ReadOnlySpan<byte>.Empty, output, out _, out int written, true);
+            _inner.Write(output, 0, written);
         }
         while (status == OperationStatus.DestinationTooSmall);
     }
@@ -236,11 +247,12 @@ public sealed class ZstdStream : Stream
         }
 
         _finished = true;
+        byte[] output = _output!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(ReadOnlySpan<byte>.Empty, _output, out _, out int written, true);
-            await _inner.WriteAsync(_output.AsMemory(0, written)).ConfigureAwait(false);
+            status = _encoder.Compress(ReadOnlySpan<byte>.Empty, output, out _, out int written, true);
+            await _inner.WriteAsync(output.AsMemory(0, written)).ConfigureAwait(false);
         }
         while (status == OperationStatus.DestinationTooSmall);
     }
@@ -258,6 +270,7 @@ public sealed class ZstdStream : Stream
     {
         ThrowIfWriteMode();
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (buffer.IsEmpty)
         {
             return 0;
@@ -289,6 +302,7 @@ public sealed class ZstdStream : Stream
     {
         ThrowIfWriteMode();
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         cancellationToken.ThrowIfCancellationRequested();
         if (buffer.IsEmpty)
         {
@@ -405,13 +419,17 @@ public sealed class ZstdStream : Stream
     {
         if (disposing)
         {
+            bool alone = _pool.Retire();
             try
             {
-                FinishFrame();
+                if (alone)
+                {
+                    FinishFrame();
+                }
             }
             finally
             {
-                if (ReleaseBuffer() && !_leaveOpen)
+                if (ReleaseBuffers(alone) && !_leaveOpen)
                 {
                     _inner.Dispose();
                 }
@@ -424,13 +442,17 @@ public sealed class ZstdStream : Stream
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
+        bool alone = _pool.Retire();
         try
         {
-            await FinishFrameAsync().ConfigureAwait(false);
+            if (alone)
+            {
+                await FinishFrameAsync().ConfigureAwait(false);
+            }
         }
         finally
         {
-            if (ReleaseBuffer() && !_leaveOpen)
+            if (ReleaseBuffers(alone) && !_leaveOpen)
             {
                 await _inner.DisposeAsync().ConfigureAwait(false);
             }
@@ -439,28 +461,11 @@ public sealed class ZstdStream : Stream
         await base.DisposeAsync().ConfigureAwait(false);
     }
 
-    // Returns the pooled buffers; true only the first time.
-    private bool ReleaseBuffer()
+    // Clears the buffers; true when there was one.
+    private bool ReleaseBuffers(bool alone)
     {
-        byte[]? input = _input;
-        byte[]? output = _output;
-        _input = null;
-        _output = null;
-        if (input is null && output is null)
-        {
-            return false;
-        }
-
-        if (input is not null)
-        {
-            ArrayPool<byte>.Shared.Return(input);
-        }
-
-        if (output is not null)
-        {
-            ArrayPool<byte>.Shared.Return(output);
-        }
-
-        return true;
+        bool input = PoolUse.Drop(ref _input, alone);
+        bool output = PoolUse.Drop(ref _output, alone);
+        return input || output;
     }
 }

@@ -21,6 +21,8 @@ namespace RecursiveAI.OneCompress.Brotli;
 /// </remarks>
 public sealed partial class BrotliDecoder
 {
+    private DecoderGuard _guard;
+
     internal const string FormatName = "brotli";
 
     // How much new input is added at a time to bytes left over from an earlier call, when a field of the format did not fit.
@@ -85,7 +87,21 @@ public sealed partial class BrotliDecoder
     }
 
     /// <summary>Returns the decoder to its initial state, keeping its buffers, so that it can decode another stream.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _failed = false;
         ResetState();
@@ -120,8 +136,21 @@ public sealed partial class BrotliDecoder
     /// <exception cref="CompressionFormatException">The data is not a valid brotli stream. <see cref="CompressionFormatException.Offset"/>
     /// counts bytes from the first byte given to the decoder since the last <see cref="Reset"/>.</exception>
     /// <exception cref="CompressionLimitException">The stream declares a window or an output size beyond the limits in the options.</exception>
-    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> was not called.</exception>
+    /// <exception cref="InvalidOperationException">An earlier call threw and <see cref="Reset"/> was not called. Also while another call on this decoder is running.</exception>
     public OperationStatus Decompress(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
+    {
+        _guard.Enter();
+        try
+        {
+            return DecompressUnguarded(source, destination, out consumed, out written);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private OperationStatus DecompressUnguarded(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, out int written)
     {
         consumed = 0;
         written = 0;
