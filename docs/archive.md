@@ -193,7 +193,7 @@ message says so ("the total reached N when it passed the limit of L"); it is not
 
 | Property | Default | Checked |
 |---|---|---|
-| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data; when extracting, the bytes written including the copies made for hard links, before each copy; and, in sums of their own, decoding that no entry accounts for: cab passes (`cab-reader.md`), the middle streams of 7z coder chains (`7z-reader.md`) and long tar headers (`tar.md`) |
+| `MaxTotalSize` | 1 GiB | sum of declared entry sizes (sparse files at full size), as each header is read, before data; when extracting, the bytes written including the copies made for hard links, before each copy; and, in sums of their own, decoding that no entry accounts for: cab passes (`cab-reader.md`), the middle streams of 7z coder chains (`7z-reader.md`) and long tar headers (below) |
 | `MaxEntryCount` | 100,000 | per entry. 7z also holds its folder count to it and its packed streams to four times it (`7z-reader.md`). When extracting, also, apart from the entries, the directories created only because an entry's path needs them (not those already there or listed as entries of their own before they are needed), before each is created; one that an entry names afterwards stays counted |
 | `MaxPathLength` | 4096 chars | entry name and link target |
 | `MaxPathDepth` | 64 components | entry name |
@@ -205,6 +205,18 @@ buffered) and `MaxSparseRegions` 100,000. `MaxExtendedHeaderSize` also bounds, t
 entry, and the global records in force (for each record, the characters of its key and value plus four; a repeated key
 counts each time until an empty value removes it). A global `path` longer than `MaxPathLength` is a limit error, and a global
 `mtime`, `atime` or `ctime` longer than that is a format error.
+
+Extended headers and sparse maps are read and parsed although no entry's size declares them, so tar counts them in a sum of
+their own, one for the whole archive and apart from the content's:
+
+- For each entry, add up the bytes of its extended headers (types `x`, `X`, `L`, `K` and `g`, each with its header block,
+  data and padding) and of its sparse map blocks: the extension blocks of the old GNU format and the blocks of a pax 1.0 map at
+  the start of the content. A pax 0.0 or 0.1 map is pax records and counts once, as header bytes.
+- The first 2,048 bytes of each entry are free; there is one such allowance for all of them together. Every byte beyond adds 4
+  to the sum.
+- A global header counts once, towards the entry that follows it. Headers that no entry follows count the same way.
+- When the sum exceeds `MaxTotalSize`, `CompressionLimitException` (`Requested` is the sum) is raised before the data of that
+  header or map block is read.
 
 For a compressed archive the whole decompressed stream is metered. When a reader that `Archive` opened reaches the end of
 the entries (the next entry is null), it reads the rest of the compressed stream, so that the compression format verifies its

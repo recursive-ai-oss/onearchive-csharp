@@ -139,6 +139,86 @@ public class TarInteropTests
         Assert.Equal("first-island", System.Text.Encoding.ASCII.GetString(buf));
     }
 
+    private static string Python => Environment.GetEnvironmentVariable("ONEARCHIVE_PYTHON") ?? "python3";
+
+    // Every entry's size fits this many times over, so a refusal could only come from extended headers or sparse maps.
+    private static int ReadWithin16MiB(string path)
+    {
+        using var file = File.OpenRead(path);
+        using var reader = new TarReader(file, new TarReaderOptions { Limits = new ArchiveLimits { MaxTotalSize = 16 << 20 } });
+        int count = 0;
+        while (reader.GetNextEntry() is not null)
+        {
+            reader.OpenEntryStream().CopyTo(Stream.Null);
+            count++;
+        }
+
+        return count;
+    }
+
+    [Fact]
+    public void ArchivesWithAttributesLongNamesAndSparseFilesAreNotRefused()
+    {
+        RequireEnabled();
+        using var t = new TempDir();
+        string src = t.Combine("src");
+        Block(src, sparse: true, longNames: true);
+        Tools.Run(Python, ["-c", """
+            import os, sys
+            for root, dirs, files in os.walk(sys.argv[1]):
+                for name in files:
+                    path = os.path.join(root, name)
+                    if not os.path.islink(path):
+                        for i in range(3):
+                            os.setxattr(path, "user.note%d" % i, b"v" * 1024)
+            """, src]);
+
+        var made = new List<string>();
+        foreach ((string format, string version) in new[] { ("gnu", ""), ("pax", "0.0"), ("pax", "0.1"), ("pax", "1.0") })
+        {
+            string path = t.Combine($"g-{format}{version}.tar");
+            string[] extra = version.Length == 0 ? [] : ["--xattrs", "--acls", "--sparse-version=" + version, "--pax-option=comment=global"];
+            Tools.Run(GnuTar, ["--format=" + format, "--sparse", .. extra, "-cf", path, "-C", src, "."]);
+            made.Add(path);
+        }
+
+        foreach (string format in new[] { "pax", "gnutar" })
+        {
+            string path = t.Combine($"b-{format}.tar");
+            Tools.Run(BsdTar, ["--format", format, "-cf", path, "-C", src, "."]);
+            made.Add(path);
+        }
+
+        foreach (string path in made)
+        {
+            Assert.True(ReadWithin16MiB(path) >= 10, path);
+        }
+
+        // Python: a global header, attributes, security labels and access lists on many entries, and one entry with many.
+        string python = t.Combine("python.tar");
+        Tools.Run(Python, ["-c", """
+            import io, sys, tarfile
+            def add(tar, name, records):
+                info = tarfile.TarInfo(name)
+                info.pax_headers = records
+                info.size = 4
+                tar.addfile(info, io.BytesIO(b"data"))
+            with tarfile.open(sys.argv[1], "w", format=tarfile.PAX_FORMAT, pax_headers={"comment": "g" * 1024}) as tar:
+                for i in range(1000):
+                    add(tar, "d/" + "n" * 200 + str(i), {
+                        "SCHILY.xattr.user.note": "v" * 1024,
+                        "RHT.security.selinux": "system_u:object_r:usr_t:s0",
+                        "SCHILY.acl.access": "user::rw-,user:alice:r--,group::r--,mask::r--,other::r--",
+                    })
+                add(tar, "many", {"SCHILY.xattr.user.n%d" % i: "v" * 1024 for i in range(500)})
+            with tarfile.open(sys.argv[2], "w", format=tarfile.GNU_FORMAT) as tar:
+                for i in range(1000):
+                    add(tar, "d/" + "n" * 200 + str(i), {})
+            """, python, t.Combine("python-gnu.tar")]);
+        Assert.Equal(1001, ReadWithin16MiB(python));
+        Assert.Equal(1000, ReadWithin16MiB(t.Combine("python-gnu.tar")));
+    }
+
     [Theory]
     [InlineData("ustar", false)]
     [InlineData("pax", false)]

@@ -15,6 +15,12 @@ namespace RecursiveAI.OneArchive.Tar;
 /// </remarks>
 public sealed class TarReader : ArchiveReader
 {
+    // Extended headers and sparse maps are read and parsed like content, but no entry's size declares them. Each entry has
+    // this many bytes of them for nothing; every byte beyond counts this many times, in one sum for the archive that is held
+    // to MaxTotalSize, apart from the content's.
+    private const long FreeExtendedBytesPerEntry = 2048;
+    private const long ExtendedByteWeight = 4;
+
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly bool _seekable;
@@ -27,6 +33,8 @@ public sealed class TarReader : ArchiveReader
     private byte[]? _scratch;
     private long _pos;
     private long _nextHeader;
+    private long _entryExtended; // bytes of extended headers and sparse maps since the last entry
+    private long _extendedSum; // what those beyond the free ones count for, over the whole archive
     private bool _ended;
     private bool _verified;
     private TarEntryStream? _entryStream;
@@ -236,6 +244,19 @@ public sealed class TarReader : ArchiveReader
         }
     }
 
+    // Called before the bytes are read.
+    private void ChargeExtended(long bytes)
+    {
+        long before = Math.Max(0, _entryExtended - FreeExtendedBytesPerEntry);
+        _entryExtended = bytes > long.MaxValue - _entryExtended ? long.MaxValue : _entryExtended + bytes;
+        long added = Math.Max(0, _entryExtended - FreeExtendedBytesPerEntry) - before;
+        _extendedSum = added > (long.MaxValue - _extendedSum) / ExtendedByteWeight ? long.MaxValue : _extendedSum + (added * ExtendedByteWeight);
+        if (_extendedSum > Limits.MaxTotalSize)
+        {
+            throw new CompressionLimitException(TarHeader.FormatName, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, _extendedSum, runningTotal: true);
+        }
+    }
+
     private static long Padded(long size, long at)
     {
         if (size > long.MaxValue - at - (TarHeader.BlockSize - 1))
@@ -266,6 +287,9 @@ public sealed class TarReader : ArchiveReader
         byte[]? longName = null;
         byte[]? longLink = null;
         long localSize = 0;
+
+        // Global headers count towards the entry that follows them, so this starts once for each entry.
+        _entryExtended = 0;
 
         // A header that belongs to the next entry has been read; a global one does not.
         bool attached = false;
@@ -398,6 +422,8 @@ public sealed class TarReader : ArchiveReader
             throw new CompressionLimitException(TarHeader.FormatName, nameof(TarReaderOptions.MaxExtendedHeaderSize), _options.MaxExtendedHeaderSize, held + Math.Min(size, long.MaxValue - held));
         }
 
+        long padded = Padded(size, _pos);
+        ChargeExtended(padded > long.MaxValue - TarHeader.BlockSize ? long.MaxValue : TarHeader.BlockSize + padded);
         byte[] data = new byte[(int)size];
         int got = await ReadFullAsync(async, data, ct).ConfigureAwait(false);
         if (got < data.Length)
@@ -405,7 +431,7 @@ public sealed class TarReader : ArchiveReader
             throw TarHeader.Bad(_pos, "the extended header's data (the archive ended inside it)", truncated: true);
         }
 
-        long pad = Padded(size, _pos) - size;
+        long pad = padded - size;
         if (pad > 0)
         {
             await MoveToAsync(async, _pos + pad, ct).ConfigureAwait(false);
@@ -632,6 +658,7 @@ public sealed class TarReader : ArchiveReader
             while (more)
             {
                 long extAt = _pos;
+                ChargeExtended(TarHeader.BlockSize);
                 int got = await ReadFullAsync(async, _block, ct).ConfigureAwait(false);
                 if (got < TarHeader.BlockSize)
                 {
@@ -943,6 +970,7 @@ public sealed class TarReader : ArchiveReader
                 throw TarHeader.Bad(mapAt + consumed, "a complete GNU sparse 1.0 map within the entry's data");
             }
 
+            ChargeExtended(TarHeader.BlockSize);
             int got = await ReadFullAsync(async, block, ct).ConfigureAwait(false);
             if (got < block.Length)
             {
