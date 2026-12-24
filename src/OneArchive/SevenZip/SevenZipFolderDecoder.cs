@@ -222,7 +222,12 @@ internal static class SevenZipFolderDecoder
         }
     }
 
-    private static bool IsSupported(SevenZipCoder c) =>
+    // The methods that turn compressed data into content. Brotli and LZ4 would belong here if the reader had them.
+    internal static bool IsDecompressor(ulong id) =>
+        id is SevenZipFormat.MethodLzma or SevenZipFormat.MethodLzma2 or SevenZipFormat.MethodPpmd or SevenZipFormat.MethodDeflate
+            or SevenZipFormat.MethodDeflate64 or SevenZipFormat.MethodBZip2 or SevenZipFormat.MethodZstd or SevenZipFormat.MethodZstdShort;
+
+    internal static bool IsSupported(SevenZipCoder c) =>
         c.NumInStreams == 1 && c.NumOutStreams == 1 &&
         (c.MethodId is SevenZipFormat.MethodCopy or SevenZipFormat.MethodDeflate or SevenZipFormat.MethodDeflate64 or SevenZipFormat.MethodBZip2 or SevenZipFormat.MethodZstd or SevenZipFormat.MethodZstdShort
             or SevenZipFormat.MethodLzma or SevenZipFormat.MethodLzma2 or SevenZipFormat.MethodDelta or SevenZipFormat.MethodAes or SevenZipFormat.MethodPpmd ||

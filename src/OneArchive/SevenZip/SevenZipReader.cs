@@ -17,6 +17,8 @@ namespace RecursiveAI.OneArchive.SevenZip;
 /// <para>Supported coders: Copy, Deflate, BZip2 and, using the method ID that 7-Zip forks assign, Zstandard. A folder
 /// that uses any other method (or a multi-stream coder such as BCJ2, or encryption) raises
 /// <see cref="ArchiveUnsupportedException"/> naming the method ID when its content is opened; listing still works.</para>
+/// <para><see cref="ArchiveLimits.MaxTotalSize"/> also bounds what a chain of coders makes on the way to a folder's result,
+/// summed over the archive and checked when the header is read; see the reader's notes in the documentation.</para>
 /// <para>Errors: <see cref="CompressionFormatException"/> (format "7z", byte offset in the file or in the decoded
 /// header, what was expected), <see cref="CompressionLimitException"/> and <see cref="ArchiveUnsupportedException"/>.</para>
 /// </remarks>
@@ -32,6 +34,7 @@ public sealed class SevenZipReader : ArchiveReader
     private bool _loaded;
     private bool _itemsChecked;
     private long _fileLength;
+    private long _hidden; // What the middle streams of every folder count against MaxTotalSize, over every header level.
     private SevenZipStreamsInfo _streams = new();
     private long[] _packOffsets = [];
     private List<SevenZipEntry> _items = [];
@@ -334,6 +337,7 @@ public sealed class SevenZipReader : ArchiveReader
     private void Load()
     {
         _fileLength = _stream.Length - _origin;
+        _hidden = 0;
         Span<byte> sig = stackalloc byte[SevenZipFormat.SignatureHeaderSize];
         _stream.Position = _origin;
         int got = _stream.ReadAtLeast(sig, sig.Length, throwOnEndOfStream: false);
@@ -505,7 +509,55 @@ public sealed class SevenZipReader : ArchiveReader
             }
         }
 
+        // The packed sizes are known to fit in the file from here on, so their sums cannot overflow.
         _ = ComputePackOffsets(info);
+        foreach (SevenZipFolder f in info.Folders)
+        {
+            AddHiddenWork(f, info.PackSizes);
+        }
+    }
+
+    // The coders in the middle of a chain can be declared far larger than the folder's result, and all of it is decoded to
+    // get that result. No entry's size shows that work, so it is summed here, before anything is decoded. A stream fed to a
+    // decompressor can cost much per byte and yet expand to any size, so what it has beyond the folder's packed data counts
+    // many times over; any other method costs little per byte, so only what goes beyond the result counts, once.
+    private void AddHiddenWork(SevenZipFolder folder, long[] packSizes)
+    {
+        // A folder with a method this reader does not have is never decoded.
+        foreach (SevenZipCoder c in folder.Coders)
+        {
+            if (!SevenZipFolderDecoder.IsSupported(c))
+            {
+                return;
+            }
+        }
+
+        long packed = 0;
+        for (int i = 0; i < folder.PackedStreams.Count; i++)
+        {
+            packed += packSizes[folder.FirstPackStream + i];
+        }
+
+        // Every supported coder has one input and one output, so a stream's index is its coder's. The folder's result is
+        // the one output that no bond feeds onwards.
+        foreach (SevenZipBindPair bond in folder.BindPairs)
+        {
+            bool decompressed = SevenZipFolderDecoder.IsDecompressor(folder.Coders[bond.InIndex].MethodId);
+            long extra = folder.UnpackSizes[bond.OutIndex] - (decompressed ? packed : folder.UnpackSize);
+            if (extra <= 0)
+            {
+                continue;
+            }
+
+            long weight = decompressed ? HiddenWork.Weight : 1;
+            if (extra > (Limits.MaxTotalSize - _hidden) / weight)
+            {
+                long total = extra > (long.MaxValue - _hidden) / weight ? long.MaxValue : _hidden + (extra * weight);
+                throw new CompressionLimitException(SevenZipFormat.Name, nameof(ArchiveLimits.MaxTotalSize), Limits.MaxTotalSize, total, runningTotal: true);
+            }
+
+            _hidden += extra * weight;
+        }
     }
 
     private void BuildItems(List<SevenZipFileRecord> files)
