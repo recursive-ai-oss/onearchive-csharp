@@ -49,8 +49,9 @@ All integers are little-endian.
 - The source must be seekable (`Archive` copies a forward-only source into memory first, subject to `MaxTotalSize`).
 - A folder is decoded from its first block. Reading files in table order costs one pass; going back decodes from the start again. At
   most two idle decoders are kept. Entries are listed in table order.
-- When a data block fails to decode, the reader keeps the error: every file of that folder that ends beyond the start of
-  that block gets it again without the folder being decoded again, and the files before the block are still read. Errors of
+- When a data block fails to decode, the reader keeps the error: every file of that folder that starts at or beyond the start
+  of that block gets it again without the folder being decoded again. A file that starts before the block is decoded as
+  usual, and one that reaches into it gives the bytes it has before it and then raises the error. Errors of
   the source stream, cancellation and the expansion-ratio limit are not kept.
 - A folder is decoded from its start, so a file table can ask for far more decoding than the files hold: files listed out of
   order, gaps between files, or folders that share data blocks. This is bounded from the file table alone. Files are followed

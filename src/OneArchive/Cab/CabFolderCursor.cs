@@ -58,8 +58,8 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
     /// <summary>Gets the number of uncompressed bytes of the folder that have been read.</summary>
     public long Position { get; private set; }
 
-    /// <summary>Raises the folder's earlier error if reading up to <paramref name="end"/> would run into it again.</summary>
-    public void ThrowIfDamaged(long end) => failures.ThrowIfReached(folder.Index, end);
+    /// <summary>Raises the folder's earlier error for a file that starts at <paramref name="start"/>, at or after the damage.</summary>
+    public void ThrowIfBehindDamage(long start) => failures.ThrowIfBehind(folder.Index, start);
 
     public int Read(Span<byte> buffer)
     {
@@ -78,8 +78,9 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
         }
         catch (Exception ex)
         {
-            // Blocks are decoded whole, so the damage is in the block that starts here: any file that goes further needs it.
-            failures.Record(folder.Index, Position + 1, ex);
+            // Blocks are decoded whole, so the damage is in the block that starts here: a file that starts here or later
+            // gets nothing.
+            failures.Record(folder.Index, Position, ex);
 
             // A decoder that failed cannot go on; the next use starts the folder again from its beginning.
             Restart();
@@ -271,7 +272,7 @@ internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCur
             buffer = buffer[..(int)left];
         }
 
-        cursor.ThrowIfDamaged(entry.FolderOffset + entry.Size);
+        cursor.ThrowIfBehindDamage(entry.FolderOffset);
         cursor.SkipTo(entry.FolderOffset + _pos);
         int n = cursor.Read(buffer);
         if (n == 0)

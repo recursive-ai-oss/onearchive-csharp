@@ -98,8 +98,8 @@ archive read in order decodes each folder once. An entry stream can seek; seekin
 the CRC check: bytes skipped over are decoded and checked too, and the check happens when the end of the file is read.
 
 When decoding a folder fails, the reader keeps the error and how far the failed read reached. A file of that folder that
-ends at or beyond that point gets the same error without the folder being decoded again, even on its first read; a file that
-ends before it is decoded as usual. A file's own wrong CRC-32 does not do this: the folder's decoder goes on. Errors of the
+starts at or beyond that point gets the same error without the folder being decoded again; a file that starts before it is
+decoded again, gives the bytes it has before the damage, and then raises the error. A file's own wrong CRC-32 does not do this: the folder's decoder goes on. Errors of the
 source stream, cancellation and the expansion-ratio limit are not kept.
 
 ## Not done yet

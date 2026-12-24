@@ -716,7 +716,7 @@ public sealed class SevenZipReader : ArchiveReader
             _linkFolder = folderIndex;
         }
 
-        _linkCursor.ThrowIfDamaged(offset + size);
+        _linkCursor.ThrowIfBehindDamage(offset);
         _linkCursor.SkipTo(offset);
         byte[] buf = new byte[size];
         int filled = 0;
@@ -748,8 +748,8 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
 
     public long Position { get; private set; }
 
-    /// <summary>Raises the folder's earlier error if reading up to <paramref name="end"/> would run into it again.</summary>
-    public void ThrowIfDamaged(long end) => failures?.ThrowIfReached(folderIndex, end);
+    /// <summary>Raises the folder's earlier error for a file that starts at <paramref name="start"/>, at or after the damage.</summary>
+    public void ThrowIfBehindDamage(long start) => failures?.ThrowIfBehind(folderIndex, start);
 
     public int Read(Span<byte> buffer)
     {
@@ -773,8 +773,8 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
         }
         catch (Exception ex)
         {
-            // The damage is somewhere in what this call asked for, or at its end: a file that needs all of that runs into it.
-            // One that ends earlier may not, and is tried.
+            // The damage is somewhere in what this call asked for, or at its end, so a file that starts after all of that
+            // gets nothing. One that starts earlier may have bytes to give, and is decoded.
             failures?.Record(folderIndex, Position + buffer.Length, ex);
 
             // A decoder that failed cannot go on; the next use starts the folder again from its beginning.
@@ -890,7 +890,7 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
             throw Mismatch();
         }
 
-        cursor.ThrowIfDamaged(entry.FolderOffset + entry.Size);
+        cursor.ThrowIfBehindDamage(entry.FolderOffset);
 
         // After a seek past bytes not yet hashed, hash them first: a seek must not turn the check off.
         if (_check && _pos > _hashed)

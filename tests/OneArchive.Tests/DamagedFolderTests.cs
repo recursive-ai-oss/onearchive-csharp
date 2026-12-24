@@ -8,8 +8,8 @@ using static RecursiveAI.OneArchive.Tests.SevenZip.SevenZipFixtures;
 namespace RecursiveAI.OneArchive.Tests;
 
 /// <summary>
-/// A folder that is damaged part of the way through: the files before the damage are read, those that reach into it fail,
-/// and it is decoded up to the damage only once. A reader of its own for each file says what every answer has to be.
+/// A folder that is damaged part of the way through: every file gives the bytes and the error that a reader of its own gives,
+/// and the files that start at or after the damage do not have the folder decoded again.
 /// </summary>
 public class DamagedFolderTests
 {
@@ -98,27 +98,29 @@ public class DamagedFolderTests
         return Build([.. packed], Header([.. streams], sizes.Length, Names(names)));
     }
 
+    // The outcome and the bytes delivered, which for a file that fails are those before the damage.
     private static async Task<string> ReadOne(Func<Stream> open, bool async)
     {
+        var content = new MemoryStream();
+        string outcome = "ok";
         try
         {
             using Stream s = open();
-            var content = new MemoryStream();
             if (async)
             {
-                await s.CopyToAsync(content, TestContext.Current.CancellationToken);
+                await s.CopyToAsync(content, 1000, TestContext.Current.CancellationToken);
             }
             else
             {
-                s.CopyTo(content);
+                s.CopyTo(content, 1000);
             }
-
-            return "ok " + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content.ToArray()));
         }
         catch (CompressionException ex)
         {
-            return ex.GetType().Name + ": " + ex.Message;
+            outcome = ex.GetType().Name + ": " + ex.Message;
         }
+
+        return $"{outcome} | {content.Length} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content.ToArray()))}";
     }
 
     // Each file's answer from a reader that has read nothing else.
@@ -167,7 +169,7 @@ public class DamagedFolderTests
         byte[] archive = Damaged(cab, damage);
         string[] expected = await Alone(cab, archive, 5);
         // How much is readable before the damage is the decoder's business; it has to be a first part of the files.
-        int readable = expected.TakeWhile(a => a.StartsWith("ok ", StringComparison.Ordinal)).Count();
+        int readable = expected.TakeWhile(a => a.StartsWith("ok |", StringComparison.Ordinal)).Count();
         Assert.InRange(readable, 1, 3);
         Assert.All(expected.Skip(readable), a => Assert.StartsWith(nameof(CompressionFormatException), a));
 
@@ -212,12 +214,20 @@ public class DamagedFolderTests
             }
         }
 
-        // The second file met the damage; the three after it read nothing.
+        // The second file met the damage; the three after it start past it, get the same error and read nothing.
         Assert.Equal(after, source.BytesRead);
-        Assert.All(answers.Skip(2), a => Assert.Equal(answers[1], a));
+        Assert.All(answers.Skip(2), a => Assert.Equal(answers[2], a));
+        Assert.Equal(answers[1].Split('|')[0], answers[2].Split('|')[0]);
+        Assert.Contains("| 0 ", answers[2], StringComparison.Ordinal);
 
-        // The first file is still read.
-        Assert.StartsWith("ok ", await ReadOne(() => reader.OpenEntryStream(Entries(reader)[0]), false));
+        // The second file starts before the damage: it gives its good bytes every time, and the first is still read.
+        Assert.DoesNotContain("| 0 ", answers[1], StringComparison.Ordinal);
+        for (int again = 0; again < 2; again++)
+        {
+            Assert.Equal(answers[1], await ReadOne(() => reader.OpenEntryStream(Entries(reader)[1]), false));
+        }
+
+        Assert.Equal(answers[0], await ReadOne(() => reader.OpenEntryStream(Entries(reader)[0]), false));
     }
 
     public static TheoryData<bool, string> Faults()
@@ -256,33 +266,36 @@ public class DamagedFolderTests
         Assert.Equal(Lcg(1, 30_000), content.ToArray());
     }
 
-    [Fact]
-    public void AWrongFolderCrcIsNotComputedTwice()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWrongFolderCrcTakesNoBytesAway(bool random)
     {
-        byte[] packed = Lcg(1, 100);
+        byte[] packed = Lcg(1, 5000);
         byte[] streams = Cat(
-            0x06, 0UL, 1UL, 0x09, 100UL, 0x00,
-            0x07, 0x0B, 1UL, 0, 1UL, 0x01, 0x00, 0x0C, 100UL, 0x0A, 1, new byte[4], 0x00,
-            0x08, 0x0D, 2UL, 0x09, 60UL, 0x00, 0x00);
-        var source = new Source(Build(packed, Header(streams, 2, Names("a", "b"))));
-        using var reader = new SevenZipReader(source);
-        SevenZipEntry a = reader.Items[0], b = reader.Items[1];
-        var buffer = new byte[100];
+            0x06, 0UL, 1UL, 0x09, 5000UL, 0x00,
+            0x07, 0x0B, 1UL, 0, 1UL, 0x01, 0x00, 0x0C, 5000UL, 0x0A, 1, new byte[4], 0x00,
+            0x08, 0x0D, 2UL, 0x09, 2000UL, 0x00, 0x00);
+        byte[] archive = Build(packed, Header(streams, 2, Names("a", "b")));
+        string[] expected = await Alone(false, archive, 2);
+        Assert.StartsWith("ok |", expected[0]);
+        Assert.StartsWith(nameof(CompressionFormatException), expected[1]);
+        Assert.DoesNotContain("| 0 ", expected[1], StringComparison.Ordinal);
 
-        using (Stream s = reader.OpenEntryStream(b))
+        using var reader = new SevenZipReader(new MemoryStream(archive));
+        if (!random)
         {
-            Assert.Throws<CompressionFormatException>(() => s.ReadExactly(buffer, 0, 40));
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.NotNull(reader.GetNextEntry());
+                Assert.Equal(expected[i], await ReadOne(reader.OpenEntryStream, false));
+            }
         }
 
-        long after = source.BytesRead;
-        using (Stream s = reader.OpenEntryStream(b))
+        foreach (int i in new[] { 1, 1, 0, 1 })
         {
-            Assert.Throws<CompressionFormatException>(() => s.ReadExactly(buffer, 0, 40));
+            SevenZipEntry entry = reader.Items[i];
+            Assert.Equal(expected[i], await ReadOne(() => reader.OpenEntryStream(entry), false));
         }
-
-        Assert.Equal(after, source.BytesRead);
-        using Stream first = reader.OpenEntryStream(a);
-        first.ReadExactly(buffer, 0, 60);
-        Assert.Equal(packed.AsSpan(0, 60), buffer.AsSpan(0, 60));
     }
 }
