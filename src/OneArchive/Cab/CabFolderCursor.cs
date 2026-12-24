@@ -43,7 +43,7 @@ internal static class CabChecksum
 /// Decodes one folder's data blocks in order ([MS-CAB] 2.4). MSZIP and LZX carry history from block to block, so the cursor only
 /// moves forward; asking for an earlier position starts the folder again.
 /// </summary>
-internal sealed class CabFolderCursor(Stream file, long origin, long fileLength, CabHeader header, CabFolder folder, bool verify, ExpansionMeter meter) : IDisposable
+internal sealed class CabFolderCursor(Stream file, long origin, long fileLength, CabHeader header, CabFolder folder, bool verify, ExpansionMeter meter, FolderFailures failures) : IDisposable
 {
     private const int HistorySize = 32768;
 
@@ -57,6 +57,9 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
 
     /// <summary>Gets the number of uncompressed bytes of the folder that have been read.</summary>
     public long Position { get; private set; }
+
+    /// <summary>Raises the folder's earlier error if reading up to <paramref name="end"/> would run into it again.</summary>
+    public void ThrowIfDamaged(long end) => failures.ThrowIfReached(folder.Index, end);
 
     public int Read(Span<byte> buffer)
     {
@@ -73,8 +76,11 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
             Position += n;
             return n;
         }
-        catch
+        catch (Exception ex)
         {
+            // Blocks are decoded whole, so the damage is in the block that starts here: any file that goes further needs it.
+            failures.Record(folder.Index, Position + 1, ex);
+
             // A decoder that failed cannot go on; the next use starts the folder again from its beginning.
             Restart();
             throw;
@@ -218,7 +224,7 @@ internal sealed class CabFolderCursor(Stream file, long origin, long fileLength,
             int n = file.Read(destination[done..]);
             if (n == 0)
             {
-                throw Bad(offset + done, "more data; the cabinet ends early", true);
+                throw FolderFailures.FromSource(Bad(offset + done, "more data; the cabinet ends early", true));
             }
 
             done += n;
@@ -265,6 +271,7 @@ internal sealed class CabEntryStream(CabFolderCursor cursor, Action<CabFolderCur
             buffer = buffer[..(int)left];
         }
 
+        cursor.ThrowIfDamaged(entry.FolderOffset + entry.Size);
         cursor.SkipTo(entry.FolderOffset + _pos);
         int n = cursor.Read(buffer);
         if (n == 0)

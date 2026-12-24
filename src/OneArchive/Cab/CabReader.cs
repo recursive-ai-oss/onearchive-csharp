@@ -43,6 +43,7 @@ public sealed class CabReader : ArchiveReader
     private long[] _extra = [];
     private int _next;
     private CabFolderCursor? _seq;
+    private readonly FolderFailures _failures = new();
     private int _seqFolder = -1;
 
     /// <summary>Creates a reader over a seekable stream positioned at the start of the cabinet.</summary>
@@ -375,7 +376,7 @@ public sealed class CabReader : ArchiveReader
         }
     }
 
-    private CabFolderCursor NewCursor(int folder) => new(_stream, _origin, _length, _header, _folders[folder], _options.VerifyChecksum, _meter);
+    private CabFolderCursor NewCursor(int folder) => new(_stream, _origin, _length, _header, _folders[folder], _options.VerifyChecksum, _meter, _failures);
 
     // At most two idle decoders are kept: an LZX decoder holds its window.
     private void ReturnCursor(int folder, CabFolderCursor cursor)

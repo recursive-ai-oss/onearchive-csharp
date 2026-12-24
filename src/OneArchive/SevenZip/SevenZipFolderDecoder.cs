@@ -45,7 +45,7 @@ internal sealed class SevenZipPackStream(Stream file, long start, long length, l
         int n = file.Read(buffer);
         if (n == 0)
         {
-            throw new CompressionFormatException(SevenZipFormat.Name, start + _pos, "the rest of the packed stream; the archive ends early", true);
+            throw FolderFailures.FromSource(new CompressionFormatException(SevenZipFormat.Name, start + _pos, "the rest of the packed stream; the archive ends early", true));
         }
 
         _pos += n;
