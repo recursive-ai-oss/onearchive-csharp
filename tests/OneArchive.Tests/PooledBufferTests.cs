@@ -103,7 +103,7 @@ public class PooledBufferTests
     }
 
     [Fact]
-    public async Task ZipReaderDisposedWithAReadPending()
+    public async Task ZipEntryDisposedWithAReadPending()
     {
         var zip = new MemoryStream();
         using (var writer = new ZipWriter(zip, new ZipWriterOptions { Method = ZipMethod.Store }, leaveOpen: true))
@@ -128,7 +128,7 @@ public class PooledBufferTests
         }
 
         Assert.False(read.IsCompleted);
-        reader.Dispose();
+        entry.Dispose();
         byte[] rented = ArrayPool<byte>.Shared.Rent(64 * 1024);
         Assert.NotSame(gate.Seen, rented);
         ArrayPool<byte>.Shared.Return(rented);

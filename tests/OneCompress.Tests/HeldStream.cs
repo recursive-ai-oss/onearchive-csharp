@@ -12,7 +12,7 @@ internal sealed class HeldStream : Stream
 
     public bool Hold { get; set; } = true;
 
-    /// <summary>Gets or sets a value indicating whether synchronous calls block too.</summary>
+    /// <summary>Gets or sets a value indicating whether the first synchronous call blocks too.</summary>
     public bool BlockCalls { get; set; }
 
     public int Writes { get; private set; }
@@ -99,7 +99,7 @@ internal sealed class HeldStream : Stream
 
     private void Block()
     {
-        if (BlockCalls)
+        if (BlockCalls && !_entered.IsSet)
         {
             _entered.Set();
             _release.Task.Wait();
