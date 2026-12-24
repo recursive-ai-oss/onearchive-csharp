@@ -122,7 +122,7 @@ foreach (ZipDamage damage in reader.Damage)
 
 ## Safety
 
-Archives can be hostile, so the checks below are on by default and each loosening is an option. Versions before 1.3.0 had gaps in the link and path checks, so use 1.3.0 or later for archives you don't trust; the [changelog](../CHANGELOG.md) lists what was fixed.
+Archives can be hostile, so the checks below are on by default and each loosening is an option. Versions before 1.3.1 had gaps in these checks, so use 1.3.1 or later for archives you don't trust; the [changelog](../CHANGELOG.md) lists what was fixed.
 
 - **Every entry's path and link target is checked before the entry is written.** Absolute paths, drive letters, UNC paths, `..`, backslash separators in zip names, NUL in names, symbolic links and hard links that escape or that a later entry would write through, and device and FIFO entries are refused with an `ArchiveSafetyException` that names the rule and the entry. Entries written before the refused one stay on disk. [archive.md](archive.md#safety-defaults) lists every rule and the option on `ArchiveExtractOptions` that loosens it, where there is one. Changes that another process makes to the target folder during extraction are not defended against.
 - **Limits are on by default** (`ArchiveLimits`): 1 GiB of total output, an expansion ratio of 1000 once more than 32 MiB were produced, 100,000 entries, 4096-character paths, 64 levels of nesting, a 128 MiB Zstandard or brotli window or xz/lzip dictionary. A limit hit raises a `CompressionLimitException`, never a truncated result. Overlapping zip entries and nested zip bombs hit them.

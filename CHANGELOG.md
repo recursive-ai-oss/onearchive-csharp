@@ -4,6 +4,42 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-24
+
+Security patch over 1.3.0. No public API change, and compressed bytes are unchanged for every codec and level. **Update if your program opens archives it did not make itself, or reads an entry again after an error.**
+
+### Security
+
+- **A damaged PPMd entry in a zip could crash the process** when a program read from the entry's stream again after the first error. The second read went on from a half-updated model and could touch memory outside it. A decoder that has failed now raises `CompressionFormatException` on every later read. Affected: 0.4.0-preview.1 to 1.3.0. Before you update: do not read from an entry's stream again after an exception.
+- **Two calls at the same time on one decoder** could corrupt memory (Zstandard, PPMd) or never return (Brotli). The second call now raises `InvalidOperationException`. A decoder or stream is still for one thread at a time.
+- **Disposing a stream while one of its reads or writes was still running** gave the stream's buffer back to the shared pool too early, so the late call could write into memory that another part of the program had since rented. The buffer now stays out of the pool. In cab and 7z the next entry could also be given the decoder that the late read was still using; it now gets its own.
+- **Hard links in an archive got around `MaxTotalSize`.** Where extraction writes a copy for a hard link, the copies were not counted, so a 23 KB `.tar.gz` could fill 3 GB of disk. Copies now count. Parent folders that an archive only implies count towards `MaxEntryCount`. Affected: 0.2.0-preview.1 to 1.3.0.
+- **Small files that took minutes or gigabytes to read** with default limits, in zip, 7z, cab, ISO and tar. Work and memory now follow the data actually decoded, or count towards the existing limits:
+  - many small PPMd, LZMA, bzip2 or cab LZX entries that each claim a large model, table or window;
+  - 7z files with a new encryption key for every folder, with very many folders, or with chained coders whose hidden middle data is large;
+  - cabinets whose files make the reader decode the same data over and over, and cab or 7z folders that are damaged part of the way through;
+  - ISO images whose directories overlap;
+  - tar files with very large extended headers or sparse maps.
+
+  Before you update: a lower `MaxPpmdMemorySize` (for example 16 MiB) and a lower `MaxEntryCount` in `ArchiveLimits` reduce the effect of the PPMd files.
+
+### Newly refused
+
+Ordinary archives are not affected. These raise a limit or format error where 1.3.0 read them; the limit errors can be avoided by raising the limit they name.
+
+- Cabinets whose files are listed out of order in a way that goes back over a large folder many times (`MaxTotalSize`).
+- 7z files whose folders chain two compression methods, from about 240 MB of content (`MaxTotalSize`). Usual combinations, such as a filter before LZMA2, or encryption, are not affected.
+- 7z files with more folders than `MaxEntryCount`, or whose folders together need more key derivation than 16 keys at `MaxKeyDerivationPower`.
+- tar files with more than about 256 MiB of extended headers and sparse maps, beyond the 2,048 bytes that are free for each entry (`MaxTotalSize`).
+- Extractions whose hard-link copies pass `MaxTotalSize`, or that create more than `MaxEntryCount` implied folders.
+- ISO images in which two directories share a sector.
+
+### Changed
+
+- When a cab or 7z folder is damaged part of the way through, files that start beyond the damage raise the folder's error at once instead of decoding the folder again. Files before the damage read as before, and a file that reaches into it still gives its good bytes first.
+- Reading from a cab or 7z entry's stream after it was closed raises `ObjectDisposedException`. It used to go on reading.
+- The raw PPMd models (`PpmdHModel`, `PpmdIModel`) raise `InvalidOperationException` for calls out of order, such as encoding after the end marker without `Reset`.
+
 ## [1.3.0] - 2026-12-23
 
 Minor release over 1.2.2. The public API only gains members. Compressed bytes are unchanged for every codec and level, apart from the fixes listed under "Output that differs from 1.2.x". Several threads can now compress 7z, xz and LZMA2, and the default window limit for archives is higher.
@@ -326,7 +362,8 @@ First preview. Both codecs are preview and their public types carry `[Experiment
 - Input is treated as untrusted: the Zstandard decoder caps the window it will allocate (8 MiB by default), malformed input is a typed error, and every decoder has a fuzz target.
 - NativeAOT, trimming and browser WebAssembly are supported; output is byte-identical on every platform.
 
-[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/recursive-ai-oss/onearchive-csharp/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.1
 [1.3.0]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.3.0
 [1.2.2]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.2
 [1.2.1]: https://github.com/recursive-ai-oss/onearchive-csharp/releases/tag/v1.2.1

@@ -123,7 +123,7 @@ single compressed file, which would then hold nothing, it raises `ArgumentExcept
 
 ## Safety defaults
 
-Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`. Versions before 1.3.0 had gaps in the link and path checks, so use 1.3.0 or later for archives you don't trust
+Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`. Versions before 1.3.1 had gaps in these checks, so use 1.3.1 or later for archives you don't trust
 (see the [changelog](../CHANGELOG.md)).
 
 | Rule | Default | Loosened by |
