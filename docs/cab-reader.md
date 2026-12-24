@@ -68,8 +68,8 @@ All integers are little-endian.
   new pass, the first included, adds the stored sizes (`cbData`) of the data blocks of the file's folder, read from the block
   headers; a header that is outside the cabinet, whose data is, or whose `cbUncomp` is 0 or over 32,768 ends the count for
   that folder (reading the folder reports it). With `A` the sum above and `C` this one, the refused total is
-  `A + 32 * max(0, C - length)`, where `length` runs from the start of the cabinet to the end of the stream. One pass over
-  each folder, with no data shared, never adds anything. Headers are read only when `C` could matter, and only up to the
+  `A + 32 * max(0, C - 4 * length)`, where `length` runs from the start of the cabinet to the end of the stream. One pass over
+  each folder, with no data shared, never adds anything, and neither do a few more passes over a large folder. Headers are read only when `C` could matter, and only up to the
   file at which `A` alone passes the limit.
 - Folders that share data blocks are not refused as such.
 - Limits: `MaxEntryCount`, `MaxPathLength`, `MaxPathDepth`, `MaxTotalSize` (declared sizes, checked while listing),

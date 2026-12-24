@@ -297,15 +297,16 @@ public sealed class CabReader : ArchiveReader
         }
 
         // Only a cabinet that could be refused for its compressed data has its block headers read.
-        if (atMost - _length > (Limits.MaxTotalSize - extra) / ArchiveLimits.CompressedDataWeight)
+        if (atMost - (ArchiveLimits.CompressedDataAllowance * _length) > (Limits.MaxTotalSize - extra) / ArchiveLimits.CompressedDataWeight)
         {
             AddCompressedData(newPass);
         }
     }
 
     // The second sum: the compressed bytes of every pass. A block may spend far more compressed data than it gives, which the
-    // sum above does not see. Cabinets with a pass over each folder and no shared data hold less than their own length, so only
-    // what goes beyond that counts, many times over (ArchiveLimits.CompressedDataWeight).
+    // sum above does not see. Cabinets with a pass over each folder and no shared data hold less than their own length, and
+    // going back a few times stays within a few lengths, so only what goes beyond ArchiveLimits.CompressedDataAllowance of them
+    // counts, many times over (CompressedDataWeight).
     private void AddCompressedData(bool[] newPass)
     {
         // Folders that start at the same block and have the same count are read once. A pass is only looked at while the first sum
@@ -327,7 +328,7 @@ public sealed class CabReader : ArchiveReader
                 }
 
                 compressed += size;
-                added = ArchiveLimits.CompressedDataWeight * Math.Max(0, compressed - _length);
+                added = ArchiveLimits.CompressedDataWeight * Math.Max(0, compressed - (ArchiveLimits.CompressedDataAllowance * _length));
             }
 
             _extra[i] += added;

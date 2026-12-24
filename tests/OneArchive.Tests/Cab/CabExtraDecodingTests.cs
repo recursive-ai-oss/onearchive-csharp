@@ -246,12 +246,24 @@ public class CabExtraDecodingTests
     {
         byte[] cab = Padded(100);
 
-        // The total at file i: 1,024 for each pass after the first, and 32 times the passes' data beyond the cabinet's length.
-        long Total(int i) => (1024L * i) + (32 * Math.Max(0, (60_000L * (i + 1)) - cab.Length));
+        // The total at file i: 1,024 for each pass after the first, and 32 times the passes' data beyond four cabinet lengths.
+        long Total(int i) => (1024L * i) + (32 * Math.Max(0, (60_000L * (i + 1)) - (4 * cab.Length)));
         (int listed, CompressionLimitException? refusal) = List(cab, Total(20));
         Assert.Equal(21, listed);
         Assert.Equal(Total(21), refusal!.Requested);
         Refused(List(cab, Total(20) - 1), 20, Total(20));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ALargeFolderMayBeGoneBackOverAFewTimes(int outOfOrder)
+    {
+        // One folder storing 36 MiB, and files that each lie before the one listed ahead of them.
+        byte[] cab = Shared(1, 1152, Block, [.. Enumerable.Range(0, outOfOrder + 1).Select(i => (0, 100L * (outOfOrder - i), 1))]);
+        (int listed, CompressionLimitException? refusal) = List(cab);
+        Assert.Null(refusal);
+        Assert.Equal(outOfOrder + 1, listed);
     }
 
     [Fact]
@@ -259,7 +271,7 @@ public class CabExtraDecodingTests
     {
         (int listed, CompressionLimitException? refusal) = List(Padded(65535));
         Assert.NotNull(refusal);
-        Assert.InRange(listed, 500, 600);
+        Assert.InRange(listed, 600, 700);
     }
 
     [Fact]
