@@ -1146,6 +1146,7 @@ public sealed partial class ZipReader : ArchiveReader
     {
         _buf ??= new ZipInputBuffer(_stream, _origin, _seekable ? _stream.Position - _origin : 0);
         ZipInputBuffer buf = _buf;
+        using var hold = PoolUse.Hold(buf);
         bool recover = _options.Recovery;
         Rec? cur = _currentRec;
         bool failed = _entryFailed;

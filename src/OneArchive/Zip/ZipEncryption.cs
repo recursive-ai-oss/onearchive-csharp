@@ -1,3 +1,4 @@
+using RecursiveAI.OneCompress;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
@@ -428,8 +429,12 @@ internal sealed class ZipAesDecryptor : ZipDecryptor
 }
 
 /// <summary>Encrypts what is written to it with WinZip AES: salt and verifier first, then the ciphertext, then <see cref="Complete"/> adds the authentication code.</summary>
-internal sealed class ZipAesEncryptStream : Stream
+internal sealed class ZipAesEncryptStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly Stream _inner;
     private readonly ZipAesCore _core;
     private byte[]? _pendingHeader;
@@ -494,6 +499,7 @@ internal sealed class ZipAesEncryptStream : Stream
 
     public override void Write(ReadOnlySpan<byte> buffer)
     {
+        using var hold = PoolUse.Hold(this);
         if (TakeHeader() is { } h)
         {
             _inner.Write(h);
@@ -508,6 +514,7 @@ internal sealed class ZipAesEncryptStream : Stream
 
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        using var hold = PoolUse.Hold(this);
         if (TakeHeader() is { } h)
         {
             await _inner.WriteAsync(h, cancellationToken).ConfigureAwait(false);
@@ -548,12 +555,12 @@ internal sealed class ZipAesEncryptStream : Stream
     {
         if (disposing)
         {
+            bool alone = _pool.Retire();
             _core.Dispose();
             if (_work is { } w)
             {
                 CryptographicOperations.ZeroMemory(w);
-                ArrayPool<byte>.Shared.Return(w);
-                _work = null;
+                PoolUse.Drop(ref _work, alone);
             }
         }
 

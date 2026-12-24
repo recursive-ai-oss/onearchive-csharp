@@ -12,8 +12,12 @@ namespace RecursiveAI.OneCompress.Deflate;
 /// <see cref="Flush(DeflateFlush)"/> chooses the mode.</para>
 /// <para>The output is the same as <see cref="DeflateEncoder"/> gives for the same writes and flushes.</para>
 /// </remarks>
-public sealed class DeflateEncoderStream : Stream
+public sealed class DeflateEncoderStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private const int OutputBufferSize = 64 * 1024;
 
     private readonly Stream _inner;
@@ -95,6 +99,7 @@ public sealed class DeflateEncoderStream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] output = GetOutput();
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             OperationStatus status = _encoder.Compress(buffer, output, out int consumed, out int written, DeflateFlush.None);
@@ -123,6 +128,7 @@ public sealed class DeflateEncoderStream : Stream
     {
         cancellationToken.ThrowIfCancellationRequested();
         byte[] output = GetOutput();
+        using var hold = PoolUse.Hold(this);
         while (true)
         {
             OperationStatus status = _encoder.Compress(buffer.Span, output, out int consumed, out int written, DeflateFlush.None);
@@ -147,19 +153,26 @@ public sealed class DeflateEncoderStream : Stream
     /// <exception cref="ObjectDisposedException">The stream is disposed.</exception>
     public void Flush(DeflateFlush mode)
     {
-        if (_output is null)
+        byte[]? output = _output;
+        if (output is null)
         {
             return;
         }
 
+        using var hold = PoolUse.Hold(this);
+        FlushCore(mode, output);
+    }
+
+    private void FlushCore(DeflateFlush mode, byte[] output)
+    {
         if (mode != DeflateFlush.None && !_finished)
         {
             while (true)
             {
-                OperationStatus status = _encoder.Compress([], _output, out _, out int written, mode);
+                OperationStatus status = _encoder.Compress([], output, out _, out int written, mode);
                 if (written > 0)
                 {
-                    _inner.Write(_output, 0, written);
+                    _inner.Write(output, 0, written);
                 }
 
                 if (status == OperationStatus.Done)
@@ -181,21 +194,24 @@ public sealed class DeflateEncoderStream : Stream
     /// <param name="mode">How much to force.</param>
     /// <param name="cancellationToken">A token that cancels the write to the inner stream.</param>
     /// <returns>A task that completes when the data reached the inner stream.</returns>
-    public async Task FlushAsync(DeflateFlush mode, CancellationToken cancellationToken)
+    public Task FlushAsync(DeflateFlush mode, CancellationToken cancellationToken)
     {
-        if (_output is null)
-        {
-            return;
-        }
+        byte[]? output = _output;
+        return output is null ? Task.CompletedTask : FlushCoreAsync(mode, output, hold: true, cancellationToken);
+    }
 
+    // Disposal calls this without a hold: it has already retired the buffer.
+    private async Task FlushCoreAsync(DeflateFlush mode, byte[] output, bool hold, CancellationToken cancellationToken)
+    {
+        using var call = hold ? PoolUse.Hold(this) : default;
         if (mode != DeflateFlush.None && !_finished)
         {
             while (true)
             {
-                OperationStatus status = _encoder.Compress([], _output, out _, out int written, mode);
+                OperationStatus status = _encoder.Compress([], output, out _, out int written, mode);
                 if (written > 0)
                 {
-                    await _inner.WriteAsync(_output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+                    await _inner.WriteAsync(output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
                 }
 
                 if (status == OperationStatus.Done)
@@ -213,15 +229,19 @@ public sealed class DeflateEncoderStream : Stream
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        if (disposing && _output is not null)
+        if (disposing && _output is { } output)
         {
+            bool alone = _pool.Retire();
             try
             {
-                Flush(DeflateFlush.Finish);
+                if (alone)
+                {
+                    FlushCore(DeflateFlush.Finish, output);
+                }
             }
             finally
             {
-                Release();
+                PoolUse.Drop(ref _output, alone);
                 if (!_leaveOpen)
                 {
                     _inner.Dispose();
@@ -235,15 +255,19 @@ public sealed class DeflateEncoderStream : Stream
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        if (_output is not null)
+        if (_output is { } output)
         {
+            bool alone = _pool.Retire();
             try
             {
-                await FlushAsync(DeflateFlush.Finish, CancellationToken.None).ConfigureAwait(false);
+                if (alone)
+                {
+                    await FlushCoreAsync(DeflateFlush.Finish, output, hold: false, CancellationToken.None).ConfigureAwait(false);
+                }
             }
             finally
             {
-                Release();
+                PoolUse.Drop(ref _output, alone);
                 if (!_leaveOpen)
                 {
                     await _inner.DisposeAsync().ConfigureAwait(false);
@@ -263,15 +287,5 @@ public sealed class DeflateEncoderStream : Stream
         }
 
         return _output;
-    }
-
-    private void Release()
-    {
-        byte[]? output = _output;
-        _output = null;
-        if (output is not null)
-        {
-            ArrayPool<byte>.Shared.Return(output);
-        }
     }
 }

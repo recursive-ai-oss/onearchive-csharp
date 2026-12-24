@@ -14,8 +14,12 @@ namespace RecursiveAI.OneCompress.Deflate;
 /// <see cref="DeflateDecompressionOptions.AllowTrailingData"/> is set.</para>
 /// <para>Writing is not supported by this version: <see cref="CanWrite"/> is false.</para>
 /// </remarks>
-public sealed class DeflateCodecStream : Stream
+public sealed class DeflateCodecStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffer that holds compressed bytes read from the inner stream.</summary>
     public const int InputBufferSize = 64 * 1024;
 
@@ -100,6 +104,7 @@ public sealed class DeflateCodecStream : Stream
     public override int Read(Span<byte> buffer)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (buffer.IsEmpty)
         {
             return 0;
@@ -129,6 +134,7 @@ public sealed class DeflateCodecStream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         cancellationToken.ThrowIfCancellationRequested();
         if (buffer.IsEmpty)
         {
@@ -308,14 +314,7 @@ public sealed class DeflateCodecStream : Stream
 
     private bool ReleaseBuffer()
     {
-        byte[]? input = _input;
-        _input = null;
-        if (input is null)
-        {
-            return false;
-        }
-
-        ArrayPool<byte>.Shared.Return(input);
-        return true;
+        bool alone = _pool.Retire();
+        return PoolUse.Drop(ref _input, alone);
     }
 }

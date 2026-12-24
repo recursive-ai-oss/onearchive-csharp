@@ -10,8 +10,12 @@ namespace RecursiveAI.OneArchive.Zip;
 /// A read buffer over the archive stream that tracks the archive offset of its next byte. In a seekable source each buffer
 /// seeks before it reads, so several entry streams can share one file.
 /// </summary>
-internal sealed class ZipInputBuffer : IDisposable
+internal sealed class ZipInputBuffer : IDisposable, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     public const int Size = 64 * 1024;
 
     private readonly Stream _stream;
@@ -65,6 +69,7 @@ internal sealed class ZipInputBuffer : IDisposable
     public async ValueTask<bool> FillAsync(bool async, CancellationToken ct)
     {
         byte[] buf = _buf ?? throw new ObjectDisposedException(nameof(ZipInputBuffer));
+        using var hold = PoolUse.Hold(this);
         if (_fetchPos >= Fence)
         {
             return false;
@@ -159,13 +164,12 @@ internal sealed class ZipInputBuffer : IDisposable
         return true;
     }
 
+    // While a call holds the buffer it stays where it is, unreturned, so that the call never reads someone else's bytes.
     public void Dispose()
     {
-        byte[]? buf = _buf;
-        _buf = null;
-        if (buf is not null)
+        if (_pool.Retire())
         {
-            ArrayPool<byte>.Shared.Return(buf);
+            PoolUse.Drop(ref _buf, alone: true);
         }
     }
 }
@@ -174,8 +178,12 @@ internal sealed class ZipInputBuffer : IDisposable
 /// The content of one zip entry: decodes the entry's data as it is read, checks the declared size and CRC-32, meters the
 /// expansion, and, for an entry read forward-only, consumes the data descriptor so that the reader finds the next header.
 /// </summary>
-internal sealed class ZipEntryStream : Stream
+internal sealed class ZipEntryStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly ZipInputBuffer _input;
     private readonly bool _ownsInput;
     private readonly ZipMethod _method;
@@ -367,142 +375,165 @@ internal sealed class ZipEntryStream : Stream
             return 0;
         }
 
-        while (true)
+        PoolUse.Call<ZipInputBuffer> input = PoolUse.Hold(_input);
+        PoolUse.Call<ZipEntryStream> plain = default;
+        try
         {
-            ct.ThrowIfCancellationRequested();
             if (_crypt is not null)
             {
-                if (!_cryptStarted)
-                {
-                    await StartCryptAsync(async, ct).ConfigureAwait(false);
-                }
-
-                if (_pStart == _pEnd && _cipherLeft > 0)
-                {
-                    await FillPlainAsync(async, ct).ConfigureAwait(false);
-                }
+                plain = PoolUse.Hold(this);
             }
 
-            if (_method == ZipMethod.Store)
+            while (true)
             {
-                if (_compRemaining == 0)
-                {
-                    await FinishAsync(async, ct).ConfigureAwait(false);
-                    return 0;
-                }
-
-                if (_crypt is null && _input.Available == 0 && !await _input.FillAsync(async, ct).ConfigureAwait(false))
-                {
-                    throw Truncated();
-                }
-
-                int avail = _crypt is null ? _input.Available : _pEnd - _pStart;
-                int n = (int)Math.Min(Math.Min(dest.Length, avail), _compRemaining);
-                if (_crypt is null)
-                {
-                    _input.Span[..n].CopyTo(dest.Span);
-                    _input.Consume(n);
-                }
-                else
-                {
-                    _plain.AsSpan(_pStart, n).CopyTo(dest.Span);
-                    _pStart += n;
-                }
-
-                AccountCompressed(n);
-                Account(dest.Span[..n]);
-                if (_compRemaining == 0)
-                {
-                    await FinishAsync(async, ct).ConfigureAwait(false);
-                }
-
-                return n;
-            }
-
-            int cap = dest.Length;
-            if (_size >= 0 && _size - _produced + 1 < cap)
-            {
-                cap = (int)(_size - _produced + 1);
-            }
-
-            ReadOnlySpan<byte> src = _crypt is null ? _input.Span : _plain.AsSpan(_pStart, _pEnd - _pStart);
-            if (_compRemaining >= 0 && src.Length > _compRemaining)
-            {
-                src = src[..(int)_compRemaining];
-            }
-
-            System.Buffers.OperationStatus status;
-            int consumed, written;
-            status = _decoder!.Decode(src, dest.Span[..cap], out consumed, out written);
-
-            if (_crypt is null)
-            {
-                _input.Consume(consumed);
-            }
-            else
-            {
-                _pStart += consumed;
-            }
-
-            AccountCompressed(consumed);
-            Account(dest.Span[..written]);
-
-            if (status == System.Buffers.OperationStatus.Done)
-            {
-                if (_compRemaining > 0)
-                {
-                    if (!_decoder!.MultiFrame)
-                    {
-                        throw ZipFormat.Bad(_input.Offset, "the entry's compressed data to end with the compressed stream");
-                    }
-
-                    // zstd: another frame (or a skippable frame) follows within the entry.
-                    if (written > 0)
-                    {
-                        return written;
-                    }
-
-                    continue;
-                }
-
-                await FinishAsync(async, ct).ConfigureAwait(false);
-                return written;
-            }
-
-            if (written > 0)
-            {
-                return written;
-            }
-
-            if (status == System.Buffers.OperationStatus.NeedMoreData)
-            {
-                if (_compRemaining == 0)
-                {
-                    throw ZipFormat.Bad(_input.Offset, "the end of the compressed stream (the entry's data ended inside it)", truncated: true);
-                }
-
-                if (consumed == 0 && src.Length > 0)
-                {
-                    throw ZipFormat.Bad(_input.Offset, "progress in the compressed stream");
-                }
-
+                ct.ThrowIfCancellationRequested();
                 if (_crypt is not null)
                 {
-                    if (_cipherLeft == 0)
+                    if (!_cryptStarted)
+                    {
+                        await StartCryptAsync(async, ct).ConfigureAwait(false);
+                    }
+
+                    if (_pStart == _pEnd && _cipherLeft > 0)
+                    {
+                        await FillPlainAsync(async, ct).ConfigureAwait(false);
+                    }
+                }
+
+                if (_method == ZipMethod.Store)
+                {
+                    if (_compRemaining == 0)
+                    {
+                        await FinishAsync(async, ct).ConfigureAwait(false);
+                        return 0;
+                    }
+
+                    if (_crypt is null && _input.Available == 0 && !await _input.FillAsync(async, ct).ConfigureAwait(false))
                     {
                         throw Truncated();
                     }
 
-                    await FillPlainAsync(async, ct).ConfigureAwait(false);
+                    int avail = _crypt is null ? _input.Available : _pEnd - _pStart;
+                    int n = (int)Math.Min(Math.Min(dest.Length, avail), _compRemaining);
+                    if (_crypt is null)
+                    {
+                        _input.Span[..n].CopyTo(dest.Span);
+                        _input.Consume(n);
+                    }
+                    else
+                    {
+                        _plain.AsSpan(_pStart, n).CopyTo(dest.Span);
+                        _pStart += n;
+                    }
+
+                    AccountCompressed(n);
+                    Account(dest.Span[..n]);
+                    if (_compRemaining == 0)
+                    {
+                        await FinishAsync(async, ct).ConfigureAwait(false);
+                    }
+
+                    return n;
                 }
-                else if (_input.Available == 0 && !await _input.FillAsync(async, ct).ConfigureAwait(false))
+
+                int cap = dest.Length;
+                if (_size >= 0 && _size - _produced + 1 < cap)
                 {
-                    throw Truncated();
+                    cap = (int)(_size - _produced + 1);
+                }
+
+                ReadOnlySpan<byte> src = _crypt is null ? _input.Span : _plain.AsSpan(_pStart, _pEnd - _pStart);
+                if (_compRemaining >= 0 && src.Length > _compRemaining)
+                {
+                    src = src[..(int)_compRemaining];
+                }
+
+                System.Buffers.OperationStatus status;
+                int consumed, written;
+                status = _decoder!.Decode(src, dest.Span[..cap], out consumed, out written);
+
+                if (_crypt is null)
+                {
+                    _input.Consume(consumed);
+                }
+                else
+                {
+                    _pStart += consumed;
+                }
+
+                AccountCompressed(consumed);
+                Account(dest.Span[..written]);
+
+                if (status == System.Buffers.OperationStatus.Done)
+                {
+                    if (_compRemaining > 0)
+                    {
+                        if (!_decoder!.MultiFrame)
+                        {
+                            throw ZipFormat.Bad(_input.Offset, "the entry's compressed data to end with the compressed stream");
+                        }
+
+                        // zstd: another frame (or a skippable frame) follows within the entry.
+                        if (written > 0)
+                        {
+                            return written;
+                        }
+
+                        continue;
+                    }
+
+                    await FinishAsync(async, ct).ConfigureAwait(false);
+                    return written;
+                }
+
+                if (written > 0)
+                {
+                    return written;
+                }
+
+                if (status == System.Buffers.OperationStatus.NeedMoreData)
+                {
+                    if (_compRemaining == 0)
+                    {
+                        throw ZipFormat.Bad(_input.Offset, "the end of the compressed stream (the entry's data ended inside it)", truncated: true);
+                    }
+
+                    if (consumed == 0 && src.Length > 0)
+                    {
+                        throw ZipFormat.Bad(_input.Offset, "progress in the compressed stream");
+                    }
+
+                    if (_crypt is not null)
+                    {
+                        if (_cipherLeft == 0)
+                        {
+                            throw Truncated();
+                        }
+
+                        await FillPlainAsync(async, ct).ConfigureAwait(false);
+                    }
+                    else if (_input.Available == 0 && !await _input.FillAsync(async, ct).ConfigureAwait(false))
+                    {
+                        throw Truncated();
+                    }
+                }
+                else if (consumed == 0)
+                {
+                    throw ZipFormat.Bad(_input.Offset, "progress in the compressed stream");
                 }
             }
-            else if (consumed == 0)
+        }
+        finally
+        {
+            plain.Dispose();
+            input.Dispose();
+            if (_done)
             {
-                throw ZipFormat.Bad(_input.Offset, "progress in the compressed stream");
+                ReleaseCrypt();
+                if (_ownsInput)
+                {
+                    _input.Dispose();
+                }
             }
         }
     }
@@ -535,11 +566,6 @@ internal sealed class ZipEntryStream : Stream
         }
 
         _done = true;
-        ReleaseCrypt();
-        if (_ownsInput)
-        {
-            _input.Dispose();
-        }
     }
 
     // APPNOTE 4.3.9: crc-32, compressed size, uncompressed size, with an optional leading signature; the sizes are 8
@@ -764,12 +790,12 @@ internal sealed class ZipEntryStream : Stream
 
     private void ReleaseCrypt()
     {
+        bool alone = _pool.Retire();
         _crypt?.Dispose();
         if (_plain is { } p)
         {
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(p);
-            ArrayPool<byte>.Shared.Return(p);
-            _plain = null;
+            PoolUse.Drop(ref _plain, alone);
         }
     }
 

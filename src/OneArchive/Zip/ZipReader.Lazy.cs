@@ -1,3 +1,4 @@
+using RecursiveAI.OneCompress;
 using System.Buffers.Binary;
 
 namespace RecursiveAI.OneArchive.Zip;
@@ -164,27 +165,31 @@ public sealed partial class ZipReader
             return null;
         }
 
-        Rec cur = d.Ahead ?? await ReadLazyRecordAsync(d.Buf, d.DirStart, d.DirSize, d.Adjust, decode: true, async, ct).ConfigureAwait(false);
-        d.Ahead = null;
-        d.Index++;
-        if (d.Sorted is { } sorted)
+        ZipEntry entry;
+        using (PoolUse.Hold(d.Buf))
         {
-            cur.Boundary = NextOffset(sorted, cur.LocalOffset, d.DirStart);
-        }
-        else if (d.Index < d.Total)
-        {
-            d.Ahead = await ReadLazyRecordAsync(d.Buf, d.DirStart, d.DirSize, d.Adjust, decode: true, async, ct).ConfigureAwait(false);
-            cur.Boundary = d.Ahead.LocalOffset;
-        }
-        else
-        {
-            cur.Boundary = d.DirStart;
-        }
+            Rec cur = d.Ahead ?? await ReadLazyRecordAsync(d.Buf, d.DirStart, d.DirSize, d.Adjust, decode: true, async, ct).ConfigureAwait(false);
+            d.Ahead = null;
+            d.Index++;
+            if (d.Sorted is { } sorted)
+            {
+                cur.Boundary = NextOffset(sorted, cur.LocalOffset, d.DirStart);
+            }
+            else if (d.Index < d.Total)
+            {
+                d.Ahead = await ReadLazyRecordAsync(d.Buf, d.DirStart, d.DirSize, d.Adjust, decode: true, async, ct).ConfigureAwait(false);
+                cur.Boundary = d.Ahead.LocalOffset;
+            }
+            else
+            {
+                cur.Boundary = d.DirStart;
+            }
 
-        ZipEntry entry = Make(cur, null, _token);
-        if (entry.Kind == ArchiveEntryKind.Symlink)
-        {
-            entry = await ResolveLinkAsync(entry, async, ct).ConfigureAwait(false);
+            entry = Make(cur, null, _token);
+            if (entry.Kind == ArchiveEntryKind.Symlink)
+            {
+                entry = await ResolveLinkAsync(entry, async, ct).ConfigureAwait(false);
+            }
         }
 
         if (d.Index == d.Total)

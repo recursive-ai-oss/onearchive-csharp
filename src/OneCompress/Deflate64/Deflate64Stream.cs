@@ -15,8 +15,12 @@ namespace RecursiveAI.OneCompress.Deflate64;
 /// disposing the stream finishes the Deflate64 stream and flushes the inner stream's buffer through to it. Output depends only on the
 /// bytes written, the level and where flushes fall.</para>
 /// </remarks>
-public sealed class Deflate64Stream : Stream
+public sealed class Deflate64Stream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffers between this stream and the inner stream.</summary>
     public const int BufferSize = 64 * 1024;
 
@@ -120,6 +124,7 @@ public sealed class Deflate64Stream : Stream
     public override int Read(Span<byte> buffer)
     {
         byte[] input = GetBuffer();
+        using var hold = PoolUse.Hold(this);
         if (_compress)
         {
             throw new NotSupportedException();
@@ -156,6 +161,7 @@ public sealed class Deflate64Stream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] input = GetBuffer();
+        using var hold = PoolUse.Hold(this);
         if (_compress)
         {
             throw new NotSupportedException();
@@ -251,6 +257,7 @@ public sealed class Deflate64Stream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] output = GetBuffer();
+        using var hold = PoolUse.Hold(this);
         if (!_compress)
         {
             throw new NotSupportedException();
@@ -285,6 +292,7 @@ public sealed class Deflate64Stream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] output = GetBuffer();
+        using var hold = PoolUse.Hold(this);
         if (!_compress)
         {
             throw new NotSupportedException();
@@ -317,6 +325,7 @@ public sealed class Deflate64Stream : Stream
         }
 
         byte[] output = _buffer;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -336,6 +345,7 @@ public sealed class Deflate64Stream : Stream
         }
 
         byte[] output = _buffer;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -354,9 +364,10 @@ public sealed class Deflate64Stream : Stream
     {
         if (disposing && _buffer is not null)
         {
+            bool alone = _pool.Retire();
             try
             {
-                if (_compress && !_finished)
+                if (alone && _compress && !_finished)
                 {
                     _finished = true;
                     byte[] output = _buffer;
@@ -371,7 +382,7 @@ public sealed class Deflate64Stream : Stream
             }
             finally
             {
-                Release();
+                PoolUse.Drop(ref _buffer, alone);
                 if (!_leaveOpen)
                 {
                     _inner.Dispose();
@@ -387,9 +398,10 @@ public sealed class Deflate64Stream : Stream
     {
         if (_buffer is not null)
         {
+            bool alone = _pool.Retire();
             try
             {
-                if (_compress && !_finished)
+                if (alone && _compress && !_finished)
                 {
                     _finished = true;
                     byte[] output = _buffer;
@@ -404,7 +416,7 @@ public sealed class Deflate64Stream : Stream
             }
             finally
             {
-                Release();
+                PoolUse.Drop(ref _buffer, alone);
                 if (!_leaveOpen)
                 {
                     await _inner.DisposeAsync().ConfigureAwait(false);
@@ -413,15 +425,5 @@ public sealed class Deflate64Stream : Stream
         }
 
         await base.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private void Release()
-    {
-        byte[]? buffer = _buffer;
-        _buffer = null;
-        if (buffer is not null)
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
     }
 }

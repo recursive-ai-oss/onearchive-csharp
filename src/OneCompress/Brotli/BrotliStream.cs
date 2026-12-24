@@ -14,8 +14,12 @@ namespace RecursiveAI.OneCompress.Brotli;
 /// depends only on the bytes written, the options and where flushes were made.</para>
 /// <para>This type has the name of <c>System.IO.Compression.BrotliStream</c>, which is a different type; qualify or alias the name where both namespaces are imported.</para>
 /// </remarks>
-public sealed class BrotliStream : Stream
+public sealed class BrotliStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffer that holds compressed bytes read from the inner stream.</summary>
     public const int InputBufferSize = 64 * 1024;
 
@@ -101,11 +105,13 @@ public sealed class BrotliStream : Stream
             return;
         }
 
+        byte[] output = _input;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
-            status = _encoder.Flush(_input, out int written);
-            _inner.Write(_input, 0, written);
+            status = _encoder.Flush(output, out int written);
+            _inner.Write(output, 0, written);
         }
         while (status == OperationStatus.DestinationTooSmall);
         _inner.Flush();
@@ -119,12 +125,14 @@ public sealed class BrotliStream : Stream
             return;
         }
 
+        byte[] output = _input;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            status = _encoder.Flush(_input, out int written);
-            await _inner.WriteAsync(_input.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+            status = _encoder.Flush(output, out int written);
+            await _inner.WriteAsync(output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
         }
         while (status == OperationStatus.DestinationTooSmall);
         await _inner.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -148,6 +156,7 @@ public sealed class BrotliStream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] output = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (_encoder is null)
         {
             throw new NotSupportedException();
@@ -181,6 +190,7 @@ public sealed class BrotliStream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] output = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (_encoder is null)
         {
             throw new NotSupportedException();
@@ -215,6 +225,7 @@ public sealed class BrotliStream : Stream
     public override int Read(Span<byte> buffer)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (_encoder is not null)
         {
             throw new NotSupportedException();
@@ -227,7 +238,7 @@ public sealed class BrotliStream : Stream
 
         while (true)
         {
-            if (TryDecode(buffer, out int written))
+            if (TryDecode(input, buffer, out int written))
             {
                 if (_probeTrailing)
                 {
@@ -262,6 +273,7 @@ public sealed class BrotliStream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] input = GetInput();
+        using var hold = PoolUse.Hold(this);
         if (_encoder is not null)
         {
             throw new NotSupportedException();
@@ -275,7 +287,7 @@ public sealed class BrotliStream : Stream
 
         while (true)
         {
-            if (TryDecode(buffer.Span, out int written))
+            if (TryDecode(input, buffer.Span, out int written))
             {
                 if (_probeTrailing)
                 {
@@ -300,7 +312,7 @@ public sealed class BrotliStream : Stream
 
     // Decodes what the buffered input allows. Returns false when more input is needed from the inner stream; true with written == 0
     // means the end of the data.
-    private bool TryDecode(Span<byte> buffer, out int written)
+    private bool TryDecode(byte[] input, Span<byte> buffer, out int written)
     {
         written = 0;
         if (_finished)
@@ -308,7 +320,6 @@ public sealed class BrotliStream : Stream
             return true;
         }
 
-        byte[] input = _input!;
         OperationStatus status = _decoder.Decompress(input.AsSpan(_inputStart, _inputEnd - _inputStart), buffer, out int consumed, out int w);
         _inputStart += consumed;
         _consumedTotal += consumed;
@@ -355,13 +366,17 @@ public sealed class BrotliStream : Stream
     {
         if (disposing && _input is not null)
         {
+            bool alone = _pool.Retire();
             try
             {
-                FinishEncoding();
+                if (alone)
+                {
+                    FinishEncoding();
+                }
             }
             finally
             {
-                if (ReleaseBuffer() && !_leaveOpen)
+                if (PoolUse.Drop(ref _input, alone) && !_leaveOpen)
                 {
                     _inner.Dispose();
                 }
@@ -376,13 +391,17 @@ public sealed class BrotliStream : Stream
     {
         if (_input is not null)
         {
+            bool alone = _pool.Retire();
             try
             {
-                await FinishEncodingAsync().ConfigureAwait(false);
+                if (alone)
+                {
+                    await FinishEncodingAsync().ConfigureAwait(false);
+                }
             }
             finally
             {
-                if (ReleaseBuffer() && !_leaveOpen)
+                if (PoolUse.Drop(ref _input, alone) && !_leaveOpen)
                 {
                     await _inner.DisposeAsync().ConfigureAwait(false);
                 }
@@ -401,11 +420,12 @@ public sealed class BrotliStream : Stream
         }
 
         _encodingFinished = true;
+        byte[] output = _input!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(default, _input, out _, out int written, isFinalBlock: true);
-            _inner.Write(_input, 0, written);
+            status = _encoder.Compress(default, output, out _, out int written, isFinalBlock: true);
+            _inner.Write(output, 0, written);
         }
         while (status == OperationStatus.DestinationTooSmall);
     }
@@ -418,25 +438,13 @@ public sealed class BrotliStream : Stream
         }
 
         _encodingFinished = true;
+        byte[] output = _input!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(default, _input, out _, out int written, isFinalBlock: true);
-            await _inner.WriteAsync(_input.AsMemory(0, written)).ConfigureAwait(false);
+            status = _encoder.Compress(default, output, out _, out int written, isFinalBlock: true);
+            await _inner.WriteAsync(output.AsMemory(0, written)).ConfigureAwait(false);
         }
         while (status == OperationStatus.DestinationTooSmall);
-    }
-
-    private bool ReleaseBuffer()
-    {
-        byte[]? input = _input;
-        _input = null;
-        if (input is null)
-        {
-            return false;
-        }
-
-        ArrayPool<byte>.Shared.Return(input);
-        return true;
     }
 }

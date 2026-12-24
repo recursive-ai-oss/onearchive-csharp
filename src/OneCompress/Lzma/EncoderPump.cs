@@ -3,9 +3,13 @@ using System.Buffers;
 namespace RecursiveAI.OneCompress.Lzma;
 
 /// <summary>Writes what an LZMA family encoder produces to a stream: the shared half of the encoder stream classes.</summary>
-internal sealed class EncoderPump<T> : IDisposable
+internal sealed class EncoderPump<T> : IDisposable, IPoolUser
     where T : class, IQueuedEncoder
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private const int OutputBufferSize = 1 << 16;
 
     private readonly T _encoder;
@@ -35,6 +39,7 @@ internal sealed class EncoderPump<T> : IDisposable
     public void Write(ReadOnlySpan<byte> data)
     {
         byte[] output = Output;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -53,6 +58,7 @@ internal sealed class EncoderPump<T> : IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         byte[] output = Output;
+        using var hold = PoolUse.Hold(this);
         OperationStatus status;
         do
         {
@@ -76,14 +82,15 @@ internal sealed class EncoderPump<T> : IDisposable
             return;
         }
 
+        byte[] output = _output;
         _finished = true;
         OperationStatus status;
         do
         {
-            status = EncodeLoop.Compress(_encoder, [], _output, out _, out int written, true);
+            status = EncodeLoop.Compress(_encoder, [], output, out _, out int written, true);
             if (written > 0)
             {
-                _inner.Write(_output, 0, written);
+                _inner.Write(output, 0, written);
             }
         }
         while (status != OperationStatus.Done);
@@ -96,14 +103,15 @@ internal sealed class EncoderPump<T> : IDisposable
             return;
         }
 
+        byte[] output = _output;
         _finished = true;
         OperationStatus status;
         do
         {
-            status = EncodeLoop.Compress(_encoder, [], _output, out _, out int written, true);
+            status = EncodeLoop.Compress(_encoder, [], output, out _, out int written, true);
             if (written > 0)
             {
-                await _inner.WriteAsync(_output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
+                await _inner.WriteAsync(output.AsMemory(0, written), cancellationToken).ConfigureAwait(false);
             }
         }
         while (status != OperationStatus.Done);
@@ -120,13 +128,17 @@ internal sealed class EncoderPump<T> : IDisposable
             return;
         }
 
+        bool alone = _pool.Retire();
         try
         {
-            Finish();
+            if (alone)
+            {
+                Finish();
+            }
         }
         finally
         {
-            Release();
+            Release(alone);
         }
     }
 
@@ -137,32 +149,34 @@ internal sealed class EncoderPump<T> : IDisposable
             return;
         }
 
+        bool alone = _pool.Retire();
         try
         {
-            await FinishAsync(CancellationToken.None).ConfigureAwait(false);
+            if (alone)
+            {
+                await FinishAsync(CancellationToken.None).ConfigureAwait(false);
+            }
         }
         finally
         {
-            await ReleaseAsync().ConfigureAwait(false);
+            await ReleaseAsync(alone).ConfigureAwait(false);
         }
     }
 
-    private void Release()
+    private void Release(bool alone)
     {
         _encoder.Abandon();
-        ArrayPool<byte>.Shared.Return(_output!);
-        _output = null;
+        PoolUse.Drop(ref _output, alone);
         if (!_leaveOpen)
         {
             _inner.Dispose();
         }
     }
 
-    private async ValueTask ReleaseAsync()
+    private async ValueTask ReleaseAsync(bool alone)
     {
         _encoder.Abandon();
-        ArrayPool<byte>.Shared.Return(_output!);
-        _output = null;
+        PoolUse.Drop(ref _output, alone);
         if (!_leaveOpen)
         {
             await _inner.DisposeAsync().ConfigureAwait(false);

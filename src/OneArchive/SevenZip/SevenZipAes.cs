@@ -186,8 +186,12 @@ internal sealed class SevenZipKeyCache(int maxPower) : IDisposable
 }
 
 /// <summary>Decrypts AES-256 in CBC mode without padding; the output is cut to the coder's unpack size by the caller.</summary>
-internal sealed class SevenZipAesDecryptStream : Stream
+internal sealed class SevenZipAesDecryptStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly Stream _input;
     private readonly Aes _aes;
     private readonly byte[] _iv;
@@ -229,6 +233,7 @@ internal sealed class SevenZipAesDecryptStream : Stream
     public override int Read(Span<byte> buffer)
     {
         byte[] buf = _buf ?? throw new ObjectDisposedException(nameof(SevenZipAesDecryptStream));
+        using var hold = PoolUse.Hold(this);
         if (buffer.IsEmpty)
         {
             return 0;
@@ -291,11 +296,11 @@ internal sealed class SevenZipAesDecryptStream : Stream
     {
         if (disposing)
         {
+            bool alone = _pool.Retire();
             if (_buf is { } b)
             {
                 CryptographicOperations.ZeroMemory(b);
-                ArrayPool<byte>.Shared.Return(b);
-                _buf = null;
+                PoolUse.Drop(ref _buf, alone);
             }
 
             _aes.Dispose();
@@ -307,8 +312,12 @@ internal sealed class SevenZipAesDecryptStream : Stream
 }
 
 /// <summary>Encrypts what is written with AES-256 in CBC mode; <see cref="Complete"/> zero-pads the last block (experiment 4).</summary>
-internal sealed class SevenZipAesEncryptStream : Stream
+internal sealed class SevenZipAesEncryptStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     private readonly Stream _sink;
     private readonly Aes _aes;
     private readonly byte[] _iv;
@@ -356,6 +365,7 @@ internal sealed class SevenZipAesEncryptStream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] buf = _buf ?? throw new ObjectDisposedException(nameof(SevenZipAesEncryptStream));
+        using var hold = PoolUse.Hold(this);
         InputCount += buffer.Length;
         while (!buffer.IsEmpty)
         {
@@ -365,7 +375,7 @@ internal sealed class SevenZipAesEncryptStream : Stream
             buffer = buffer[n..];
             if (_fill == buf.Length)
             {
-                EncryptAndWrite(_fill);
+                EncryptAndWrite(buf, _fill);
                 _fill = 0;
             }
         }
@@ -380,12 +390,18 @@ internal sealed class SevenZipAesEncryptStream : Stream
         }
 
         byte[] buf = _buf ?? throw new ObjectDisposedException(nameof(SevenZipAesEncryptStream));
+        using var hold = PoolUse.Hold(this);
+        CompleteCore(buf);
+    }
+
+    private void CompleteCore(byte[] buf)
+    {
         _completed = true;
         int padded = (_fill + SevenZipAes.BlockLength - 1) & ~(SevenZipAes.BlockLength - 1);
         buf.AsSpan(_fill, padded - _fill).Clear();
         if (padded > 0)
         {
-            EncryptAndWrite(padded);
+            EncryptAndWrite(buf, padded);
         }
 
         _fill = 0;
@@ -401,20 +417,20 @@ internal sealed class SevenZipAesEncryptStream : Stream
     // Disposing finishes the stream like any buffered stream; the chain of encoders above may dispose it before the writer asks.
     protected override void Dispose(bool disposing)
     {
-        if (disposing && _buf is not null)
+        if (disposing && _buf is { } buf)
         {
+            bool alone = _pool.Retire();
             try
             {
-                Complete();
+                if (alone && !_completed)
+                {
+                    CompleteCore(buf);
+                }
             }
             finally
             {
-                if (_buf is { } b)
-                {
-                    CryptographicOperations.ZeroMemory(b);
-                    ArrayPool<byte>.Shared.Return(b);
-                    _buf = null;
-                }
+                CryptographicOperations.ZeroMemory(buf);
+                PoolUse.Drop(ref _buf, alone);
 
                 _aes.Dispose();
             }
@@ -423,9 +439,8 @@ internal sealed class SevenZipAesEncryptStream : Stream
         base.Dispose(disposing);
     }
 
-    private void EncryptAndWrite(int length)
+    private void EncryptAndWrite(byte[] buf, int length)
     {
-        byte[] buf = _buf!;
         _aes.EncryptCbc(buf.AsSpan(0, length), _iv, buf.AsSpan(0, length), PaddingMode.None);
         buf.AsSpan(length - SevenZipAes.BlockLength, SevenZipAes.BlockLength).CopyTo(_iv);
         _sink.Write(buf.AsSpan(0, length));

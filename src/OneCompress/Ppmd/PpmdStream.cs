@@ -12,8 +12,12 @@ namespace RecursiveAI.OneCompress.Ppmd;
 /// <para>Writing: bytes are modelled as they arrive; disposing flushes the range coder and finishes the stream. <see cref="Flush()"/> passes on the bytes
 /// coded so far but cannot end the stream early, so the output depends only on the bytes written and the options.</para>
 /// </remarks>
-public sealed class PpmdStream : Stream
+public sealed class PpmdStream : Stream, IPoolUser
 {
+    private PoolUse _pool;
+
+    ref PoolUse IPoolUser.Pool => ref _pool;
+
     /// <summary>The size of the buffers between the stream and the inner stream.</summary>
     public const int BufferSize = 64 * 1024;
 
@@ -139,6 +143,7 @@ public sealed class PpmdStream : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         byte[] output = ThrowIfNotWritable();
+        using var hold = PoolUse.Hold(this);
         while (!buffer.IsEmpty)
         {
             OperationStatus status = _encoder!.Compress(buffer, output, out int consumed, out int written, isFinalBlock: false);
@@ -163,6 +168,7 @@ public sealed class PpmdStream : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         byte[] output = ThrowIfNotWritable();
+        using var hold = PoolUse.Hold(this);
         while (!buffer.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -200,11 +206,12 @@ public sealed class PpmdStream : Stream
         }
 
         _finished = true;
+        byte[] output = _buffer!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(default, _buffer, out _, out int written, isFinalBlock: true);
-            _inner.Write(_buffer, 0, written);
+            status = _encoder.Compress(default, output, out _, out int written, isFinalBlock: true);
+            _inner.Write(output, 0, written);
         }
         while (status == OperationStatus.DestinationTooSmall);
         _inner.Flush();
@@ -218,11 +225,12 @@ public sealed class PpmdStream : Stream
         }
 
         _finished = true;
+        byte[] output = _buffer!;
         OperationStatus status;
         do
         {
-            status = _encoder.Compress(default, _buffer, out _, out int written, isFinalBlock: true);
-            await _inner.WriteAsync(_buffer.AsMemory(0, written)).ConfigureAwait(false);
+            status = _encoder.Compress(default, output, out _, out int written, isFinalBlock: true);
+            await _inner.WriteAsync(output.AsMemory(0, written)).ConfigureAwait(false);
         }
         while (status == OperationStatus.DestinationTooSmall);
         await _inner.FlushAsync().ConfigureAwait(false);
@@ -237,6 +245,7 @@ public sealed class PpmdStream : Stream
     public override int Read(Span<byte> buffer)
     {
         ThrowIfNotReadable();
+        using var hold = PoolUse.Hold(this);
         while (!buffer.IsEmpty && !_decoder!.IsDone)
         {
             int n = Step(buffer, out bool needInput);
@@ -264,6 +273,7 @@ public sealed class PpmdStream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         ThrowIfNotReadable();
+        using var hold = PoolUse.Hold(this);
         while (!buffer.IsEmpty && !_decoder!.IsDone)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -294,9 +304,12 @@ public sealed class PpmdStream : Stream
         }
     }
 
+    // A call that resumes after the stream was disposed under it finds no buffer.
+    private byte[] Buffer() => _buffer ?? throw new ObjectDisposedException(GetType().FullName);
+
     private int Step(Span<byte> destination, out bool needInput)
     {
-        OperationStatus status = _decoder!.Decompress(_buffer.AsSpan(_start, _end - _start), destination, out int consumed, out int written, _innerEnded);
+        OperationStatus status = _decoder!.Decompress(Buffer().AsSpan(_start, _end - _start), destination, out int consumed, out int written, _innerEnded);
         _start += consumed;
         if (_decoder.IsDone)
         {
@@ -311,7 +324,8 @@ public sealed class PpmdStream : Stream
     {
         if (_start > 0)
         {
-            Buffer.BlockCopy(_buffer!, _start, _buffer!, 0, _end - _start);
+            byte[] buffer = Buffer();
+            System.Buffer.BlockCopy(buffer, _start, buffer, 0, _end - _start);
             _end -= _start;
             _start = 0;
         }
@@ -336,15 +350,18 @@ public sealed class PpmdStream : Stream
     {
         if (disposing && _buffer is not null)
         {
+            bool alone = _pool.Retire();
             _decoder?.Release();
             try
             {
-                Finish();
+                if (alone)
+                {
+                    Finish();
+                }
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(_buffer);
-                _buffer = null;
+                PoolUse.Drop(ref _buffer, alone);
                 if (!_leaveOpen)
                 {
                     _inner.Dispose();
@@ -360,15 +377,18 @@ public sealed class PpmdStream : Stream
     {
         if (_buffer is not null)
         {
+            bool alone = _pool.Retire();
             _decoder?.Release();
             try
             {
-                await FinishAsync().ConfigureAwait(false);
+                if (alone)
+                {
+                    await FinishAsync().ConfigureAwait(false);
+                }
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(_buffer);
-                _buffer = null;
+                PoolUse.Drop(ref _buffer, alone);
                 if (!_leaveOpen)
                 {
                     await _inner.DisposeAsync().ConfigureAwait(false);
