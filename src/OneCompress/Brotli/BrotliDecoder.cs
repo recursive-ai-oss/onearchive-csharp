@@ -87,7 +87,21 @@ public sealed partial class BrotliDecoder
     }
 
     /// <summary>Returns the decoder to its initial state, keeping its buffers, so that it can decode another stream.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _failed = false;
         ResetState();

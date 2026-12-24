@@ -149,7 +149,21 @@ public sealed partial class DeflateDecoder
     public GZipHeader CurrentGZipHeader { get; private set; }
 
     /// <summary>Forgets everything, including a fault from an earlier exception, and starts at a unit boundary. The total counters restart at 0.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.Start;
         _padded = false;

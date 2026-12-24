@@ -88,7 +88,21 @@ public sealed class LzmaDecoder : IStepDecoder
     public long TotalWritten => _totalOut;
 
     /// <summary>Forgets everything about the stream being read and clears a failure. Buffers are kept.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _phase = _raw ? Phase.Begin : Phase.Header;
         _faulted = false;

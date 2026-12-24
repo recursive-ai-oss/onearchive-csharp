@@ -106,4 +106,53 @@ public class DecoderSharingTests
 
         Assert.Empty(unexpected);
     }
+
+    // Reset moves the positions the unchecked copies trust, so it is refused while a call is running, like a second call.
+    [Fact]
+    public void ResetDuringACallIsRefused()
+    {
+        var random = new Random(1);
+        var data = new byte[4_000_000];
+        random.NextBytes(data);
+        byte[] compressed = Zstd.Zstd.Compress(data);
+        var decoder = new ZstdDecoder();
+        var output = new byte[data.Length];
+        bool stop = false;
+        bool refused = false;
+        var thread = new Thread(() =>
+        {
+            while (!Volatile.Read(ref stop))
+            {
+                try
+                {
+                    decoder.Reset();
+                    Thread.SpinWait(200);
+                }
+                catch (InvalidOperationException)
+                {
+                    Volatile.Write(ref refused, true);
+                }
+            }
+        });
+        thread.Start();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!Volatile.Read(ref refused) && clock.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            try
+            {
+                decoder.Decompress(compressed, output, out _, out _);
+            }
+            catch (InvalidOperationException)
+            {
+                // A reset was running.
+            }
+            catch (CompressionException)
+            {
+            }
+        }
+
+        Volatile.Write(ref stop, true);
+        thread.Join();
+        Assert.True(refused);
+    }
 }

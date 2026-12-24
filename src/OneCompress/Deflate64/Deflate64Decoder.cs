@@ -111,7 +111,21 @@ public sealed class Deflate64Decoder
     public long TotalWritten => _totalOut;
 
     /// <summary>Returns the decoder to its initial state so it can decode another stream. The window is forgotten.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.BlockHeader;
         _faulted = false;

@@ -108,7 +108,21 @@ public sealed class ZstdDecoder
         ZstdFrameHeader.TryParse(source, out header, out _);
 
     /// <summary>Forgets any partly decoded frame and clears the failed state, so the decoder can start on new data.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _state = State.FrameStart;
         _failed = false;

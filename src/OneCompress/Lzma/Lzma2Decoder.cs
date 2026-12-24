@@ -75,7 +75,21 @@ public sealed class Lzma2Decoder : IStepDecoder
     public long TotalWritten => _totalOut;
 
     /// <summary>Forgets the stream being read and clears a failure, keeping the dictionary size and the buffers.</summary>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset()
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded();
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded()
     {
         _faulted = false;
         _inOffset = 0;
@@ -88,7 +102,21 @@ public sealed class Lzma2Decoder : IStepDecoder
     /// <param name="expectedOutput">The uncompressed size when known, or 0; it only sizes the first window allocation.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="dictionaryProperty"/> is above 40.</exception>
     /// <exception cref="CompressionLimitException">The dictionary size is above the limit.</exception>
+    /// <exception cref="InvalidOperationException">Another call on this decoder is running.</exception>
     public void Reset(byte dictionaryProperty, long expectedOutput = 0)
+    {
+        _guard.Enter();
+        try
+        {
+            ResetUnguarded(dictionaryProperty, expectedOutput);
+        }
+        finally
+        {
+            _guard.Exit();
+        }
+    }
+
+    private void ResetUnguarded(byte dictionaryProperty, long expectedOutput)
     {
         _faulted = false;
         _inOffset = 0;
