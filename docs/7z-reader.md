@@ -97,6 +97,11 @@ the next use starts the folder over. In sequential reading the reader keeps the 
 archive read in order decodes each folder once. An entry stream can seek; seeking backwards re-decodes. A seek does not turn off
 the CRC check: bytes skipped over are decoded and checked too, and the check happens when the end of the file is read.
 
+When decoding a folder fails, the reader keeps the error and how far the failed read reached. A file of that folder that
+starts at or beyond that point gets the same error without the folder being decoded again; a file that starts before it is
+decoded again, gives the bytes it has before the damage, and then raises the error. A file's own wrong CRC-32 does not do this: the folder's decoder goes on. Errors of the
+source stream, cancellation and the expansion-ratio limit are not kept.
+
 ## Not done yet
 
 The BCJ2 coder. PPMd (variant H) is read (`ppmd.md`). AES-256 is read (`7z-aes-derivation.md`). Writing is in `7z-writer.md`.

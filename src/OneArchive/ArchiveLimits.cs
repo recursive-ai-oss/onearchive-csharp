@@ -8,12 +8,6 @@ namespace RecursiveAI.OneArchive;
 /// </summary>
 public sealed class ArchiveLimits
 {
-    // What a byte of compressed data decoded over and above CompressedDataAllowance times the archive's own length counts for
-    // against MaxTotalSize: a block can spend far more compressed data than it gives, and takes time for all of it. The
-    // allowance lets an ordinary archive go back over a large part of itself a few times.
-    internal const long CompressedDataWeight = 32;
-    internal const long CompressedDataAllowance = 4;
-
     /// <summary>The default for <see cref="MaxTotalSize"/>: 1 GiB.</summary>
     public const long DefaultMaxTotalSize = 1L << 30;
 

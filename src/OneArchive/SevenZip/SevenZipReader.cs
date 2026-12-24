@@ -44,6 +44,7 @@ public sealed class SevenZipReader : ArchiveReader
     private readonly List<(int Folder, SevenZipFolderCursor Cursor)> _cache = [];
     private SevenZipFolderCursor? _linkCursor;
     private readonly SpareMemory _spare; // Decoder memory that folders take turns with.
+    private readonly FolderFailures _failures = new();
     private int _linkFolder = -1;
     private readonly SevenZipKeyCache _keys;
 
@@ -306,7 +307,9 @@ public sealed class SevenZipReader : ArchiveReader
 
     // ---- loading ----
 
-    private SevenZipFolderCursor NewCursor(int folderIndex)
+    private SevenZipFolderCursor NewCursor(int folderIndex) => NewCursor(folderIndex, _failures);
+
+    private SevenZipFolderCursor NewCursor(int folderIndex, FolderFailures? failures)
     {
         SevenZipFolder folder = _streams.Folders[folderIndex];
         long errorOffset = folder.PackedStreams.Count > 0 ? _packOffsets[folder.FirstPackStream] : 0;
@@ -319,7 +322,7 @@ public sealed class SevenZipReader : ArchiveReader
             Limits,
             _options,
             _keys,
-            _spare), _meter, folder.UnpackSizes.Count > 0 ? folder.UnpackSize : 0, folderCrc);
+            _spare), _meter, folder.UnpackSizes.Count > 0 ? folder.UnpackSize : 0, folderCrc, failures, folderIndex);
     }
 
     private void EnsureLoaded()
@@ -440,7 +443,7 @@ public sealed class SevenZipReader : ArchiveReader
 
             try
             {
-                using (SevenZipFolderCursor cursor = NewCursor(0))
+                using (SevenZipFolderCursor cursor = NewCursor(0, null)) // Not one of the folders the files are in.
                 {
                     int filled = 0;
                     while (filled < plain.Length)
@@ -716,6 +719,7 @@ public sealed class SevenZipReader : ArchiveReader
             _linkFolder = folderIndex;
         }
 
+        _linkCursor.ThrowIfBehindDamage(offset);
         _linkCursor.SkipTo(offset);
         byte[] buf = new byte[size];
         int filled = 0;
@@ -740,12 +744,15 @@ public sealed class SevenZipReader : ArchiveReader
 }
 
 /// <summary>A forward-only read position in one folder's unpacked stream; going back re-decodes from the start.</summary>
-internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter meter, long length, uint? folderCrc) : IDisposable
+internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter meter, long length, uint? folderCrc, FolderFailures? failures, int folderIndex) : IDisposable
 {
     private Stream? _stream;
     private uint _crc;
 
     public long Position { get; private set; }
+
+    /// <summary>Raises the folder's earlier error for a file that starts at <paramref name="start"/>, at or after the damage.</summary>
+    public void ThrowIfBehindDamage(long start) => failures?.ThrowIfBehind(folderIndex, start);
 
     public int Read(Span<byte> buffer)
     {
@@ -767,8 +774,12 @@ internal sealed class SevenZipFolderCursor(Func<Stream> open, ExpansionMeter met
             meter.AddProduced(n);
             return n;
         }
-        catch
+        catch (Exception ex)
         {
+            // The damage is somewhere in what this call asked for, or at its end, so a file that starts after all of that
+            // gets nothing. One that starts earlier may have bytes to give, and is decoded.
+            failures?.Record(folderIndex, Position + buffer.Length, ex);
+
             // A decoder that failed cannot go on; the next use starts the folder again from its beginning.
             _stream?.Dispose();
             _stream = null;
@@ -881,6 +892,8 @@ internal sealed class SevenZipEntryStream(SevenZipFolderCursor cursor, Action<Se
         {
             throw Mismatch();
         }
+
+        cursor.ThrowIfBehindDamage(entry.FolderOffset);
 
         // After a seek past bytes not yet hashed, hash them first: a seek must not turn the check off.
         if (_check && _pos > _hashed)

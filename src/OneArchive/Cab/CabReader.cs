@@ -43,6 +43,7 @@ public sealed class CabReader : ArchiveReader
     private long[] _extra = [];
     private int _next;
     private CabFolderCursor? _seq;
+    private readonly FolderFailures _failures = new();
     private int _seqFolder = -1;
 
     /// <summary>Creates a reader over a seekable stream positioned at the start of the cabinet.</summary>
@@ -297,7 +298,7 @@ public sealed class CabReader : ArchiveReader
         }
 
         // Only a cabinet that could be refused for its compressed data has its block headers read.
-        if (atMost - (ArchiveLimits.CompressedDataAllowance * _length) > (Limits.MaxTotalSize - extra) / ArchiveLimits.CompressedDataWeight)
+        if (atMost - (HiddenWork.CompressedDataAllowance * _length) > (Limits.MaxTotalSize - extra) / HiddenWork.Weight)
         {
             AddCompressedData(newPass);
         }
@@ -305,8 +306,8 @@ public sealed class CabReader : ArchiveReader
 
     // The second sum: the compressed bytes of every pass. A block may spend far more compressed data than it gives, which the
     // sum above does not see. Cabinets with a pass over each folder and no shared data hold less than their own length, and
-    // going back a few times stays within a few lengths, so only what goes beyond ArchiveLimits.CompressedDataAllowance of them
-    // counts, many times over (CompressedDataWeight).
+    // going back a few times stays within a few lengths, so only what goes beyond HiddenWork.CompressedDataAllowance of them
+    // counts, many times over (HiddenWork.Weight).
     private void AddCompressedData(bool[] newPass)
     {
         // Folders that start at the same block and have the same count are read once. A pass is only looked at while the first sum
@@ -328,7 +329,7 @@ public sealed class CabReader : ArchiveReader
                 }
 
                 compressed += size;
-                added = ArchiveLimits.CompressedDataWeight * Math.Max(0, compressed - (ArchiveLimits.CompressedDataAllowance * _length));
+                added = HiddenWork.Weight * Math.Max(0, compressed - (HiddenWork.CompressedDataAllowance * _length));
             }
 
             _extra[i] += added;
@@ -375,7 +376,7 @@ public sealed class CabReader : ArchiveReader
         }
     }
 
-    private CabFolderCursor NewCursor(int folder) => new(_stream, _origin, _length, _header, _folders[folder], _options.VerifyChecksum, _meter);
+    private CabFolderCursor NewCursor(int folder) => new(_stream, _origin, _length, _header, _folders[folder], _options.VerifyChecksum, _meter, _failures);
 
     // At most two idle decoders are kept: an LZX decoder holds its window.
     private void ReturnCursor(int folder, CabFolderCursor cursor)
