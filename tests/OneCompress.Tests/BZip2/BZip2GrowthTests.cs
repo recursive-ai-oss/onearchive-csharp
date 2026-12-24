@@ -86,4 +86,26 @@ public class BZip2GrowthTests
             Assert.Equal(data, Decode(reused, stream, 1 << 15));
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABlockLargerThanItsDeclaredSizeIsRefusedWhateverTheDecoderKept(bool usedBefore)
+    {
+        // Written as level 9, then relabelled level 1: the one block holds more than 100,000 symbols.
+        // Random bytes, so that the run-length stages cannot shorten the block.
+        byte[] data = new byte[300_000];
+        new Random(1).NextBytes(data);
+        byte[] stream = RecursiveAI.OneCompress.BZip2.BZip2.Compress(data, new BZip2Options { Level = 9 });
+        var decoder = new BZip2Decoder();
+        if (usedBefore)
+        {
+            Decode(decoder, stream, 1 << 16);
+            decoder.Reset();
+        }
+
+        stream[3] = (byte)'1';
+        var error = Assert.Throws<CompressionFormatException>(() => Decode(decoder, stream, 1 << 16));
+        Assert.Contains("100000", error.Message, StringComparison.Ordinal);
+    }
 }
