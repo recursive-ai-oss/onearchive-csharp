@@ -49,12 +49,20 @@ All integers are little-endian.
 - The source must be seekable (`Archive` copies a forward-only source into memory first, subject to `MaxTotalSize`).
 - A folder is decoded from its first block. Reading files in table order costs one pass; going back decodes from the start again. At
   most two idle decoders are kept. Entries are listed in table order.
-- A table that lists files out of order (backwards within a folder, or alternating between folders) makes reading it in that order
-  decode data again. That repeated work is added up per file, as if the files were read in table order with one decoder: each
-  restart costs the smaller of 32,768 and the folder's bytes already decoded, plus 1,024 for each block up to the file
-  (at most `min(uoffFolderStart + 1, cCFData)`), and every already decoded byte passed over to reach a file counts once. A file at
-  which the sum exceeds `MaxTotalSize` cannot be opened (`CompressionLimitException`); it is still listed. Empty and continued
-  files cost nothing. A cabinet whose files are in order costs zero.
+- A folder is decoded from its start, so a file table can ask for far more decoding than the files hold: files listed out of
+  order, gaps between files, or folders that share data blocks. This is bounded from the file table alone. Files are followed
+  in table order with one position: the folder of the file before and the offset at which it ended. For a file at offset `o`:
+  - if it is in that folder and `o` is at or after the position `p`, it continues the pass: `o - p` is added;
+  - otherwise (another folder, or going back, and the first file) it starts a new pass:
+    `max(o, 1024 * cCFData)` is added, where `cCFData` is the block count of the file's folder. A pass decodes each block at
+    most once, so this covers every file that continues it.
+
+  The sum is one for the whole cabinet and separate from the total of the declared sizes. When it exceeds `MaxTotalSize`,
+  listing that file and every later one raises `CompressionLimitException` (`Requested` is the sum at that file), before
+  anything is decoded; opening one of them does too. Empty files and files continued from or into another cabinet add
+  nothing and do not move the position. With 32 KiB blocks and files that follow each other without gaps, a cabinet adds
+  about 1/32 of its folders' content.
+- Folders that share data blocks are not refused as such.
 - Limits: `MaxEntryCount`, `MaxPathLength`, `MaxPathDepth`, `MaxTotalSize` (declared sizes, checked while listing),
   `MaxExpansionRatio` (compressed bytes counted per block including headers, output per block), `MaxWindowSize` (the LZX window,
   checked when an entry is opened). Errors name the format `cab` and the offset of the field or block at fault; errors from the

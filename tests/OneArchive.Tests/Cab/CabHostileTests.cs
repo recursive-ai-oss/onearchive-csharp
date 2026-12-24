@@ -375,14 +375,16 @@ public class CabHostileTests
         var source = new CountingSource(Backwards(Count, Size, reverse: true));
         using (var listing = new CabReader(new MemoryStream(source.ToArray()), options))
         {
-            // Listing decodes nothing and succeeds.
+            // Listing is refused at the file that passes the limit.
             int listed = 0;
-            while (listing.GetNextEntry() is not null)
+            Assert.Throws<CompressionLimitException>(() =>
             {
-                listed++;
-            }
-
-            Assert.Equal(Count, listed);
+                while (listing.GetNextEntry() is not null)
+                {
+                    listed++;
+                }
+            });
+            Assert.InRange(listed, 1, Count / 2);
         }
 
         // Reading stops where the repeated work passes the limit.

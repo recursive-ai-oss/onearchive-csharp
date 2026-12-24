@@ -58,7 +58,8 @@ public sealed class ArchiveLimits
 
     /// <summary>
     /// Gets the most content bytes all entries together may declare, counting a sparse file at its full size.
-    /// The sum of declared sizes is checked as each header is read, before any data is. Default 1 GiB.
+    /// The sum of declared sizes is checked as each header is read, before any data is. The cab reader also holds to it what
+    /// it would have to decode in passing. Default 1 GiB.
     /// </summary>
     public long MaxTotalSize { get; init; } = DefaultMaxTotalSize;
 
