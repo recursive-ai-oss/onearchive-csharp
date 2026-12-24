@@ -229,10 +229,13 @@ public class CompoundFileRecoveryTests
     }
 
     [Theory]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(0)]
-    public void ANameWithoutItsNullIsReadWholeAndReported(int declaredBytes)
+    [InlineData(6, "bi")]
+    [InlineData(7, "big")]
+    [InlineData(0, "big")]
+    [InlineData(2, "big")]
+    [InlineData(4, "b")]
+    [InlineData(66, "big")]
+    public void AWrongNameLengthIsReadAndReported(int declaredBytes, string expected)
     {
         var output = new MemoryStream();
         using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
@@ -244,8 +247,45 @@ public class CompoundFileRecoveryTests
         int at = file.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes("big\0"));
         file[at + 0x40] = (byte)declaredBytes;
         using var r = new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = true });
+        Assert.Equal(expected, r.GetNextEntry()!.Name);
+        Assert.Contains(r.Damage, d => d.Kind == CfbDamageKind.BadEntry && d.EntryName == expected);
+    }
+
+    [Theory]
+    [InlineData("Workbook", (ushort)0x0020)]
+    [InlineData("Workbook", (ushort)0x4100)]
+    [InlineData("abcdefghijklmnopqrstuvwxyz01234", (ushort)0x0078)] // 31 characters fill the 64-byte field
+    public void AValidNameLengthEndsTheNameWhenTheNullIsMissing(string name, ushort lastSlot)
+    {
+        byte[] file = OneStream(name, out int at);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at + (name.Length * 2)), lastSlot);
+        using var r = new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = true });
+        Assert.Equal(name, r.GetNextEntry()!.Name);
+        Assert.NotNull(r.Find(name));
+        Assert.Contains(r.Damage, d => d.Kind == CfbDamageKind.BadEntry && d.EntryName == name);
+    }
+
+    [Fact]
+    public void BytesLeftAfterTheNullOfAValidNameAreIgnored()
+    {
+        byte[] file = OneStream("big", out int at);
+        file.AsSpan(at + 8, 0x40 - 8).Fill(0x41);
+        using var r = new CompoundFileReader(file, new CompoundFileReaderOptions { Recovery = true });
         Assert.Equal("big", r.GetNextEntry()!.Name);
-        Assert.Contains(r.Damage, d => d.Kind == CfbDamageKind.BadEntry && d.EntryName == "big");
+        Assert.Empty(r.Damage);
+    }
+
+    private static byte[] OneStream(string name, out int nameOffset)
+    {
+        var output = new MemoryStream();
+        using (var w = new CompoundFileWriter(output, null, leaveOpen: true))
+        {
+            w.WriteEntry(new ArchiveEntry { Name = name, Size = 1 }, new byte[] { 1 });
+        }
+
+        byte[] file = output.ToArray();
+        nameOffset = file.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(name + "\0"));
+        return file;
     }
 
     [Theory]

@@ -110,8 +110,9 @@ stream, then streams in tree order. A chain that reaches a claimed sector ends t
   At least one usable FAT sector is required.
 - Directory chain (2.6): when the first directory sector is outside the file or claimed, sectors are scanned for an entry of type 5 named `Root Entry` (a sector the FAT marks free is the second choice, since writers leave old directories behind).
   When the chain is cut short, the sectors that follow its last one are taken while each looks like a directory sector (every entry unallocated, or a storage or stream with a valid name length and colour) and the FAT does not mark it free.
-- Directory entries (2.6.1): an object type other than 1 or 2 ignores the entry (type 5 anywhere but entry 0 included); colour above 1 becomes black; an odd or oversize name length is rounded or cut to 64 bytes, a name is cut at its first null,
-  a name with no null at its declared end is read on to the next null within the 64-byte field when there is one,
+- Directory entries (2.6.1): an object type other than 1 or 2 ignores the entry (type 5 anywhere but entry 0 included); colour above 1 becomes black; an odd or oversize name length is rounded or cut to 64 bytes, a name is cut at its first null.
+  A valid length (even, 4 to 64) states where the name ends, so a last slot that is not null is reported and not read as part of the name; after an invalid
+  length, or one of 2 (an empty name), a name with no null at the rounded end is read on to the next null within the 64-byte field when there is one,
   and an empty name becomes `unnamed-<id>`; a size at 2^63 or above becomes `long.MaxValue` (and is then limited by the chain). Entry 0 of type 1 serves as the root; if it is neither, an empty root is made up, which has no mini stream.
 - Tree (2.6.4): a sibling or child link that is out of range, points at an unallocated entry or the root, or reaches an entry already reached, is dropped with its branch. Entries no walk reaches (allocated, types 1 and 2) are attached to the root,
   in directory order, and a storage brings its own subtree along. Siblings out of name order, or with equal names, are sorted by the 2.6.4 comparison, then by entry ID. A stream with a child ignores the child.

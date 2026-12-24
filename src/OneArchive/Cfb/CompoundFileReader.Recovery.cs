@@ -604,7 +604,8 @@ public sealed partial class CompoundFileReader
         if (sid != 0)
         {
             int cb = BinaryPrimitives.ReadUInt16LittleEndian(b[0x40..]);
-            if ((cb & 1) != 0 || cb > 64 || cb < 2)
+            bool valid = (cb & 1) == 0 && cb is >= 2 and <= 64;
+            if (!valid)
             {
                 Flag(at + 0x40, $"an even name length of 2 to 64 bytes (found {cb})");
                 cb = Math.Min(cb & ~1, 64);
@@ -623,11 +624,12 @@ public sealed partial class CompoundFileReader
                 }
             }
 
-            // A declared length that stops short of the null: take the name up to the null, if the field has one.
+            // [MS-CFB] 2.6.1: a valid length counts the terminating null, so it states where the name ends whatever that last slot holds.
+            // Only an invalid length, or one that leaves no name, leaves the end open: then the name runs to the next null, if the field has one.
             if (units < 32 && BinaryPrimitives.ReadUInt16LittleEndian(b[(units * 2)..]) != 0 && units == chars.Length)
             {
                 Flag(at + (units * 2), "a null at the name's declared end");
-                int end = units;
+                int end = valid && units > 0 ? 32 : units;
                 while (end < 32 && BinaryPrimitives.ReadUInt16LittleEndian(b[(end * 2)..]) != 0)
                 {
                     end++;
