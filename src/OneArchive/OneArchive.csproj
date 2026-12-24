@@ -4,7 +4,7 @@
     <AssemblyName>$(PackagePrefix).$(ArchiveName)</AssemblyName>
     <RootNamespace>$(PackagePrefix).$(ArchiveName)</RootNamespace>
     <PackageId>$(PackagePrefix).$(ArchiveName)</PackageId>
-    <Description>Archives for .NET in pure managed code: zip, tar, 7z, ISO, cab and more behind one Archive API that extracts safely by default, with Zstandard, xz, Brotli and the other codecs from RecursiveAI.OneCompress. No native libraries; the same bytes on every platform.</Description>
+    <Description>Archives for .NET in pure managed code: zip, tar, 7z, ISO, cab and more behind one Archive API that checks paths, links and sizes when it extracts, with Zstandard, xz, Brotli and the other codecs from RecursiveAI.OneCompress. No native libraries; the same bytes on every platform.</Description>
     <PackageTags>archive;zip;tar;7z;7zip;cpio;ar;iso;iso9660;cab;rar;cfb;ole;targz;tarzst;extract;zip-slip;compression;nativeaot;sharpcompress-alternative;sharpziplib-alternative</PackageTags>
   </PropertyGroup>
 

@@ -40,7 +40,7 @@ foreach (var e in archive.Entries) { ... }                    // seekable source
 using var s = archive.OpenEntry(archive.Find("a/b.txt")!);    // random access (re-decompresses when compressed)
 using var reader = archive.OpenReader();                      // sequential, works on any source, once for non-seekable
 
-Archive.Extract("data.tar.zst", "out");                       // safe defaults
+Archive.Extract("data.tar.zst", "out");                       // default checks: see "Safety defaults"
 Archive.Create("backup.tar.zst").Add("assets/").Add("notes.txt", "docs/notes.txt").Save();
 ```
 
@@ -123,7 +123,8 @@ single compressed file, which would then hold nothing, it raises `ArgumentExcept
 
 ## Safety defaults
 
-Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`.
+Everything below is on by default; each loosening is an option on `ArchiveExtractOptions`. Versions before 1.3.0 had gaps in the link and path checks, so use 1.3.0 or later for archives you don't trust
+(see the [changelog](../CHANGELOG.md)).
 
 | Rule | Default | Loosened by |
 |---|---|---|
@@ -183,7 +184,8 @@ Other behaviour, fixed:
 
 ### Limits (`ArchiveLimits`)
 
-A limit hit raises `CompressionLimitException` whose `LimitName` is the property name; never a truncated result. For a running total
+A limit hit raises `CompressionLimitException` whose `LimitName` is the property name; never a truncated result. One exception:
+`MaxWindowSize` is reported as `MaxDictionarySize` for xz and lzip data and for zip entries that use LZMA or xz. For a running total
 (`MaxTotalSize` on bytes written, buffered or declared so far) `Requested` is the total at the moment it passed the limit and the
 message says so ("the total reached N when it passed the limit of L"); it is not the archive's size, which may be larger.
 

@@ -2,7 +2,7 @@
 
 [Website](https://recursiveai.org/onearchive/) · [Docs](https://recursiveai.org/onearchive/docs/) · [Cookbook](https://recursiveai.org/onearchive/cookbook/)
 
-**Every common compression codec and archive format for .NET 10, in pure managed code.** Zstandard, LZ4, Deflate/gzip, Brotli, xz, bzip2 and more, plus zip, tar, 7z, ISO and cab behind one `Archive` API that extracts safely by default. No native libraries, so it runs anywhere .NET does, browser WebAssembly and NativeAOT included, and it writes the same compressed bytes on every operating system, CPU and thread count. Against the fastest managed library for each codec it is on par on Zstandard and Brotli (0.82 to 1.18 times its speed) and up to 3.9 times faster on Deflate, bzip2 and PPMd.
+**Every common compression codec and archive format for .NET 10, in pure managed code.** Zstandard, LZ4, Deflate/gzip, Brotli, xz, bzip2 and more, plus zip, tar, 7z, ISO and cab behind one `Archive` API that checks paths, links and sizes when it extracts. No native libraries, so it runs anywhere .NET does, browser WebAssembly and NativeAOT included, and it writes the same compressed bytes on every operating system, CPU and thread count. Against the fastest managed library for each codec it is on par on Zstandard and Brotli (0.82 to 1.18 times its speed) and up to 3.9 times faster on Deflate, bzip2 and PPMd.
 
 [![NuGet OneCompress](https://img.shields.io/nuget/v/RecursiveAI.OneCompress.svg?label=OneCompress)](https://www.nuget.org/packages/RecursiveAI.OneCompress)
 [![NuGet OneArchive](https://img.shields.io/nuget/v/RecursiveAI.OneArchive.svg?label=OneArchive)](https://www.nuget.org/packages/RecursiveAI.OneArchive)
@@ -17,7 +17,7 @@ using RecursiveAI.OneCompress.Zstd;
 // Pack a folder: format and compression come from the file name.
 Archive.Create("backup.tar.zst").Add("assets").Save();
 
-// List it, then extract it. Nothing is ever written outside "restored".
+// List it, then extract it. Paths, links and sizes are checked by default.
 using (Archive archive = Archive.Open("backup.tar.zst"))
 {
     foreach (ArchiveEntry entry in archive.Entries)
@@ -54,7 +54,7 @@ The slowest rows are Zstandard levels 1 and 2 on x64 (0.85 and 0.82). [Every row
 ## Why onearchive
 
 - **One library for every format.** Zstandard (with trained dictionaries and multithreading), LZ4, Deflate, zlib, gzip, Brotli, LZMA, xz, lzip, bzip2, PPMd and the common checksums; zip (zip64, WinZip AES, recovery of damaged files), tar, 7z (AES-256), cpio, ar, ISO 9660, cab, RAR 5 listing, the compound files inside `.doc` and `.msi`, and `.tar.gz`, `.tar.zst` and the like. `Archive.Open` finds the format from the bytes.
-- **Safe on hostile input.** Extraction refuses absolute paths, `..`, link tricks and device entries; limits on total size, expansion ratio and entry count are on by default, so a zip bomb ends in a typed exception, never a full disk. Malformed input raises an exception naming the format, the byte offset and what was expected. Every parser is fuzzed.
+- **Checks for hostile input, on by default.** Extraction refuses absolute paths, `..`, symbolic and hard links that point outside the target folder, writes through links, and device entries. Limits on total size, expansion ratio and entry count stop a zip bomb with a typed exception. Versions before 1.3.0 had gaps in the link and path checks, so use 1.3.0 or later for archives you don't trust ([what is checked](docs/archive.md#safety-defaults)). Malformed input raises an exception naming the format, the byte offset and what was expected. Every parser is fuzzed.
 - **The same bytes everywhere.** Output depends only on the input and the options, never on the OS, CPU features, runtime, JIT tier or thread count, and it is part of the semantic-versioning contract. Hash it, cache it, or compare builds byte for byte.
 - **Runs where native code can't.** Nothing but the .NET base class library: browser WebAssembly, NativeAOT and trimmed apps, where unused codecs are dropped.
 - **From one-liners to the raw parts.** `Zstd.Compress(data)` for the common case; `ZstdEncoder` and `ZstdStream` (shaped like the BCL's `BrotliEncoder` and `BrotliStream`) for allocation-free streaming; and the match finders, entropy coders and tables underneath, all public. Errors are one exception hierarchy under `CompressionException`.
