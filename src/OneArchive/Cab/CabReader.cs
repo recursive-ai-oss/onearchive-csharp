@@ -257,10 +257,13 @@ public sealed class CabReader : ArchiveReader
     // block of the folder at most once: it costs its offset, and at least 1,024 for every block of the folder, as tiny
     // blocks take far more work than their bytes. The sum over the whole cabinet is held to MaxTotalSize, apart from the
     // content's own total. The position starts at the beginning of the folder of the first file that counts, so the first pass
-    // costs only that file's offset. It all follows from the file table alone.
+    // costs only that file's offset. It all follows from the file table alone; AddCompressedData adds what the blocks' stored
+    // sizes show.
     private void MeasureExtraDecoding()
     {
         _extra = new long[_items.Count];
+        var newPass = new bool[_items.Count];
+        long atMost = 0; // no passes hold more compressed data than this
         long extra = 0;
         int folder = -1;
         long position = 0;
@@ -270,20 +273,96 @@ public sealed class CabReader : ArchiveReader
             if (e.Continuation == CabContinuation.None && e.Size > 0)
             {
                 long offset = e.FolderOffset;
-                if (folder < 0)
+                bool first = folder < 0;
+                if (first)
                 {
                     folder = e.FolderIndex;
                 }
 
-                extra += e.FolderIndex == folder && offset >= position
-                    ? offset - position
-                    : Math.Max(offset, 1024L * _folders[e.FolderIndex].BlockCount);
+                bool goesOn = e.FolderIndex == folder && offset >= position;
+                extra += goesOn ? offset - position : Math.Max(offset, 1024L * _folders[e.FolderIndex].BlockCount);
+
+                // The first file starts a pass too, although its blocks are not charged above.
+                newPass[i] = first || !goesOn;
+                if (newPass[i])
+                {
+                    atMost += Math.Min((long)ushort.MaxValue * _folders[e.FolderIndex].BlockCount, _length);
+                }
+
                 folder = e.FolderIndex;
                 position = offset + e.Size;
             }
 
             _extra[i] = extra;
         }
+
+        // Only a cabinet that could be refused for its compressed data has its block headers read.
+        if (atMost - _length > (Limits.MaxTotalSize - extra) / ArchiveLimits.CompressedDataWeight)
+        {
+            AddCompressedData(newPass);
+        }
+    }
+
+    // The second sum: the compressed bytes of every pass. A block may spend far more compressed data than it gives, which the
+    // sum above does not see. Cabinets with a pass over each folder and no shared data hold less than their own length, so only
+    // what goes beyond that counts, many times over (ArchiveLimits.CompressedDataWeight).
+    private void AddCompressedData(bool[] newPass)
+    {
+        // Folders that start at the same block and have the same count are read once. A pass is only looked at while the first sum
+        // alone is within the limit, and every pass but the first put 1,024 a block into it, which bounds the headers read here.
+        // Nothing more is read once a file is refused.
+        var sizes = new Dictionary<(long Start, int Blocks), long>();
+        long compressed = 0;
+        long added = 0;
+        bool refused = false;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (newPass[i] && !refused && _extra[i] <= Limits.MaxTotalSize)
+            {
+                CabFolder folder = _folders[_items[i].FolderIndex];
+                if (!sizes.TryGetValue((folder.DataOffset, folder.BlockCount), out long size))
+                {
+                    size = CompressedSize(folder);
+                    sizes.Add((folder.DataOffset, folder.BlockCount), size);
+                }
+
+                compressed += size;
+                added = ArchiveLimits.CompressedDataWeight * Math.Max(0, compressed - _length);
+            }
+
+            _extra[i] += added;
+            refused |= _extra[i] > Limits.MaxTotalSize;
+        }
+    }
+
+    // The stored sizes of a folder's blocks, from their headers. A header that reading would refuse ends the count; the error is
+    // raised when the folder is read.
+    private long CompressedSize(CabFolder folder)
+    {
+        int headerLength = 8 + _header.DataReserveSize;
+        Span<byte> h = stackalloc byte[8];
+        long at = folder.DataOffset;
+        long size = 0;
+        for (int block = 0; block < folder.BlockCount && at + headerLength <= _length; block++)
+        {
+            _stream.Position = _origin + at;
+            if (_stream.ReadAtLeast(h, h.Length, throwOnEndOfStream: false) < h.Length)
+            {
+                break;
+            }
+
+            int stored = BinaryPrimitives.ReadUInt16LittleEndian(h[4..]);
+            int unpacked = BinaryPrimitives.ReadUInt16LittleEndian(h[6..]);
+            at += headerLength + stored;
+            if (unpacked is 0 or > MaxBlockUncompressed || at > _length)
+            {
+                break;
+            }
+
+            size += stored;
+        }
+
+        return size;
     }
 
     // Raised for the file at which the sum passes the limit and for every file after it.

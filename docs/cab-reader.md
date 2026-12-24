@@ -59,10 +59,18 @@ All integers are little-endian.
     most once, so this covers every file that continues it.
 
   The sum is one for the whole cabinet and separate from the total of the declared sizes. When it exceeds `MaxTotalSize`,
-  listing that file and every later one raises `CompressionLimitException` (`Requested` is the sum at that file), before
-  anything is decoded; opening one of them does too. Empty files and files continued from or into another cabinet add
+  listing that file and every later one raises `CompressionLimitException` (`Requested` is the total at that file), before
+  anything is decoded. `Items` still returns every entry: opening a file with content from there raises the same error, and
+  an empty one opens, as there is nothing to decode. Empty files and files continued from or into another cabinet add
   nothing and do not move the position. With 32 KiB blocks and files that follow each other without gaps, the first folder adds
   nothing and every further one about 1/32 of its content.
+- A block may spend far more compressed data than it gives, so a second sum holds the compressed data of the passes. Every
+  new pass, the first included, adds the stored sizes (`cbData`) of the data blocks of the file's folder, read from the block
+  headers; a header that is outside the cabinet, whose data is, or whose `cbUncomp` is 0 or over 32,768 ends the count for
+  that folder (reading the folder reports it). With `A` the sum above and `C` this one, the refused total is
+  `A + 32 * max(0, C - length)`, where `length` runs from the start of the cabinet to the end of the stream. One pass over
+  each folder, with no data shared, never adds anything. Headers are read only when `C` could matter, and only up to the
+  file at which `A` alone passes the limit.
 - Folders that share data blocks are not refused as such.
 - Limits: `MaxEntryCount`, `MaxPathLength`, `MaxPathDepth`, `MaxTotalSize` (declared sizes, checked while listing),
   `MaxExpansionRatio` (compressed bytes counted per block including headers, output per block), `MaxWindowSize` (the LZX window,
