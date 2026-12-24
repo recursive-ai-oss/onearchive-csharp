@@ -1,42 +1,74 @@
 name: ci
 
-# Quick check on Linux x64, plus the same check on Linux arm64 (no self-hosted arm64 machine exists). The other platforms (Windows
-# and macOS), the NativeAOT and trim smoke and the browser-wasm smoke run on self-hosted test machines and report as commit statuses
-# (`matrix/*`).
-# The linux-arm64 jobs run on main, pull requests and manual runs; ci-check/** pushes skip them.
+# Build and test on four platforms, the NativeAOT and trim smoke on Linux and Windows, and the browser-wasm smoke.
+
 on:
   push:
-    branches: [main, 'ci-check/**']
+    branches: [main, 'ci-check/**', 'release/**']
+    paths-ignore: ['**/README.md', 'docs/**']
   pull_request:
+    branches: [main, 'release/**']
+    paths-ignore: ['**/README.md', 'docs/**']
+  schedule:
+    - cron: '7 5 * * 2'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# On main every commit gets its own run: a release needs a finished run on exactly the tagged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
 jobs:
-  quick:
-    name: build and test (linux-x64)
+  build-test:
+    name: build and test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, aot: true }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, aot: false }
+          - { name: osx-arm64, os: macos-latest, aot: false }
+          - { name: win-x64, os: windows-latest, aot: true }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build and test
+        shell: bash
+        run: build/ci.sh build test
+      - name: Publish with NativeAOT and run
+        if: matrix.aot
+        shell: bash
+        run: build/ci.sh aot
+
+  browser-wasm:
+    name: browser-wasm build and smoke
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
-      - name: Build and test
-        shell: bash
-        run: build/ci.sh build test
-
-  build-test-linux-arm64:
-    name: build and test (linux-arm64)
-    # No self-hosted arm64 machine exists, so this platform stays on GitHub Actions.
-    runs-on: ubuntu-24.04-arm
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          global-json-file: global.json
-      - name: Build and test
+          node-version: 22
+      - name: Build and run under Node
         shell: bash
-        run: build/ci.sh build test
+        env:
+          ONEARCHIVE_INSTALL_WORKLOADS: '1'
+        run: build/ci.sh wasm
