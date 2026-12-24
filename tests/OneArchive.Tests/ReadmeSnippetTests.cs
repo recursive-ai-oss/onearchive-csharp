@@ -236,7 +236,7 @@ public sealed class ReadmeSnippetTests : IDisposable
             }
         }
 
-        ArchiveExtractResult result = Archive.Extract(archivePath, outDir);   // safe by default: nothing is written outside outDir
+        ArchiveExtractResult result = Archive.Extract(archivePath, outDir);   // paths, links and sizes are checked by default
         // end
 
         Assert.Equal("hello", File.ReadAllText(Path.Combine(outDir, "assets", "a.txt")));
